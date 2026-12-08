@@ -1,54 +1,84 @@
 import { account, storeData } from "./firebase-account.js?v=spark2";
-import { bindProductEditor } from "./admin.js?v=4";
+import { bindProductEditor } from "./admin.js?v=editor2";
 
+const locale = window.bysEditorLocale;
 const login = document.getElementById("editorLogin");
-const email = document.getElementById("editorEmail").defaultValue;
+const email = document.getElementById("editorEmail").defaultValue.toLowerCase();
 const submit = login.querySelector("[type=submit]");
 const workspace = document.getElementById("editorWorkspace");
-const status = document.getElementById("editorStatus");
 const productStatus = document.getElementById("adminProductStatus");
 const products = PRODUCTS.map(product => ({ ...product }));
 const originalProducts = new Map(PRODUCTS.map(product => [product.id, product]));
-const loadProduct = bindProductEditor({ root: workspace, products, originalProducts, pricing: BYS_SALES, storeData });
+const loadProduct = bindProductEditor({ root: workspace, products, originalProducts, pricing: BYS_SALES, storeData, locale });
 
 let stopAccess;
 let generation = 0;
-let catalogRequested = false;
+let stageTimer;
+let signInTimer;
+let signInRequest;
+const timeout = 20000;
+const authErrors = {
+    "auth/invalid-credential": "invalid",
+    "auth/invalid-login-credentials": "invalid",
+    "auth/wrong-password": "invalid",
+    "auth/user-not-found": "invalid",
+    "auth/user-disabled": "disabled",
+    "auth/operation-not-allowed": "provider",
+    "auth/too-many-requests": "throttled",
+    "auth/network-request-failed": "network"
+};
+
 function showEditor(visible) {
     workspace.hidden = !visible;
     login.hidden = visible;
+    document.getElementById("editorIntro").hidden = visible;
     document.getElementById("editorPage").classList.toggle("editing", visible);
 }
 
-account.observe(user => {
+function beginStage(pending, onTimeout) {
+    clearTimeout(stageTimer);
+    locale.status(pending);
+    stageTimer = setTimeout(() => locale.status(onTimeout, true), timeout);
+}
+
+function handleUser(user) {
+    window.dispatchEvent(new Event("bys-editor-ready"));
+    clearTimeout(stageTimer);
+    clearTimeout(signInTimer);
+    signInRequest = undefined;
     stopAccess?.();
     stopAccess = undefined;
     const ticket = ++generation;
-    catalogRequested = false;
+    let catalogRequested = false;
     showEditor(false);
     login.elements.password.value = "";
     submit.disabled = false;
-    status.textContent = "";
+    locale.status("");
     if (!user || user.email?.toLowerCase() !== email) return;
     if (!user.emailVerified) {
-        status.textContent = "يجب توثيق بريد حساب الأدمن أولاً.";
+        locale.status("verifyEmail");
         return;
     }
-    status.textContent = "جارٍ التحقق من صلاحية الأدمن…";
+    submit.disabled = true;
+    beginStage("checking", "accessError");
     stopAccess = storeData.watchAdmin(user.uid, async allowed => {
         if (ticket !== generation) return;
         if (!allowed) {
             ++generation;
+            clearTimeout(stageTimer);
             stopAccess?.();
             showEditor(false);
-            status.textContent = "صلاحية الأدمن غير مفعّلة لهذا الحساب.";
+            submit.disabled = false;
+            locale.status("noAccess", true);
             return;
         }
         if (catalogRequested) return;
         catalogRequested = true;
+        beginStage("loadingProducts", "productsError");
         try {
             const byId = new Map((await storeData.readProducts()).map(item => [item.id, item]));
             if (ticket !== generation) return;
+            clearTimeout(stageTimer);
             for (const product of products) {
                 const base = originalProducts.get(product.id);
                 const override = byId.get(product.id);
@@ -58,36 +88,49 @@ account.observe(user => {
                     prices: { ...base.prices, ...override?.prices }
                 });
             }
+            productStatus.dataset.text = "";
             productStatus.textContent = "";
             loadProduct();
             showEditor(true);
-            status.textContent = "";
-        } catch {
+            locale.status("");
+        } catch (error) {
             if (ticket !== generation) return;
-            catalogRequested = false;
-            status.textContent = "تعذّر تحميل المنتجات. أعد تحميل الصفحة.";
+            clearTimeout(stageTimer);
+            locale.status("productsError", true, error.code);
         }
-    }, () => {
+    }, error => {
         if (ticket !== generation) return;
         ++generation;
+        clearTimeout(stageTimer);
         showEditor(false);
-        status.textContent = "تعذّر التحقق من الصلاحية. أعد تحميل الصفحة.";
+        submit.disabled = false;
+        locale.status("accessError", true, error.code);
     });
-});
+}
+
+account.observe(handleUser);
 
 login.addEventListener("submit", async event => {
     event.preventDefault();
     if (submit.disabled) return;
     submit.disabled = true;
-    status.textContent = "جارٍ تسجيل الدخول…";
+    locale.status("signingIn");
+    const request = {};
+    signInRequest = request;
+    signInTimer = setTimeout(() => {
+        // Firebase may still complete the request. Let the observer handle a late success.
+        locale.status("network", true);
+    }, timeout);
     try {
-        await account.signInWithPassword(email, login.elements.password.value);
+        const credential = await account.signInWithPassword(email, login.elements.password.value);
+        if (signInRequest === request) handleUser(credential.user);
     } catch (error) {
-        status.textContent = error.code === "auth/too-many-requests"
-            ? "محاولات كثيرة. حاول مجدداً لاحقاً."
-            : "تعذّر تسجيل الدخول. تحقّق من كلمة السر والاتصال.";
-    } finally {
+        if (signInRequest !== request) return;
+        clearTimeout(signInTimer);
+        signInRequest = undefined;
         submit.disabled = false;
+        const message = authErrors[error.code];
+        locale.status(message || "signInError", false, message ? "" : error.code);
     }
 });
 
@@ -95,6 +138,6 @@ document.getElementById("editorSignOut").addEventListener("click", async () => {
     try {
         await account.signOut();
     } catch {
-        status.textContent = "تعذّر تسجيل الخروج. حاول مجدداً.";
+        locale.status("signOutError");
     }
 });

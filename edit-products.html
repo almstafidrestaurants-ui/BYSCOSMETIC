@@ -1,62 +1,97 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>تعديل المنتجات | BYS Cosmetics</title>
-    <link rel="stylesheet" href="admin.css?v=2">
+    <meta name="theme-color" content="#f8f0f2">
+    <title>Product editor | BYS Cosmetics</title>
     <style>
         * { box-sizing: border-box; }
-        body { margin: 0; background: #faf4f7; color: #352936; font: 16px/1.5 system-ui, sans-serif; }
-        main.bys-admin { width: min(460px, calc(100% - 2rem)); margin: 10vh auto 2rem; max-height: none; padding: 1.5rem; }
-        main.bys-admin.editing { width: min(850px, calc(100% - 2rem)); margin-top: 2rem; }
-        h1 { margin: 0 0 1rem; font-size: 1.4rem; }
-        .editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
-        .editor-actions a { color: #792141; font-weight: 650; }
-        #editorStatus { color: #792141; }
-        #editorStatus:empty { margin: 0; }
+        [hidden] { display: none !important; }
+        body { min-height: 100dvh; margin: 0; padding: clamp(1rem, 6vw, 4rem) 1rem; color: #2f2027;
+            background: radial-gradient(ellipse at 20% 0%, #f2d7e0, transparent 62%), #fcf7f8;
+            font: 16px/1.5 system-ui, sans-serif; }
+        main { width: min(100%, 460px); margin: auto; border: 1px solid #ebdce2; border-radius: 24px;
+            padding: clamp(1.2rem, 5vw, 2.2rem); background: #fff; box-shadow: 0 22px 65px #59163216; }
+        main.editing { width: min(100%, 780px); }
+        header { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+        .brand { display: flex; align-items: center; gap: .65rem; font-weight: 700; }
+        .brand img { width: 42px; height: 42px; object-fit: cover; border-radius: 10px; }
+        .languages { display: flex; background: #f7eef1; padding: 3px; border-radius: 12px; }
+        .languages button { border: 0; background: transparent; padding: .45rem .65rem; font-size: .83rem; }
+        .languages [aria-pressed="true"] { background: white; color: #751f42; box-shadow: 0 1px 4px #59163220; }
+        h1, h2 { margin: 1.45rem 0 .35rem; font-family: Georgia, serif; font-weight: 500; line-height: 1.1; }
+        h1 { font-size: clamp(2rem, 7vw, 2.7rem); } h2 { font-size: 1.6rem; }
+        .intro, .admin-note { color: #66525c; margin: .5rem 0 1.25rem; }
+        form { display: grid; gap: 1rem; }
+        label { display: grid; gap: .35rem; font-size: .92rem; font-weight: 600; }
+        input:not([type="checkbox"]), select, textarea { display: block; width: 100%; min-width: 0; padding: .7rem .8rem;
+            border: 1px solid #d8c4cd; background: #fff; color: inherit; border-radius: 10px; font: inherit; }
+        textarea { resize: vertical; }
+        :focus-visible { outline: 2px solid #9b2c59; outline-offset: 2px; }
+        button, .editor-actions a { padding: .65rem .85rem; border: 1px solid #e4d4db; border-radius: 9px;
+            color: #751f42; background: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+        button:disabled { opacity: .65; cursor: wait; }
+        .admin-primary { background: #751f42; border-color: #751f42; color: #fff; }
+        .password { display: flex; gap: .4rem; }
+        .editor-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; }
+        .editor-actions a { text-decoration: none; }
+        .admin-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: .65rem; }
+        .admin-photo { display: grid; gap: .75rem; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+        .admin-photo img { width: 72px; height: 72px; object-fit: contain; }
+        .admin-checkbox { display: flex; align-items: center; margin-top: .55rem; }
+        #editorStatus, #adminProductStatus { color: #751f42; overflow-wrap: anywhere; }
+        #editorStatus:empty, #adminProductStatus:empty { display: none; }
     </style>
     <script src="catalog.js?v=spark1" defer></script>
     <script src="sale-pricing.js?v=1" defer></script>
-    <script type="module">
-        import("./edit-products.js?v=1").catch(() => {
-            document.getElementById("editorStatus").textContent = "تعذّر الاتصال. أعد تحميل الصفحة.";
-        });
-    </script>
+    <script src="edit-products-language.js?v=2" defer></script>
 </head>
 <body>
-    <main class="bys-admin" id="editorPage">
+    <main id="editorPage">
+        <header>
+            <div class="brand"><img src="images/bys-logo.jpeg" alt="">BYS Cosmetics</div>
+            <div class="languages" role="group" aria-label="Language" data-label="language">
+                <button type="button" lang="en" data-language="en" aria-pressed="true">English</button>
+                <button type="button" lang="de" data-language="de" aria-pressed="false">Deutsch</button>
+            </div>
+        </header>
+        <h1 data-text="title">Product editor</h1>
+        <p class="intro" id="editorIntro" data-text="intro">Sign in to manage the BYS product catalog.</p>
         <form id="editorLogin">
-            <label>البريد الإلكتروني
-                <input id="editorEmail" type="email" autocomplete="username" value="cosmetic@bysgroups.com" dir="ltr" readonly>
+            <label><span data-text="email">Email address</span>
+                <input id="editorEmail" type="email" autocomplete="username" value="cosmetic@bysgroups.com" readonly>
             </label>
-            <label>كلمة السر
-                <input name="password" type="password" autocomplete="current-password" required dir="ltr">
-            </label>
-            <button type="submit" class="admin-primary" disabled>دخول</button>
+            <label for="editorPassword" data-text="password">Password</label>
+            <div class="password">
+                <input id="editorPassword" name="password" type="password" autocomplete="current-password" required>
+                <button type="button" id="togglePassword" data-text="show" data-label="showPassword" aria-label="Show password">Show</button>
+            </div>
+            <button type="submit" class="admin-primary" data-text="signIn" disabled>Sign in</button>
         </form>
         <section id="editorWorkspace" hidden>
-            <h1>تعديل الصور والأسعار</h1>
+            <h2 data-text="details">Product details</h2>
             <div class="editor-actions">
-                <a href="./index.html?view=application" target="_blank" rel="noopener" lang="en" dir="ltr">View as Application</a>
-                <button type="button" id="editorSignOut">تسجيل الخروج</button>
+                <a href="./index.html?view=application" target="_blank" rel="noopener" data-text="view">View as application</a>
+                <button type="button" id="editorSignOut" data-text="signOut">Sign out</button>
             </div>
             <form id="adminProductForm">
-                <label>المنتج<select name="product" required></select></label>
+                <label><span data-text="product">Product</span><select name="product" required></select></label>
                 <div id="adminPriceFields" class="admin-fields"></div>
-                <p class="admin-note">اترك السعر فارغاً إذا كان المنتج غير متاح في البلد.</p>
-                <label>شرح المنتج<textarea name="description" rows="5" maxlength="3000" dir="auto"></textarea></label>
+                <p class="admin-note" data-text="priceNote">Leave the price blank if the product is unavailable in that market.</p>
+                <label><span data-text="description">Description</span><textarea name="description" rows="5" maxlength="3000" dir="auto"></textarea></label>
                 <div class="admin-photo">
-                    <img alt="صورة المنتج" id="adminProductPhoto">
-                    <div><label>رفع صورة<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
-                    <label class="admin-checkbox"><input type="checkbox" name="resetPhoto"> استعادة الصورة الأصلية</label></div>
+                    <img alt="Product image" data-alt="photoAlt" id="adminProductPhoto">
+                    <div><label><span data-text="upload">Upload photo</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+                    <label class="admin-checkbox"><input type="checkbox" name="resetPhoto"><span data-text="resetPhoto">Restore original photo</span></label></div>
                 </div>
-                <button type="submit" class="admin-primary">حفظ المنتج</button>
+                <button type="submit" class="admin-primary" data-text="save">Save product</button>
                 <p id="adminProductStatus" role="status"></p>
             </form>
         </section>
-        <p id="editorStatus" role="status">جارٍ الاتصال…</p>
+        <p id="editorStatus" role="status">Connecting…</p>
+        <button type="button" id="editorReload" data-text="retry" hidden>Reload page</button>
     </main>
 </body>
 </html>

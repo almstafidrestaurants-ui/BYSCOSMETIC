@@ -495,15 +495,21 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     return dialog;
 }
 
-export function bindProductEditor({ root, products, originalProducts, pricing, storeData }) {
+export function bindProductEditor({ root, products, originalProducts, pricing, storeData, locale }) {
     const $ = selector => root.querySelector(selector);
     const productForm = $("#adminProductForm");
     const productStatus = $("#adminProductStatus");
     productForm.elements.product.replaceChildren(...products.map(product => new Option(product.name, product.id)));
     const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر" };
     $("#adminPriceFields").innerHTML = Object.entries(pricing.currencies).map(([code, currency]) =>
-        `<label>${countryLabels[code]} (${currency})<input name="${code}" type="number" min="0" max="100000000"
+        `<label><span data-price-region="${code}" data-currency="${currency}">${countryLabels[code]} (${currency})</span><input name="${code}" type="number" min="0" max="100000000"
             step="${["JOD", "KWD"].includes(currency) ? "0.001" : "0.01"}" dir="ltr"></label>`).join("");
+
+    function setProductStatus(key, fallback) {
+        if (locale) productStatus.dataset.text = key;
+        productStatus.textContent = locale ? locale.t(key) : fallback;
+    }
+    locale?.render();
 
     function showEditProduct() {
         const product = products.find(item => item.id === productForm.elements.product.value);
@@ -514,7 +520,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
         productForm.elements.resetPhoto.checked = false;
         $("#adminProductPhoto").src = product.image;
     }
-    productForm.elements.product.addEventListener("change", () => { productStatus.textContent = ""; showEditProduct(); });
+    productForm.elements.product.addEventListener("change", () => { setProductStatus("", ""); showEditProduct(); });
     productForm.addEventListener("submit", async event => {
         event.preventDefault();
         const values = Object.fromEntries(new FormData(productForm));
@@ -525,7 +531,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
         const submit = productForm.querySelector("[type=submit]");
         if (submit.disabled) return;
         submit.disabled = true;
-        productStatus.textContent = "جارٍ الحفظ…";
+        setProductStatus("saving", "جارٍ الحفظ…");
         try {
             let image = /^data:image\/jpeg;base64,/.test(product.image) ? product.image : "";
             if (values.resetPhoto) image = "";
@@ -540,9 +546,9 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
                 productForm.elements.photo.value = "";
                 productForm.elements.resetPhoto.checked = false;
             }
-            productStatus.textContent = "تم حفظ المنتج.";
+            setProductStatus("saved", "تم حفظ المنتج.");
         } catch (error) {
-            productStatus.textContent = error.code ? "تعذّر حفظ المنتج. راجع الاتصال والصلاحيات." : error.message;
+            setProductStatus(error.code ? "saveError" : "photoError", error.code ? "تعذّر حفظ المنتج. راجع الاتصال والصلاحيات." : error.message);
         } finally {
             submit.disabled = false;
         }
