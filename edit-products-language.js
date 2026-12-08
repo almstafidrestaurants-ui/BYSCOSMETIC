@@ -29,7 +29,14 @@
         signingIn: ["Signing in…", "Anmeldung läuft…"],
         checking: ["Checking administrator access…", "Administratorzugriff wird geprüft…"],
         loadingProducts: ["Loading products…", "Produkte werden geladen…"],
-        verifyEmail: ["Verify the administrator email, then sign in again.", "Bestätigen Sie die Administrator-E-Mail und melden Sie sich erneut an."],
+        verifyEmail: ["Verify the administrator email to continue.", "Bestätigen Sie die Administrator-E-Mail, um fortzufahren."],
+        sendVerification: ["Send verification email", "Bestätigungs-E-Mail senden"],
+        checkVerification: ["I verified my email", "Ich habe meine E-Mail bestätigt"],
+        sendingVerification: ["Sending the verification email…", "Die Bestätigungs-E-Mail wird gesendet…"],
+        verificationSent: ["Open the link in your inbox, then select “I verified my email”. Check Spam if the email is missing.", "Öffnen Sie den Link in Ihrem Posteingang und wählen Sie dann „Ich habe meine E-Mail bestätigt“. Prüfen Sie auch den Spam-Ordner."],
+        checkingVerification: ["Checking email verification…", "E-Mail-Bestätigung wird geprüft…"],
+        verificationIncomplete: ["The email is not verified yet. Open the link in the verification email, then try again.", "Die E-Mail-Adresse ist noch nicht bestätigt. Öffnen Sie den Bestätigungslink und versuchen Sie es erneut."],
+        verificationError: ["Could not complete email verification. Try again.", "Die E-Mail-Bestätigung konnte nicht abgeschlossen werden. Versuchen Sie es erneut."],
         noAccess: ["Administrator access is inactive for this account.", "Der Administratorzugriff ist für dieses Konto deaktiviert."],
         accessError: ["Could not check administrator access. Verify the Firestore permissions or reload to retry.", "Der Administratorzugriff konnte nicht geprüft werden. Prüfen Sie die Firestore-Berechtigungen oder laden Sie die Seite neu."],
         productsError: ["Could not load products from Firestore. Reload to retry.", "Die Produkte konnten nicht aus Firestore geladen werden. Laden Sie die Seite neu."],
@@ -99,7 +106,7 @@
     locale.status("connecting");
     render();
     const startup = setTimeout(() => locale.status("loadingError", true), 20000);
-    import("./edit-products.js?v=2").catch(() => {
+    import("./edit-products.js?v=3").catch(() => {
         clearTimeout(startup);
         locale.status("loadingError", true);
     });

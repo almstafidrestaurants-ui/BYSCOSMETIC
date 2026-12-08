@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
-    getAuth, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut
+    getAuth, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
@@ -43,6 +43,15 @@ export const account = {
     signInWithPassword: (email, password) => signInWithEmailAndPassword(auth, email, password),
     signIn: token => signInWithCustomToken(auth, token),
     signOut: () => signOut(auth),
+    sendAddressVerification(user, language) {
+        auth.languageCode = language;
+        return sendEmailVerification(user);
+    },
+    async refreshAddressVerification(user) {
+        await reload(user);
+        if (user.emailVerified) await user.getIdToken(true);
+        return user.emailVerified;
+    },
     async activate(user, registrationToken) {
         await verificationRequest("activate", { registrationToken }, user);
         await reload(user);

@@ -1,4 +1,4 @@
-import { account, storeData } from "./firebase-account.js?v=spark2";
+import { account, storeData } from "./firebase-account.js?v=editor3";
 import { bindProductEditor } from "./admin.js?v=editor2";
 
 const locale = window.bysEditorLocale;
@@ -6,6 +6,9 @@ const login = document.getElementById("editorLogin");
 const email = document.getElementById("editorEmail").defaultValue.toLowerCase();
 const submit = login.querySelector("[type=submit]");
 const workspace = document.getElementById("editorWorkspace");
+const verification = document.getElementById("editorVerification");
+const sendVerification = document.getElementById("sendEditorVerification");
+const checkVerification = document.getElementById("checkEditorVerification");
 const productStatus = document.getElementById("adminProductStatus");
 const products = PRODUCTS.map(product => ({ ...product }));
 const originalProducts = new Map(PRODUCTS.map(product => [product.id, product]));
@@ -51,11 +54,15 @@ function handleUser(user) {
     const ticket = ++generation;
     let catalogRequested = false;
     showEditor(false);
+    login.hidden = false;
+    verification.hidden = true;
     login.elements.password.value = "";
     submit.disabled = false;
     locale.status("");
     if (!user || user.email?.toLowerCase() !== email) return;
     if (!user.emailVerified) {
+        login.hidden = true;
+        verification.hidden = false;
         locale.status("verifyEmail");
         return;
     }
@@ -133,6 +140,43 @@ login.addEventListener("submit", async event => {
         locale.status(message || "signInError", false, message ? "" : error.code);
     }
 });
+
+async function runVerification(pending, action) {
+    const user = account.user;
+    if (!user || user.email?.toLowerCase() !== email || verification.hidden || sendVerification.disabled) return;
+    const ticket = generation;
+    let timer;
+    sendVerification.disabled = true;
+    checkVerification.disabled = true;
+    locale.status(pending);
+    try {
+        const result = await Promise.race([
+            action(user),
+            new Promise((_, reject) => {
+                timer = setTimeout(() => reject({ code: "auth/network-request-failed" }), timeout);
+            })
+        ]);
+        if (ticket !== generation) return;
+        if (result === true) {
+            handleUser(user);
+        } else {
+            locale.status(result === false ? "verificationIncomplete" : "verificationSent");
+        }
+    } catch (error) {
+        if (ticket !== generation) return;
+        const message = authErrors[error.code];
+        locale.status(message || "verificationError", false, message ? "" : error.code);
+    } finally {
+        clearTimeout(timer);
+        sendVerification.disabled = false;
+        checkVerification.disabled = false;
+    }
+}
+
+sendVerification.addEventListener("click", () =>
+    runVerification("sendingVerification", user => account.sendAddressVerification(user, document.documentElement.lang)));
+checkVerification.addEventListener("click", () =>
+    runVerification("checkingVerification", user => account.refreshAddressVerification(user)));
 
 document.getElementById("editorSignOut").addEventListener("click", async () => {
     try {
