@@ -68,47 +68,6 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
         linkStatus.textContent = message;
         linkStatus.hidden = !message;
     }
-    const confirmation = document.createElement("dialog");
-    confirmation.className = "bys-admin admin-confirmation";
-    confirmation.dir = "rtl";
-    confirmation.setAttribute("aria-labelledby", "adminConfirmationTitle");
-    confirmation.innerHTML = `
-        <h2 id="adminConfirmationTitle">تأكيد فتح لوحة الإدارة</h2>
-        <form>
-            <label>اكتب <bdi>BYS</bdi> للمتابعة
-                <input name="confirmation" dir="ltr" autocomplete="off" autocapitalize="off"
-                    spellcheck="false" aria-describedby="adminConfirmationError">
-            </label>
-            <p id="adminConfirmationError" class="admin-confirmation-error" role="alert"></p>
-            <div class="admin-order-actions">
-                <button type="submit" class="admin-primary">دخول</button>
-                <button type="button">إلغاء</button>
-            </div>
-        </form>`;
-    document.body.append(confirmation);
-    const form = confirmation.querySelector("form");
-    const input = form.elements.confirmation;
-    const error = confirmation.querySelector("[role=alert]");
-    function resetError() {
-        error.textContent = "";
-        input.removeAttribute("aria-invalid");
-    }
-    input.addEventListener("input", resetError);
-    form.querySelector("[type=button]").addEventListener("click", () => confirmation.close());
-    form.addEventListener("submit", event => {
-        event.preventDefault();
-        if (!panel || !confirmation.open) return;
-        if (input.value !== "BYS") {
-            error.textContent = "تعذّر فتح لوحة الإدارة. اكتب BYS بالأحرف الكبيرة.";
-            input.setAttribute("aria-invalid", "true");
-            input.focus();
-            return;
-        }
-        confirmation.close();
-        input.value = "";
-        panel.showModal();
-        panel.dispatchEvent(new CustomEvent("bys-admin-open", { detail: openProducts ? "products" : null }));
-    });
     let unsubscribe;
     let panel;
     let activeUser;
@@ -116,9 +75,6 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
     function clear() {
         entry.hidden = true;
         onCatalogAccess?.(false);
-        if (confirmation.open) confirmation.close();
-        input.value = "";
-        resetError();
         if (panel?.open) panel.close();
         panel?.remove();
         panel = null;
@@ -132,7 +88,7 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
             updateLinkStatus("سجّل الدخول إلى حساب الأدمن لتعديل صور المنتجات وأسعارها.");
             return;
         }
-        if (openProducts && !user.emailVerified) {
+        if (!user.emailVerified) {
             updateLinkStatus("وثّق بريد حساب الأدمن ثم سجّل الدخول مجدّدًا.");
             return;
         }
@@ -150,7 +106,7 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
             updateLinkStatus("");
             if (openProducts && !openedFromLink) {
                 openedFromLink = true;
-                openConfirmation();
+                openPanel({ tab: "products" });
             }
         }, () => {
             if (activeUser !== user) return;
@@ -158,14 +114,13 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
             updateLinkStatus("تعذّر التحقق من الصلاحية. تأكّد من الاتصال وأعد تحميل الصفحة.");
         });
     });
-    entry.addEventListener("click", openConfirmation);
+    entry.addEventListener("click", () => openPanel());
+    return openPanel;
 
-    function openConfirmation() {
-        if (!panel || confirmation.open || panel.open) return;
-        input.value = "";
-        resetError();
-        confirmation.showModal();
-        input.focus();
+    function openPanel(selection) {
+        if (!panel) return;
+        if (!panel.open) panel.showModal();
+        panel.dispatchEvent(new CustomEvent("bys-admin-open", { detail: selection }));
     }
 }
 
@@ -217,8 +172,15 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             </form>
         </section>
         <section data-panel="products" hidden>
+            <button type="button" id="addProduct" class="admin-primary">إضافة منتج</button>
             <form id="adminProductForm">
                 <label>المنتج<select name="product"></select></label>
+                <div class="admin-fields">
+                    <label>اسم المنتج<input name="name" maxlength="180" required></label>
+                    <label>العلامة التجارية<input name="brand" maxlength="100" required></label>
+                    <label>التصنيف<select name="category" required></select></label>
+                    <label>الحجم أو الوحدة<input name="unit" maxlength="80"></label>
+                </div>
                 <div id="adminPriceFields" class="admin-fields"></div>
                 <p class="admin-note">اترك السعر فارغاً إذا كان المنتج غير متاح في البلد.</p>
                 <label>شرح المنتج<textarea name="description" rows="5" maxlength="3000" dir="auto"></textarea></label>
@@ -470,10 +432,15 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         withSave(bannerForm, bannerStatus, () => storeData.saveAnnouncement(bannerForm.elements.message.value.trim()), "تم تحديث الشريط.");
     });
     dialog.addEventListener("bys-admin-open", event => {
-        const selected = event.detail === "products"
+        const selected = event.detail?.tab === "products"
             ? $('button[data-tab="products"]')
             : $('button[data-tab][aria-pressed="true"]');
         selected.click();
+        if (event.detail?.productId) showEditProduct(event.detail.productId);
+        if (event.detail?.add) {
+            $("#addProduct").click();
+            if (event.detail.category) $("#adminProductForm").elements.category.value = event.detail.category;
+        }
     });
     dialog.addEventListener("click", async event => {
         const tab = event.target.closest("button[data-tab]");
@@ -490,7 +457,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             updateManualQuote();
         }
         if (tab.dataset.tab === "products") showEditProduct();
-        if (tab.dataset.tab === "banner") bannerForm.elements.message.value = document.getElementById("storeAnnouncement").textContent;
+        if (tab.dataset.tab === "banner") bannerForm.elements.message.value = document.querySelector("#storeAnnouncement .announcement-text").textContent;
         if (tab.dataset.tab === "people") {
             peopleStatus.textContent = "جارٍ تحميل الحسابات…";
             try {
@@ -529,9 +496,9 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
     }
     function localizeOptions() {
         if (!addButton) return;
-        fields.category.options[0].text = locale.t("chooseCategory");
+        fields.category.options[0].text = locale?.t("chooseCategory") ?? "اختر التصنيف";
         const draftOption = picker.querySelector('option[value=""]');
-        if (draftOption) draftOption.text = locale.t("newProduct");
+        if (draftOption) draftOption.text = locale?.t("newProduct") ?? "منتج جديد";
     }
     productForm.addEventListener("bys-editor-language", localizeOptions);
 
@@ -596,7 +563,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
             category: values.category, unit: values.unit.trim()
         } : {};
         if (addButton && (!details.name || !details.brand)) {
-            setProductStatus("detailsError", "");
+            setProductStatus("detailsError", "أدخل اسم المنتج والعلامة التجارية.");
             return;
         }
         const prices = Object.fromEntries(Object.keys(pricing.currencies).map(code =>

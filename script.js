@@ -631,10 +631,11 @@ const originalProducts = new Map(PRODUCTS.map(product => [product.id, { ...produ
 let storeData;
 let catalogAvailable = false;
 let canEditCatalog = false;
+let openAdminPanel;
 
 function productEditLink(product) {
     return canEditCatalog
-        ? `<a class="bys-product-edit" href="./edit-products.html?product=${encodeURIComponent(product.id)}">Edit product</a>`
+        ? `<button type="button" class="bys-product-edit" data-admin-edit="${escapeHtml(product.id)}">Edit product</button>`
         : "";
 }
 let currentProductId;
@@ -965,7 +966,7 @@ $("#checkVerification").addEventListener("click", async event => {
 });
 
 function refreshAccountPresentation(user) {
-    const active = Boolean(user?.emailVerified && signedInProfile.role);
+    const active = Boolean(user?.emailVerified && (signedInProfile.role || canEditCatalog));
     $("#activeProfile").hidden = !active;
     const deleteButton = $("#openDeleteAccount");
     if (deleteButton) deleteButton.hidden = !user || !$("#deleteAccountForm [name=confirmation]");
@@ -1142,20 +1143,53 @@ function setupAccountDeletion() {
     });
 }
 
+function updateAnnouncement(text) {
+    const banner = $("#storeAnnouncement");
+    banner.querySelector(".announcement-text").textContent = text;
+    const group = document.createElement("span");
+    group.className = "announcement-group";
+    for (let index = 0; index < 8; index++) {
+        const message = document.createElement("bdi");
+        const divider = document.createElement("span");
+        message.textContent = text;
+        divider.textContent = "•";
+        group.append(message, divider);
+    }
+    announcementTrack.replaceChildren(group, group.cloneNode(true));
+    banner.hidden = !text;
+}
+
+const announcementTrack = $("#storeAnnouncement .announcement-track");
+new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width) {
+        announcementTrack.style.animationDuration = Math.max(6, entry.contentRect.width / 96) + "s";
+    }
+}).observe(announcementTrack);
+updateAnnouncement("تابعوا أحدث عروض ومنتجات BYS Cosmetics");
+$("#addCatalogProduct").addEventListener("click", () => {
+    openAdminPanel?.({
+        tab: "products",
+        add: true,
+        category: CATEGORIES.some(item => item.name === activeFilter) ? activeFilter : ""
+    });
+});
+document.addEventListener("click", event => {
+    const edit = event.target.closest("[data-admin-edit]");
+    if (edit) openAdminPanel?.({ tab: "products", productId: edit.dataset.adminEdit });
+});
+
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=catalog5"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=inapp1"));
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
-        storeData.watchAnnouncement(text => {
-            const banner = $("#storeAnnouncement");
-            banner.textContent = text;
-            banner.hidden = !text;
-        }, () => {});
-        if (!applicationPreview) import("./admin.js?v=5").then(({ setupAdmin }) => {
-            setupAdmin({
+        storeData.watchAnnouncement(updateAnnouncement, () => {});
+        if (!applicationPreview) import("./admin.js?v=inapp1").then(({ setupAdmin }) => {
+            openAdminPanel = setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
                 onCatalogAccess(allowed) {
                     canEditCatalog = allowed;
+                    $("#addCatalogProduct").hidden = !allowed;
+                    refreshAccountPresentation(firebaseAccount.user);
                     renderAll();
                     if (currentView === "product" && currentProductId) showProduct(currentProductId);
                 },

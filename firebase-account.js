@@ -80,7 +80,7 @@ export const storeData = {
     }, error),
     readProducts: async () => documents(await getDocsFromServer(overrides)),
     watchProducts: (next, error) => onSnapshot(overrides, snapshot => next(documents(snapshot)), error),
-    watchAnnouncement: (next, error) => onSnapshot(announcement, item => next(item.data()?.text || ""), error),
+    watchAnnouncement: (next, error) => onSnapshot(announcement, item => { if (item.exists()) next(item.data().text || ""); }, error),
     saveAnnouncement: text => setDoc(announcement, { text }),
     saveProduct: (id, values, create = false) => setDoc(doc(overrides, id), {
         ...values, ...(create ? { createdAt: serverTimestamp() } : {})
