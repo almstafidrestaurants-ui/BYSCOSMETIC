@@ -1166,14 +1166,14 @@ function setupAccountDeletion() {
 
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=spark1"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=spark2"));
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(text => {
             const banner = $("#storeAnnouncement");
             banner.textContent = text;
             banner.hidden = !text;
         }, () => {});
-        import("./admin.js?v=3").then(({ setupAdmin }) => {
+        if (!applicationPreview) import("./admin.js?v=4").then(({ setupAdmin }) => {
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
                 openProducts: adminProductLink
@@ -1367,6 +1367,7 @@ function renderAll() {
 // Browser/Android back button follows the shop's internal pages.
 // Keep the original URL unchanged (GitHub Pages compatible).
 const BYS_HISTORY_KEY = "bysShopView";
+const applicationPreview = new URLSearchParams(location.search).get("view") === "application";
 const adminProductLink = new URLSearchParams(location.search).get("admin") === "products";
 const initialView = adminProductLink ? "account" : "home";
 try { history.replaceState({ ...(history.state || {}), [BYS_HISTORY_KEY]: initialView }, "", location.href); } catch (_) {}

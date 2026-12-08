@@ -1,16 +1,62 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
-  <meta http-equiv="refresh" content="0; url=./index.html?admin=products">
-  <title>تعديل الصور والأسعار | BYS Cosmetics</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>تعديل المنتجات | BYS Cosmetics</title>
+    <link rel="stylesheet" href="admin.css?v=2">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #faf4f7; color: #352936; font: 16px/1.5 system-ui, sans-serif; }
+        main.bys-admin { width: min(460px, calc(100% - 2rem)); margin: 10vh auto 2rem; max-height: none; padding: 1.5rem; }
+        main.bys-admin.editing { width: min(850px, calc(100% - 2rem)); margin-top: 2rem; }
+        h1 { margin: 0 0 1rem; font-size: 1.4rem; }
+        .editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+        .editor-actions a { color: #792141; font-weight: 650; }
+        #editorStatus { color: #792141; }
+        #editorStatus:empty { margin: 0; }
+    </style>
+    <script src="catalog.js?v=spark1" defer></script>
+    <script src="sale-pricing.js?v=1" defer></script>
+    <script type="module">
+        import("./edit-products.js?v=1").catch(() => {
+            document.getElementById("editorStatus").textContent = "تعذّر الاتصال. أعد تحميل الصفحة.";
+        });
+    </script>
 </head>
 <body>
-  <main>
-    <h1>تعديل الصور والأسعار</h1>
-    <a href="./index.html?admin=products">الانتقال إلى لوحة تعديل المنتجات</a>
-  </main>
+    <main class="bys-admin" id="editorPage">
+        <form id="editorLogin">
+            <label>البريد الإلكتروني
+                <input id="editorEmail" type="email" autocomplete="username" value="cosmetic@bysgroups.com" dir="ltr" readonly>
+            </label>
+            <label>كلمة السر
+                <input name="password" type="password" autocomplete="current-password" required dir="ltr">
+            </label>
+            <button type="submit" class="admin-primary" disabled>دخول</button>
+        </form>
+        <section id="editorWorkspace" hidden>
+            <h1>تعديل الصور والأسعار</h1>
+            <div class="editor-actions">
+                <a href="./index.html?view=application" target="_blank" rel="noopener" lang="en" dir="ltr">View as Application</a>
+                <button type="button" id="editorSignOut">تسجيل الخروج</button>
+            </div>
+            <form id="adminProductForm">
+                <label>المنتج<select name="product" required></select></label>
+                <div id="adminPriceFields" class="admin-fields"></div>
+                <p class="admin-note">اترك السعر فارغاً إذا كان المنتج غير متاح في البلد.</p>
+                <label>شرح المنتج<textarea name="description" rows="5" maxlength="3000" dir="auto"></textarea></label>
+                <div class="admin-photo">
+                    <img alt="صورة المنتج" id="adminProductPhoto">
+                    <div><label>رفع صورة<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+                    <label class="admin-checkbox"><input type="checkbox" name="resetPhoto"> استعادة الصورة الأصلية</label></div>
+                </div>
+                <button type="submit" class="admin-primary">حفظ المنتج</button>
+                <p id="adminProductStatus" role="status"></p>
+            </form>
+        </section>
+        <p id="editorStatus" role="status">جارٍ الاتصال…</p>
+    </main>
 </body>
 </html>

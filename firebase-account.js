@@ -69,6 +69,7 @@ export const storeData = {
     watchAdmin: (uid, next, error) => onSnapshot(doc(db, "admins", uid), { includeMetadataChanges: true }, item => {
         if (!item.metadata.fromCache) next(item.data()?.active === true);
     }, error),
+    readProducts: async () => documents(await getDocsFromServer(overrides)),
     watchProducts: (next, error) => onSnapshot(overrides, snapshot => next(documents(snapshot)), error),
     watchAnnouncement: (next, error) => onSnapshot(announcement, item => next(item.data()?.text || ""), error),
     saveAnnouncement: text => setDoc(announcement, { text }),

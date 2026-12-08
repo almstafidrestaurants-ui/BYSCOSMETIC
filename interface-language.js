@@ -231,6 +231,7 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
     const attributeRecords = new WeakMap();
     const buttons = [...document.querySelectorAll("[data-interface-language]")];
     const attributes = ["placeholder", "aria-label", "title"];
+    const preview = new URLSearchParams(location.search).get("view") === "application";
     let language = "en";
     try { language = localStorage.getItem("bys-interface-language") || "en"; } catch {}
 
@@ -290,12 +291,12 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
         }
     }
 
-    function select(code) {
+    function select(code, remember = true) {
         language = ["ar", "en", "de"].includes(code) ? code : "en";
         document.documentElement.lang = language;
         document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
         buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.interfaceLanguage === language)));
-        try { localStorage.setItem("bys-interface-language", language); } catch {}
+        try { if (remember) localStorage.setItem("bys-interface-language", language); } catch {}
         walk(document.body);
     }
 
@@ -313,7 +314,7 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
         picker.open = false;
         picker.querySelector("summary").focus();
     });
-    select(language);
+    select(preview ? "en" : language, !preview);
     new MutationObserver(records => {
         for (const record of records) {
             if (record.type === "characterData") applyText(record.target);

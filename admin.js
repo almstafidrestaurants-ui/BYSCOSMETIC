@@ -459,44 +459,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     });
     addManualLine();
 
-    const productForm = $("#adminProductForm");
-    const productStatus = $("#adminProductStatus");
-    productForm.elements.product.innerHTML = productOptions;
-    const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر" };
-    $("#adminPriceFields").innerHTML = Object.entries(pricing.currencies).map(([code, currency]) =>
-        `<label>${countryLabels[code]} (${currency})<input name="${code}" type="number" min="0" max="100000000"
-            step="${["JOD", "KWD"].includes(currency) ? "0.001" : "0.01"}" dir="ltr"></label>`).join("");
-
-    function showEditProduct() {
-        const product = products.find(item => item.id === productForm.elements.product.value);
-        if (!product) return;
-        for (const code of Object.keys(pricing.currencies)) productForm.elements[code].value = product.prices[code] ?? "";
-        productForm.elements.description.value = product.description || "";
-        productForm.elements.photo.value = "";
-        productForm.elements.resetPhoto.checked = false;
-        $("#adminProductPhoto").src = product.image;
-    }
-    productForm.elements.product.addEventListener("change", () => { productStatus.textContent = ""; showEditProduct(); });
-    productForm.addEventListener("submit", event => {
-        event.preventDefault();
-        const values = formData(productForm);
-        const product = products.find(item => item.id === values.product);
-        if (!product) return;
-        const prices = Object.fromEntries(Object.keys(pricing.currencies).map(code =>
-            [code, values[code] === "" ? null : Number(values[code])]));
-        withSave(productForm, productStatus, async () => {
-            let image = /^data:image\/jpeg;base64,/.test(product.image) ? product.image : "";
-            if (values.resetPhoto) image = "";
-            if (values.photo.size) image = await productPhoto(values.photo);
-            const description = values.description.trim();
-            await storeData.saveProduct(product.id, { image, description, prices });
-            if (productForm.elements.product.value === product.id) {
-                $("#adminProductPhoto").src = image || originalProducts.get(product.id).image;
-                productForm.elements.photo.value = "";
-                productForm.elements.resetPhoto.checked = false;
-            }
-        }, "تم حفظ المنتج.");
-    });
+    const showEditProduct = bindProductEditor({ root: dialog, products, originalProducts, pricing, storeData });
 
     const bannerForm = $("#adminBannerForm");
     const bannerStatus = $("#adminBannerStatus");
@@ -530,4 +493,59 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         }
     });
     return dialog;
+}
+
+export function bindProductEditor({ root, products, originalProducts, pricing, storeData }) {
+    const $ = selector => root.querySelector(selector);
+    const productForm = $("#adminProductForm");
+    const productStatus = $("#adminProductStatus");
+    productForm.elements.product.replaceChildren(...products.map(product => new Option(product.name, product.id)));
+    const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر" };
+    $("#adminPriceFields").innerHTML = Object.entries(pricing.currencies).map(([code, currency]) =>
+        `<label>${countryLabels[code]} (${currency})<input name="${code}" type="number" min="0" max="100000000"
+            step="${["JOD", "KWD"].includes(currency) ? "0.001" : "0.01"}" dir="ltr"></label>`).join("");
+
+    function showEditProduct() {
+        const product = products.find(item => item.id === productForm.elements.product.value);
+        if (!product) return;
+        for (const code of Object.keys(pricing.currencies)) productForm.elements[code].value = product.prices[code] ?? "";
+        productForm.elements.description.value = product.description || "";
+        productForm.elements.photo.value = "";
+        productForm.elements.resetPhoto.checked = false;
+        $("#adminProductPhoto").src = product.image;
+    }
+    productForm.elements.product.addEventListener("change", () => { productStatus.textContent = ""; showEditProduct(); });
+    productForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(productForm));
+        const product = products.find(item => item.id === values.product);
+        if (!product) return;
+        const prices = Object.fromEntries(Object.keys(pricing.currencies).map(code =>
+            [code, values[code] === "" ? null : Number(values[code])]));
+        const submit = productForm.querySelector("[type=submit]");
+        if (submit.disabled) return;
+        submit.disabled = true;
+        productStatus.textContent = "جارٍ الحفظ…";
+        try {
+            let image = /^data:image\/jpeg;base64,/.test(product.image) ? product.image : "";
+            if (values.resetPhoto) image = "";
+            if (values.photo.size) image = await productPhoto(values.photo);
+            const description = values.description.trim();
+            await storeData.saveProduct(product.id, { image, description, prices });
+            product.image = image || originalProducts.get(product.id).image;
+            product.prices = prices;
+            product.description = description;
+            if (productForm.elements.product.value === product.id) {
+                $("#adminProductPhoto").src = image || originalProducts.get(product.id).image;
+                productForm.elements.photo.value = "";
+                productForm.elements.resetPhoto.checked = false;
+            }
+            productStatus.textContent = "تم حفظ المنتج.";
+        } catch (error) {
+            productStatus.textContent = error.code ? "تعذّر حفظ المنتج. راجع الاتصال والصلاحيات." : error.message;
+        } finally {
+            submit.disabled = false;
+        }
+    });
+    return showEditProduct;
 }
