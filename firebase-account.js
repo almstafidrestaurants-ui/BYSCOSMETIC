@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import {
     getAuth, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const app = initializeApp({
     apiKey: "AIzaSyD3yckhrfXDbJGzzimy7ri0iZCsGYAEdWU",
@@ -58,4 +58,35 @@ export const account = {
         return (await getDoc(profileDoc(user))).data() || {};
     },
     write: (user, profile) => setDoc(profileDoc(user), profile)
+};
+
+const orders = collection(db, "orders");
+const overrides = collection(db, "productOverrides");
+const announcement = doc(db, "storeSettings", "announcement");
+const documents = snapshot => snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
+
+export const storeData = {
+    watchAdmin: (uid, next, error) => onSnapshot(doc(db, "admins", uid), { includeMetadataChanges: true }, item => {
+        if (!item.metadata.fromCache) next(item.data()?.active === true);
+    }, error),
+    watchProducts: (next, error) => onSnapshot(overrides, snapshot => next(documents(snapshot)), error),
+    watchAnnouncement: (next, error) => onSnapshot(announcement, item => next(item.data()?.text || ""), error),
+    saveAnnouncement: text => setDoc(announcement, { text }),
+    saveProduct: (id, values) => setDoc(doc(overrides, id), values),
+    saveOrder: async data => {
+        const user = auth.currentUser;
+        if (!user) throw new Error("Sign in to save an order.");
+        return verificationRequest("orders", data, user);
+    },
+    listOrders: async (start, end) => documents(await getDocsFromServer(query(orders,
+        where("createdAt", ">=", start), where("createdAt", "<", end), orderBy("createdAt", "desc")))),
+    updateOrder: (id, status, uid) => updateDoc(doc(orders, id), { status, statusBy: uid, statusAt: serverTimestamp() }),
+    async listProfiles() {
+        const [profiles, codes] = await Promise.all([
+            getDocsFromServer(collection(db, "profiles")), getDocsFromServer(collection(db, "consultantCodes"))
+        ]);
+        const codeById = new Map(documents(codes).map(item => [item.id, item.code]));
+        return documents(profiles).map(item => ({ ...item, code: codeById.get(item.id) || "" }));
+    },
+    saveCode: (uid, code) => setDoc(doc(db, "consultantCodes", uid), { code })
 };

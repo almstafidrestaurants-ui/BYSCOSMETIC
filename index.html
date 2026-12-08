@@ -9,6 +9,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
     <link rel="stylesheet" href="style.css?v=accountdesign21">
+    <link rel="stylesheet" href="admin.css?v=2">
 </head>
 <body>
     <dialog id="openingScreen" aria-label="BYS Cosmetics opening image">
@@ -88,6 +89,7 @@
     <div class="app hidden" id="app">
         <!-- رأس المتجر: شعار على اليسار وأزرار على اليمين مثل التطبيق المرجعي -->
         <header class="header">
+            <div id="storeAnnouncement" class="store-announcement" dir="auto" role="status" hidden></div>
             <div class="header-top">
                 <!-- شعار BYS Cosmetics على اليسار -->
 <div class="header-brand-group">
@@ -189,13 +191,14 @@
             <section class="view hidden" id="productsView"><div class="page-heading"><button data-view="home">‹</button><h1 id="productsTitle">Shop All</h1></div><div class="filter-bar" id="filterBar" role="group" aria-label="Product categories"></div><div class="results-line"><span id="resultCount"></span><select id="sortSelect" aria-label="Sort products"><option value="featured">Featured</option><option value="low">Price: Low to High</option><option value="high">Price: High to Low</option><option value="az">Name: A to Z</option></select></div><div class="product-grid" id="allProducts"></div></section>
             <section class="view hidden" id="brandsView"><div class="page-heading"><button data-view="home">‹</button><h1>Our Brands</h1></div><div class="brands-page" id="allBrands"></div></section>
             <section class="view hidden" id="favoritesView"><div class="page-heading"><button data-view="home">‹</button><h1>My Favorites</h1></div><div class="product-grid" id="favoriteProducts"></div></section>
-            <section class="view hidden" id="cartView"><div class="page-heading"><button data-view="home">‹</button><h1>Shopping Bag</h1></div><div id="cartItems"></div><div class="cart-summary" id="cartSummary"></div></section>
+            <section class="view hidden" id="cartView"><div class="page-heading"><button data-view="home">‹</button><h1>Shopping Bag</h1></div><div id="cartOrderReceipt" class="cart-order-receipt" role="status" hidden></div><div id="cartItems"></div><div class="cart-summary" id="cartSummary"></div></section>
             <section class="view hidden" id="accountView"><div class="page-heading"><button data-view="home">‹</button><h1>My Account</h1></div>
                 <div class="profile-panel">
                 <details id="activeProfile" class="active-profile" hidden>
                     <summary><strong>Registered profile</strong><span><b aria-hidden="true">✓✓</b> Account activated</span></summary>
                     <button id="signOutAccount" type="button">Sign out</button>
                 </details>
+                <button id="openBysAdmin" type="button" class="admin-entry" hidden>لوحة الإدارة</button>
                 <button id="openDeleteAccount" type="button" hidden>Delete account</button>
                 <div id="accountEntry">
                 <div class="registration-brand"><img src="images/bys-logo.jpeg" alt="BYS COSMETICS" width="64" height="64"><h2 id="accountEntryTitle">Sign in with email</h2></div>
@@ -354,7 +357,7 @@
         <dialog id="deleteAccountDialog" class="bys-action-dialog" aria-labelledby="deleteAccountTitle">
             <form id="deleteAccountForm">
                 <h2 id="deleteAccountTitle">Delete account</h2>
-                <p>Typing BYS immediately deletes your sign-in and BYS profile permanently.</p>
+                <p>Typing BYS permanently deletes your sign-in and BYS profile. Transaction records may be retained.</p>
                 <label><span>Type BYS to confirm</span><input type="text" name="confirmation" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
                 <p id="deleteAccountStatus" role="status" hidden></p>
                 <div class="bys-dialog-actions">
@@ -386,8 +389,9 @@
         })();
     </script>
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-    <script src="catalog.js?v=prices9"></script>
-    <script src="script.js?v=accountaccess11"></script>
+    <script src="catalog.js?v=spark1"></script>
+    <script src="sale-pricing.js?v=1"></script>
+    <script src="script.js?v=spark1"></script>
     <script src="interface-language.js?v=8"></script>
 </body>
 </html>

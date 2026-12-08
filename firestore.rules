@@ -1,6 +1,64 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function admin() {
+      return verified()
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    function validPrice(value) {
+      return value == null || (value is number && value >= 0 && value <= 100000000);
+    }
+
+    match /admins/{uid} {
+      allow get: if verified() && request.auth.uid == uid;
+    }
+
+    match /storeSettings/announcement {
+      allow get: if true;
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['text'])
+        && request.resource.data.text is string && request.resource.data.text.size() <= 240;
+    }
+
+    match /productOverrides/{id} {
+      allow read: if true;
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['prices', 'description', 'image'])
+        && request.resource.data.description is string && request.resource.data.description.size() <= 3000
+        && request.resource.data.image is string && request.resource.data.image.size() <= 185000
+        && (request.resource.data.image == '' || request.resource.data.image.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'))
+        && request.resource.data.prices is map
+        && request.resource.data.prices.keys().hasOnly(['LB', 'SY', 'JO', 'KW', 'EG'])
+        && validPrice(request.resource.data.prices.get('LB', null))
+        && validPrice(request.resource.data.prices.get('SY', null))
+        && validPrice(request.resource.data.prices.get('JO', null))
+        && validPrice(request.resource.data.prices.get('KW', null))
+        && validPrice(request.resource.data.prices.get('EG', null));
+    }
+
+    match /consultantCodes/{uid} {
+      allow read: if admin();
+      allow create, update: if admin()
+        && get(/databases/$(database)/documents/profiles/$(uid)).data.role == 'consultant'
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code is string && request.resource.data.code.size() <= 60;
+    }
+
+    match /orders/{orderId} {
+      allow read: if admin();
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusAt', 'statusBy'])
+        && request.resource.data.statusAt == request.time
+        && request.resource.data.statusBy == request.auth.uid
+        && ((resource.data.status == 'pending' && request.resource.data.status in ['confirmed', 'cancelled'])
+          || (resource.data.status == 'confirmed' && request.resource.data.status == 'cancelled'));
+    }
+
     match /profiles/{uid} {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
@@ -47,7 +105,9 @@ service cloud.firestore {
           && validRoleFields(profile, common);
       }
 
-      allow get, delete: if isOwner();
+      allow get: if isOwner() || admin();
+      allow list: if admin();
+      allow delete: if isOwner();
       allow create: if isOwner() && validProfile();
       allow update: if isOwner() && validProfile()
         && request.resource.data.role == resource.data.role;

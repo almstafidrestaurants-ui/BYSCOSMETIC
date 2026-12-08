@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-account-access-v11";
-const STATIC_FILES = ["./", "./index.html", "./style.css?v=accountdesign21", "./script.js?v=accountaccess11", "./interface-language.js?v=8", "./firebase-account.js?v=11", "./images/ui/all-categories.svg", "./catalog.js?v=prices9", "./manifest.webmanifest",
+const CACHE_NAME = "bys-spark-v1";
+const STATIC_FILES = ["./", "./index.html", "./style.css?v=accountdesign21", "./script.js?v=spark1", "./interface-language.js?v=8", "./firebase-account.js?v=spark1", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=1", "./admin.js?v=2", "./admin.css?v=2", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",

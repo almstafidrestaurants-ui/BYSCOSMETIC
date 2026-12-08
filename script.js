@@ -647,20 +647,60 @@ function renderFavorites() {
 }
 
 // Consultant discounts: tier is based on the full cart subtotal before discounts.
-// Magic Aura and Loreve items always receive 15% instead of the tier rate.
-function isSpecialConsultantBrand(product) {
-    const brand = String(product.brand || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
-    return brand === "magicaura" || brand === "loreve";
+const originalProducts = new Map(PRODUCTS.map(product => [product.id, { ...product }]));
+let storeData;
+let catalogAvailable = false;
+let currentProductId;
+let orderSaving = false;
+
+function applyStoreProducts(overrides) {
+    const byId = new Map(overrides.map(item => [item.id, item]));
+    for (const product of PRODUCTS) {
+        const base = originalProducts.get(product.id);
+        const override = byId.get(product.id);
+        Object.assign(product, base, {
+            description: override?.description || base.description || "",
+            image: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(override?.image || "") ? override.image : base.image,
+            prices: { ...base.prices, ...override?.prices }
+        });
+    }
+    catalogAvailable = true;
+    renderAll();
+    if (currentView === "product" && currentProductId) showProduct(currentProductId);
 }
+
 function consultantCartPricing(items) {
-    const subtotal = items.reduce((sum, product) => sum + (priceOf(product) ?? 0) * cart[product.id], 0);
-    const consultant = userRole === "consultant" && countryCode === "LB";
-    const tierRate = subtotal >= 75 ? 0.30 : subtotal >= 50 ? 0.25 : 0.20;
-    const discount = consultant ? items.reduce((sum, product) => {
-        const rate = isSpecialConsultantBrand(product) ? 0.15 : tierRate;
-        return sum + (priceOf(product) ?? 0) * cart[product.id] * rate;
-    }, 0) : 0;
-    return { subtotal, discount, total: Math.max(0, subtotal - discount), tierRate, consultant };
+    const country = Object.hasOwn(BYS_SALES.currencies, countryCode) ? countryCode : "LB";
+    const lines = items.filter(product => priceOf(product) !== null)
+        .map(product => ({ product, quantity: cart[product.id] }));
+    const role = getCustomerProfile().role;
+    return { ...BYS_SALES.calculate(lines, country, role), consultant: role === "consultant" && country === "LB" && countryCode === "LB" };
+}
+
+// Reuse the same request key if a response is lost.
+const orderRequestKeys = new Map();
+function requestKey(signature) {
+    if (orderRequestKeys.has(signature)) return orderRequestKeys.get(signature);
+    let key = crypto.randomUUID();
+    try {
+        const lastOrder = JSON.parse(sessionStorage.getItem("bys-order-request"));
+        if (lastOrder?.signature === signature) key = lastOrder.key;
+        sessionStorage.setItem("bys-order-request", JSON.stringify({ signature, key }));
+    } catch {
+        // In-memory retries still work when session storage is unavailable.
+    }
+    orderRequestKeys.set(signature, key);
+    return key;
+}
+
+function finishRequest(signature) {
+    orderRequestKeys.delete(signature);
+    try {
+        const lastOrder = JSON.parse(sessionStorage.getItem("bys-order-request"));
+        if (lastOrder?.signature === signature) sessionStorage.removeItem("bys-order-request");
+    } catch {
+        // A saved order does not depend on browser storage.
+    }
 }
 
 function renderCart() {
@@ -671,15 +711,14 @@ function renderCart() {
     updateCartFeedbackBar();
     $("#cartItems").innerHTML = items.length ? items.map((product) => `
         <div class="cart-row">
-            <img src="${imageOf(product)}" data-fallback="${sampleOf(product)}" alt="${escapeHtml(product.name)}">
+            <img src="${escapeHtml(imageOf(product))}" data-fallback="${sampleOf(product)}" alt="${escapeHtml(product.name)}">
             <div class="cart-info"><h3>${escapeHtml(product.name)}</h3><strong>${formatPrice(product)}</strong>
                 <div class="qty"><button data-qty="${escapeHtml(product.id)}" data-delta="-1">−</button>
                     <span>${cart[product.id]}</span><button data-qty="${escapeHtml(product.id)}" data-delta="1">+</button></div>
             </div>
         </div>`).join("") : `<p class="empty">Your shopping bag is empty.</p>`;
     const pricing = consultantCartPricing(items);
-    const currency = COUNTRIES.find((country) => country.code === countryCode)?.currency || "USD";
-    const money = (amount) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
+    const money = amount => BYS_SALES.money(amount, pricing.currency);
     const discountDetails = pricing.consultant ? `
         <div class="consultant-discount-line"><span>Consultant discounts</span><strong>−${money(pricing.discount)}</strong></div>
         <div class="consultant-total-line"><span>Total</span><strong>${money(pricing.total)}</strong></div>` :
@@ -1127,11 +1166,22 @@ function setupAccountDeletion() {
 
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount } = await import("./firebase-account.js?v=11"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=spark1"));
+        storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
+        storeData.watchAnnouncement(text => {
+            const banner = $("#storeAnnouncement");
+            banner.textContent = text;
+            banner.hidden = !text;
+        }, () => {});
+        import("./admin.js?v=2").then(({ setupAdmin }) => {
+            setupAdmin({ account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES });
+        }).catch(error => console.error("Could not load the BYS administration module", error));
         firebaseAccount.observe(async user => {
             if (user) emailSignInOpen = false;
             const emptyProfile = {};
             signedInProfile = emptyProfile;
+            $("#cartOrderReceipt").hidden = true;
+            $("#cartOrderReceipt").textContent = "";
             updateAccountControls(user);
             if (!pendingRegistration && !profileForm.querySelector("button[type=submit]").disabled) {
                 selectRegistrationRole("");
@@ -1147,6 +1197,7 @@ async function connectAccount() {
                 const profile = await firebaseAccount.read(user);
                 if (firebaseAccount.user !== user || signedInProfile !== emptyProfile) return;
                 signedInProfile = profile;
+                if (currentView === "cart") renderCart();
                 refreshAccountPresentation(user);
                 if (!pendingRegistration && !profileForm.querySelector("button[type=submit]").disabled) fillCustomerProfile();
             } catch {
@@ -1347,12 +1398,14 @@ function showView(name, addHistory = true) {
 function showProduct(id) {
     const product = PRODUCTS.find((item) => item.id === id);
     if (!product) return;
+    currentProductId = id;
     $("#productDetail").innerHTML = `<div class="product-detail">
-        <img src="${imageOf(product)}" data-fallback="${sampleOf(product)}" alt="${escapeHtml(product.name)}" decoding="async" fetchpriority="high">
+        <img src="${escapeHtml(imageOf(product))}" data-fallback="${sampleOf(product)}" alt="${escapeHtml(product.name)}" decoding="async" fetchpriority="high">
         <div><p>${escapeHtml(product.brand)}</p><h2>${escapeHtml(product.name)}</h2>
         <p class="detail-category">${escapeHtml(categoryOf(product))}</p>
         ${product.unit?.trim() ? `<p class="product-unit">${escapeHtml(product.unit.trim())}</p>` : ""}
         <p class="price">${formatPrice(product)}</p>
+        ${product.description ? `<p class="store-product-description" dir="auto">${escapeHtml(product.description)}</p>` : ""}
         <button class="checkout" data-add="${escapeHtml(product.id)}" ${priceOf(product) === null ? "disabled" : ""}>Add to Bag</button></div>
     </div>`;
     showView("product");
@@ -1433,7 +1486,7 @@ function openSettingsOption(option) {
     if (button.dataset.view) {
         return showView(button.dataset.view);
     }
-    if (button.dataset.add) return addToCart(button.dataset.add);
+    if (button.dataset.add && !orderSaving) return addToCart(button.dataset.add);
     if (button.dataset.favorite) {
         const id = button.dataset.favorite;
         favorites = favorites.includes(id) ? favorites.filter((item) => item !== id) : [...favorites, id];
@@ -1441,7 +1494,7 @@ function openSettingsOption(option) {
         renderAll();
         return;
     }
-    if (button.dataset.qty) {
+    if (button.dataset.qty && !orderSaving) {
         const id = button.dataset.qty;
         cart[id] = Math.max(0, (cart[id] || 0) + Number(button.dataset.delta));
         if (!cart[id]) delete cart[id];
@@ -1506,30 +1559,75 @@ function openSettingsOption(option) {
         return;
     }
     if (button.dataset.payment) {
+        if (orderSaving) return;
+        const items = PRODUCTS.filter(product => cart[product.id] > 0);
+        if (!catalogAvailable || !profileIsComplete() || !firebaseAccount?.user?.emailVerified ||
+            !items.length || items.some(product => priceOf(product) === null)) {
+            showToast("Check your connection, account and available prices before payment.");
+            return;
+        }
         document.querySelectorAll(".payment-method").forEach(item => {
             const selected = item === button;
             item.classList.toggle("is-selected", selected);
             item.setAttribute("aria-pressed", String(selected));
         });
         const panel = document.getElementById("paymentSelection");
-        // Show transfer details directly beneath the selected Whish method.
         button.insertAdjacentElement("afterend", panel);
         panel.hidden = false;
-        const items = PRODUCTS.filter(product => cart[product.id] > 0);
         const pricing = consultantCartPricing(items);
-        const currency = COUNTRIES.find(c => c.code === countryCode)?.currency || "USD";
-        const amount = new Intl.NumberFormat("en-US", {style:"currency", currency}).format(pricing.total);
+        const amount = BYS_SALES.money(pricing.total, pricing.currency);
         panel.innerHTML = `<div class="whish-manual-box">
-            <div class="whish-transfer-heading">Whish transfer details</div>
-            <span class="whish-transfer-caption">Amount to transfer</span>
+            <div class="whish-transfer-heading">Whish</div>
             <div class="whish-transfer-amount">${escapeHtml(amount)}</div>
-            <span class="whish-transfer-caption">Send to</span>
-            <div class="whish-account">BYS Cosmetics</div>
-            <div class="whish-number" dir="ltr">+961 81 394 916</div>
-            <button type="button" class="whish-copy" data-copy-whish="+96181394916">Copy Whish number</button>
-            <p class="whish-transfer-help">Open Whish, transfer the exact amount to this number, and keep the receipt.</p>
-            <p class="whish-transfer-warning">Manual payment only. The store owner must verify your transfer before confirming your order.</p>
+            <button type="button" class="checkout" id="submitWhishOrder">تثبيت الطلب وعرض بيانات التحويل</button>
+            <p id="whishOrderStatus" role="status"></p>
         </div>`;
+        const user = firebaseAccount.user;
+        const country = countryCode;
+        const lines = items.map(product => ({ id: product.id, quantity: cart[product.id] }));
+        const request = { country, lines, expectedTotal: pricing.total };
+        const signature = JSON.stringify([user.uid, country, lines]);
+        $("#submitWhishOrder").addEventListener("click", async event => {
+            if (orderSaving || firebaseAccount.user !== user || countryCode !== country) return;
+            const submit = event.currentTarget;
+            const status = $("#whishOrderStatus");
+            if (lines.some(line => !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999)) {
+                status.textContent = "اختر كمية بين 1 و999 لكل منتج.";
+                return;
+            }
+            orderSaving = true;
+            submit.disabled = true;
+            status.textContent = "جارٍ حفظ الطلب…";
+            try {
+                const result = await storeData.saveOrder({ ...request, key: requestKey(signature) });
+                finishRequest(signature);
+                if (firebaseAccount.user === user) {
+                    for (const line of lines) {
+                        const remaining = (cart[line.id] || 0) - line.quantity;
+                        if (remaining > 0) cart[line.id] = remaining;
+                        else delete cart[line.id];
+                    }
+                    try { save("bys-cart", cart); } catch {}
+                    renderCart();
+                    const receipt = $("#cartOrderReceipt");
+                    receipt.innerHTML = `<strong>تم حفظ الطلب بانتظار التحويل ومراجعته</strong>
+                        <p dir="ltr">${escapeHtml(result.id)}</p>
+                        <p>حوّل ${escapeHtml(BYS_SALES.money(result.total, result.currency))} عبر Whish إلى BYS Cosmetics على الرقم
+                            <span dir="ltr">+961 81 394 916</span> واحتفظ بالإيصال.</p>
+                        <button type="button" class="whish-copy" data-copy-whish="+96181394916">نسخ رقم Whish</button>`;
+                    receipt.hidden = false;
+                    showToast("تم حفظ الطلب بانتظار مراجعة التحويل");
+                }
+            } catch (error) {
+                status.textContent = error.status === 409
+                    ? "تغيّرت الأسعار أو بيانات الحساب. راجع السلة قبل إعادة الإرسال."
+                    : "تعذّر تأكيد حفظ الطلب. أعد المحاولة.";
+                if (!status.isConnected && firebaseAccount.user === user) showToast(status.textContent);
+            } finally {
+                orderSaving = false;
+                submit.disabled = false;
+            }
+        });
         return;
     }
     if (button.dataset.settings) return openSettingsOption(button.dataset.settings);

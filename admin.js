@@ -1,0 +1,500 @@
+const roleNames = { customer: "زبائن", consultant: "مستشارات", merchant: "جملة" };
+const statusNames = { pending: "قيد المراجعة", confirmed: "مؤكّد", cancelled: "ملغى" };
+const beirut = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Beirut", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+});
+const displayDate = new Intl.DateTimeFormat("ar-LB", {
+    timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short"
+});
+const html = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[char]);
+const normalize = value => String(value ?? "").normalize("NFKC").trim().toLowerCase();
+
+function beirutParts(date) {
+    return Object.fromEntries(beirut.formatToParts(date).map(({ type, value }) => [type, value]));
+}
+
+function dayBoundary(value, daysAfter = 0) {
+    const nominal = Date.parse(value + "T00:00:00Z") + daysAfter * 86400000;
+    let time = nominal;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const { year, month, day, hour, minute, second } = beirutParts(new Date(time));
+        const local = Date.UTC(+year, +month - 1, +day, +hour, +minute, +second);
+        if (local === nominal) break;
+        const candidate = time + nominal - local;
+        // A spring-forward transition can skip midnight.
+        if (attempt === 2) time = Math.max(time, candidate);
+        else time = candidate;
+    }
+    return new Date(time);
+}
+
+function todayInBeirut() {
+    const { year, month, day } = beirutParts(new Date());
+    return year + "-" + month + "-" + day;
+}
+
+async function productPhoto(file) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 12000000) {
+        throw new Error("اختر صورة JPG أو PNG أو WebP بحجم أقصى 12 ميغابايت.");
+    }
+    const bitmap = await createImageBitmap(file);
+    try {
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, 720 / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d", { alpha: false });
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.82, 0.64, 0.45, 0.25]) {
+            const data = canvas.toDataURL("image/jpeg", quality);
+            if (data.length <= 185000) return data;
+        }
+        throw new Error("تعذّر ضغط الصورة. اختر صورة أصغر.");
+    } finally {
+        bitmap.close();
+    }
+}
+
+export function setupAdmin({ account, storeData, products, originalProducts, pricing }) {
+    const entry = document.getElementById("openBysAdmin");
+    const confirmation = document.createElement("dialog");
+    confirmation.className = "bys-admin admin-confirmation";
+    confirmation.dir = "rtl";
+    confirmation.setAttribute("aria-labelledby", "adminConfirmationTitle");
+    confirmation.innerHTML = `
+        <h2 id="adminConfirmationTitle">تأكيد فتح لوحة الإدارة</h2>
+        <form>
+            <label>اكتب <bdi>BYS</bdi> للمتابعة
+                <input name="confirmation" dir="ltr" autocomplete="off" autocapitalize="off"
+                    spellcheck="false" aria-describedby="adminConfirmationError">
+            </label>
+            <p id="adminConfirmationError" class="admin-confirmation-error" role="alert"></p>
+            <div class="admin-order-actions">
+                <button type="submit" class="admin-primary">دخول</button>
+                <button type="button">إلغاء</button>
+            </div>
+        </form>`;
+    document.body.append(confirmation);
+    const form = confirmation.querySelector("form");
+    const input = form.elements.confirmation;
+    const error = confirmation.querySelector("[role=alert]");
+    function resetError() {
+        error.textContent = "";
+        input.removeAttribute("aria-invalid");
+    }
+    input.addEventListener("input", resetError);
+    form.querySelector("[type=button]").addEventListener("click", () => confirmation.close());
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        if (!panel || !confirmation.open) return;
+        if (input.value !== "BYS") {
+            error.textContent = "تعذّر فتح لوحة الإدارة. اكتب BYS بالأحرف الكبيرة.";
+            input.setAttribute("aria-invalid", "true");
+            input.focus();
+            return;
+        }
+        confirmation.close();
+        input.value = "";
+        panel.showModal();
+        panel.dispatchEvent(new Event("bys-admin-open"));
+    });
+    let unsubscribe;
+    let panel;
+    let activeUser;
+    function clear() {
+        entry.hidden = true;
+        if (confirmation.open) confirmation.close();
+        input.value = "";
+        resetError();
+        if (panel?.open) panel.close();
+        panel?.remove();
+        panel = null;
+    }
+    account.observe(user => {
+        unsubscribe?.();
+        clear();
+        activeUser = user;
+        if (!user) return;
+        unsubscribe = storeData.watchAdmin(user.uid, allowed => {
+            if (activeUser !== user) return;
+            if (!allowed) return clear();
+            if (!panel) panel = buildPanel({ storeData, products, originalProducts, pricing, uid: user.uid });
+            entry.hidden = false;
+        }, () => { if (activeUser === user) clear(); });
+    });
+    entry.addEventListener("click", () => {
+        if (!panel || confirmation.open || panel.open) return;
+        input.value = "";
+        resetError();
+        confirmation.showModal();
+        input.focus();
+    });
+}
+
+function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "bys-admin";
+    dialog.dir = "rtl";
+    dialog.setAttribute("aria-label", "لوحة إدارة BYS Cosmetics");
+    dialog.innerHTML = `
+        <header class="admin-heading"><div><h2>لوحة الإدارة</h2><span>BYS Cosmetics</span></div>
+            <form method="dialog"><button aria-label="إغلاق">✕</button></form></header>
+        <nav class="admin-tabs" aria-label="أقسام الإدارة">
+            <button type="button" data-tab="sales" aria-pressed="true">المبيعات</button>
+            <button type="button" data-tab="people" aria-pressed="false">الحسابات وتسجيل بيع</button>
+            <button type="button" data-tab="products" aria-pressed="false">المنتجات</button>
+            <button type="button" data-tab="banner" aria-pressed="false">شريط الإعلان</button>
+        </nav>
+        <section data-panel="sales">
+            <form id="adminSalesFilter" class="admin-fields">
+                <label>من تاريخ<input name="from" type="date" required></label>
+                <label>إلى تاريخ<input name="to" type="date" required></label>
+                <label>نوع الحساب<select name="role"><option value="">جميع الحسابات</option>
+                    ${Object.entries(roleNames).map(([key, name]) => `<option value="${key}">${name}</option>`).join("")}</select></label>
+                <label>حالة الطلب<select name="status"><option value="">جميع الحالات</option>
+                    ${Object.entries(statusNames).map(([key, name]) => `<option value="${key}">${name}</option>`).join("")}</select></label>
+                <label>اسم، بريد، كود مستشارة أو رقم طلب<input name="search" type="search" maxlength="180"></label>
+                <button type="submit" class="admin-primary">عرض المبيعات</button>
+            </form>
+            <p class="admin-note">التواريخ حسب توقيت بيروت وتشمل يوم البداية والنهاية.</p>
+            <p id="adminSalesStatus" role="status"></p>
+            <div id="adminSalesResults"></div>
+        </section>
+        <section data-panel="people" hidden>
+            <label>البحث بالاسم أو البريد أو كود المستشارة<input id="adminPeopleSearch" type="search"></label>
+            <label>الحساب<select id="adminPeopleSelect"></select></label>
+            <p id="adminPeopleStatus" role="status"></p>
+            <p id="adminPersonInfo"></p>
+            <form id="adminCodeForm" class="admin-fields" hidden>
+                <label>كود المستشارة<input name="code" maxlength="60"></label>
+                <button type="submit" class="admin-primary">حفظ الكود</button>
+            </form>
+            <form id="adminManualForm" hidden>
+                <h3>تسجيل بيع مباشر</h3>
+                <p class="admin-note">يُحفظ البيع بحالة مؤكّدة ويُضاف إلى التقرير بتاريخ اليوم.</p>
+                <div id="adminManualLines"></div>
+                <button type="button" id="adminAddLine">إضافة منتج</button>
+                <strong id="adminManualTotal"></strong>
+                <button type="submit" class="admin-primary">حفظ البيع</button>
+            </form>
+        </section>
+        <section data-panel="products" hidden>
+            <form id="adminProductForm">
+                <label>المنتج<select name="product"></select></label>
+                <div id="adminPriceFields" class="admin-fields"></div>
+                <p class="admin-note">اترك السعر فارغاً إذا كان المنتج غير متاح في البلد.</p>
+                <label>شرح المنتج<textarea name="description" rows="5" maxlength="3000" dir="auto"></textarea></label>
+                <div class="admin-photo">
+                    <img alt="صورة المنتج" id="adminProductPhoto">
+                    <div><label>رفع صورة<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+                    <label class="admin-checkbox"><input type="checkbox" name="resetPhoto"> استعادة الصورة الأصلية</label></div>
+                </div>
+                <button type="submit" class="admin-primary">حفظ المنتج</button>
+                <p id="adminProductStatus" role="status"></p>
+            </form>
+        </section>
+        <section data-panel="banner" hidden>
+            <form id="adminBannerForm">
+                <label>نص الشريط الأحمر<textarea name="message" rows="4" dir="auto" maxlength="240"
+                    placeholder="تابع أحدث التطورات والعروض"></textarea></label>
+                <p class="admin-note">لحذف الشريط من المتجر، احفظ النص فارغاً.</p>
+                <button type="submit" class="admin-primary">نشر الشريط</button>
+                <p id="adminBannerStatus" role="status"></p>
+            </form>
+        </section>`;
+    document.body.append(dialog);
+    const $ = selector => dialog.querySelector(selector);
+    const salesForm = $("#adminSalesFilter");
+    const salesStatus = $("#adminSalesStatus");
+    const salesResults = $("#adminSalesResults");
+    const today = todayInBeirut();
+    salesForm.elements.from.value = today.slice(0, 8) + "01";
+    salesForm.elements.to.value = today;
+    let reportGeneration = 0;
+    let orders = [];
+    let profiles = [];
+    let reportLoaded = false;
+    const formData = form => Object.fromEntries(new FormData(form));
+    const productOptions = products.map(product => `<option value="${html(product.id)}">${html(product.name)}</option>`).join("");
+
+    async function withSave(form, status, action, success) {
+        const button = form.querySelector("[type=submit]");
+        button.disabled = true;
+        status.textContent = "جارٍ الحفظ…";
+        try {
+            await action();
+            status.textContent = success;
+        } catch (error) {
+            status.textContent = error.code
+                ? "تعذّر الحفظ. راجع الاتصال والصلاحيات أو الأسعار وحاول مجدداً."
+                : error.message || "تعذّر الحفظ.";
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    function renderSales() {
+        const { role, status, search } = formData(salesForm);
+        const term = normalize(search);
+        const codes = new Map(profiles.map(person => [person.id, person.code]));
+        const filtered = orders.filter(order => (!role || role === order.role) && (!status || status === order.status)
+            && (!term || [order.customerName, order.customerEmail, order.consultantCode, order.id,
+                codes.get(order.customerUid)].some(value => normalize(value).includes(term))));
+        const totals = new Map();
+        for (const order of filtered) {
+            if (order.status === "confirmed") totals.set(order.currency, (totals.get(order.currency) || 0) + order.total);
+        }
+        const summary = totals.size ? [...totals].map(([currency, total]) => pricing.money(total, currency)).join(" · ") : "—";
+        salesStatus.textContent = filtered.length + " طلب · إجمالي المبيعات المؤكّدة " + summary;
+        salesResults.innerHTML = filtered.map(order => {
+            const code = order.consultantCode || codes.get(order.customerUid);
+            return `<article class="admin-order">
+                <div class="admin-order-summary"><strong dir="auto">${html(order.customerName)}</strong>
+                    <span>${statusNames[order.status]} · ${html(pricing.money(order.total, order.currency))}</span></div>
+                <div>${roleNames[order.role]} ${code ? "· كود " + html(code) : ""} · ${displayDate.format(order.createdAt.toDate())} · ${order.payment === "whish" ? "Whish" : "بيع مباشر"}</div>
+                <details><summary>تفاصيل الطلب</summary>
+                    <p dir="ltr">${html(order.id)}<br>${html(order.customerEmail)} · ${html(order.customerPhone)}</p>
+                    <ul>${order.items.map(item => `<li><span dir="auto">${html(item.name)}</span>
+                        × ${item.quantity} · ${html(pricing.money(item.unitPrice, order.currency))}</li>`).join("")}</ul>
+                    <p>قبل الخصم ${html(pricing.money(order.subtotal, order.currency))} · الخصم ${html(pricing.money(order.discount, order.currency))}</p>
+                </details>
+                <div class="admin-order-actions">
+                    ${order.status === "pending" ? `<button type="button" class="admin-primary" data-status="confirmed" data-order="${html(order.id)}">تأكيد التحويل</button>` : ""}
+                    ${order.status !== "cancelled" ? `<button type="button" data-status="cancelled" data-order="${html(order.id)}">إلغاء الطلب</button>` : ""}
+                </div>
+            </article>`;
+        }).join("") || "<p>لا توجد طلبات مطابقة.</p>";
+    }
+
+    async function loadReport() {
+        const { from, to } = formData(salesForm);
+        const generation = ++reportGeneration;
+        reportLoaded = false;
+        salesResults.replaceChildren();
+        if (!from || !to || from > to) {
+            salesStatus.textContent = "اختر فترة صالحة.";
+            return;
+        }
+        salesStatus.textContent = "جارٍ تحميل الطلبات…";
+        try {
+            const [found, people] = await Promise.all([
+                storeData.listOrders(dayBoundary(from), dayBoundary(to, 1)),
+                storeData.listProfiles()
+            ]);
+            if (generation !== reportGeneration) return;
+            orders = found;
+            profiles = people;
+            reportLoaded = true;
+            renderSales();
+        } catch {
+            if (generation === reportGeneration) salesStatus.textContent = "تعذّر تحميل المبيعات.";
+        }
+    }
+
+    salesForm.addEventListener("submit", event => {
+        event.preventDefault();
+        loadReport();
+    });
+    for (const name of ["role", "status", "search"]) {
+        salesForm.elements[name].addEventListener("input", () => { if (reportLoaded) renderSales(); });
+    }
+    for (const name of ["from", "to"]) {
+        salesForm.elements[name].addEventListener("change", () => {
+            ++reportGeneration;
+            reportLoaded = false;
+            salesResults.replaceChildren();
+            salesStatus.textContent = "اضغط عرض المبيعات لتطبيق الفترة الجديدة.";
+        });
+    }
+    salesResults.addEventListener("click", async event => {
+        const button = event.target.closest("button[data-order]");
+        if (!button) return;
+        const status = button.dataset.status;
+        if (!window.confirm(status === "confirmed" ? "هل تحقّقت من وصول التحويل عبر Whish؟" : "هل تريد إلغاء هذا الطلب؟")) return;
+        const actions = button.parentElement.querySelectorAll("button");
+        actions.forEach(action => { action.disabled = true; });
+        try {
+            await storeData.updateOrder(button.dataset.order, status, uid);
+            await loadReport();
+        } catch {
+            salesStatus.textContent = "تعذّر تحديث الطلب. أعد تحميل التقرير للتحقق من الحالة.";
+            actions.forEach(action => { action.disabled = false; });
+        }
+    });
+
+    const peopleStatus = $("#adminPeopleStatus");
+    const peopleSelect = $("#adminPeopleSelect");
+    const codeForm = $("#adminCodeForm");
+    const manualForm = $("#adminManualForm");
+    const manualLines = $("#adminManualLines");
+    let manualRequest;
+    const personSelected = () => profiles.find(person => person.id === peopleSelect.value);
+
+    function manualQuote() {
+        const person = personSelected();
+        const lines = [...manualLines.children].map(row => ({
+            id: row.querySelector("select").value, quantity: row.querySelector("input").valueAsNumber
+        }));
+        if (!person || !lines.length || lines.some(line => !line.id || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999)) return;
+        if (new Set(lines.map(line => line.id)).size !== lines.length) return;
+        try {
+            const quote = pricing.calculate(lines.map(line => ({
+                product: products.find(product => product.id === line.id), quantity: line.quantity
+            })), person.country, person.role);
+            return { lines, quote, person };
+        } catch {
+            return undefined;
+        }
+    }
+
+    function updateManualQuote() {
+        const result = manualQuote();
+        $("#adminManualTotal").textContent = result ? pricing.money(result.quote.total, result.quote.currency) : "";
+    }
+
+    function addManualLine() {
+        if (manualLines.children.length >= products.length) return;
+        const row = document.createElement("div");
+        row.className = "admin-manual-line";
+        row.innerHTML = `<label>المنتج<select required><option value="">اختر منتجاً</option>${productOptions}</select></label>
+            <label>الكمية<input type="number" min="1" max="999" value="1" required></label>
+            <button type="button" aria-label="إزالة المنتج">✕</button>`;
+        row.querySelector("button").addEventListener("click", () => { row.remove(); updateManualQuote(); });
+        manualLines.append(row);
+    }
+
+    function showPerson() {
+        const person = personSelected();
+        $("#adminPersonInfo").textContent = person ? [person.email, person.phone, person.country, roleNames[person.role]].filter(Boolean).join(" · ") : "";
+        codeForm.hidden = person?.role !== "consultant";
+        codeForm.elements.code.value = person?.code || "";
+        manualForm.hidden = !person || !Object.hasOwn(pricing.currencies, person.country);
+        updateManualQuote();
+    }
+
+    function renderPeople() {
+        const selected = peopleSelect.value;
+        const term = normalize($("#adminPeopleSearch").value);
+        const matches = profiles.filter(person => [person.fullName, person.email, person.code].some(value => normalize(value).includes(term)));
+        peopleSelect.replaceChildren(new Option("اختر حساباً", ""),
+            ...matches.map(person => new Option(
+                [person.fullName, person.code, person.email].filter(Boolean).join(" · "), person.id
+            )));
+        if (matches.some(person => person.id === selected)) peopleSelect.value = selected;
+        else if (matches.length === 1) peopleSelect.value = matches[0].id;
+        showPerson();
+    }
+
+    $("#adminPeopleSearch").addEventListener("input", renderPeople);
+    peopleSelect.addEventListener("change", showPerson);
+    $("#adminAddLine").addEventListener("click", addManualLine);
+    manualLines.addEventListener("input", updateManualQuote);
+    codeForm.addEventListener("submit", event => {
+        event.preventDefault();
+        const person = personSelected();
+        if (person?.role !== "consultant") return;
+        const code = codeForm.elements.code.value.trim();
+        withSave(codeForm, peopleStatus, async () => {
+            await storeData.saveCode(person.id, code);
+            person.code = code;
+            renderPeople();
+            if (reportLoaded) renderSales();
+        }, "تم حفظ كود المستشارة.");
+    });
+    manualForm.addEventListener("submit", event => {
+        event.preventDefault();
+        const result = manualQuote();
+        if (!result) {
+            peopleStatus.textContent = "اختر منتجات مختلفة ومتوفرة في بلد الحساب وأدخل الكميات.";
+            return;
+        }
+        const { person, quote, lines } = result;
+        const request = { manual: true, customerUid: person.id, country: person.country, lines, expectedTotal: quote.total };
+        const signature = JSON.stringify([person.id, person.country, lines]);
+        if (manualRequest?.signature !== signature) manualRequest = { signature, key: crypto.randomUUID() };
+        withSave(manualForm, peopleStatus, async () => {
+            await storeData.saveOrder({ ...request, key: manualRequest.key });
+            manualRequest = null;
+            manualLines.replaceChildren();
+            addManualLine();
+            updateManualQuote();
+            reportLoaded = false;
+        }, "تم تسجيل البيع وتأكيده.");
+    });
+    addManualLine();
+
+    const productForm = $("#adminProductForm");
+    const productStatus = $("#adminProductStatus");
+    productForm.elements.product.innerHTML = productOptions;
+    const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر" };
+    $("#adminPriceFields").innerHTML = Object.entries(pricing.currencies).map(([code, currency]) =>
+        `<label>${countryLabels[code]} (${currency})<input name="${code}" type="number" min="0" max="100000000"
+            step="${["JOD", "KWD"].includes(currency) ? "0.001" : "0.01"}" dir="ltr"></label>`).join("");
+
+    function showEditProduct() {
+        const product = products.find(item => item.id === productForm.elements.product.value);
+        if (!product) return;
+        for (const code of Object.keys(pricing.currencies)) productForm.elements[code].value = product.prices[code] ?? "";
+        productForm.elements.description.value = product.description || "";
+        productForm.elements.photo.value = "";
+        productForm.elements.resetPhoto.checked = false;
+        $("#adminProductPhoto").src = product.image;
+    }
+    productForm.elements.product.addEventListener("change", () => { productStatus.textContent = ""; showEditProduct(); });
+    productForm.addEventListener("submit", event => {
+        event.preventDefault();
+        const values = formData(productForm);
+        const product = products.find(item => item.id === values.product);
+        if (!product) return;
+        const prices = Object.fromEntries(Object.keys(pricing.currencies).map(code =>
+            [code, values[code] === "" ? null : Number(values[code])]));
+        withSave(productForm, productStatus, async () => {
+            let image = /^data:image\/jpeg;base64,/.test(product.image) ? product.image : "";
+            if (values.resetPhoto) image = "";
+            if (values.photo.size) image = await productPhoto(values.photo);
+            const description = values.description.trim();
+            await storeData.saveProduct(product.id, { image, description, prices });
+            if (productForm.elements.product.value === product.id) {
+                $("#adminProductPhoto").src = image || originalProducts.get(product.id).image;
+                productForm.elements.photo.value = "";
+                productForm.elements.resetPhoto.checked = false;
+            }
+        }, "تم حفظ المنتج.");
+    });
+
+    const bannerForm = $("#adminBannerForm");
+    const bannerStatus = $("#adminBannerStatus");
+    bannerForm.addEventListener("submit", event => {
+        event.preventDefault();
+        withSave(bannerForm, bannerStatus, () => storeData.saveAnnouncement(bannerForm.elements.message.value.trim()), "تم تحديث الشريط.");
+    });
+    dialog.addEventListener("bys-admin-open", () => {
+        const selected = $('button[data-tab][aria-pressed="true"]');
+        selected.click();
+    });
+    dialog.addEventListener("click", async event => {
+        const tab = event.target.closest("button[data-tab]");
+        if (!tab) return;
+        dialog.querySelectorAll("[data-tab]").forEach(button => button.setAttribute("aria-pressed", String(button === tab)));
+        dialog.querySelectorAll("[data-panel]").forEach(section => { section.hidden = section.dataset.panel !== tab.dataset.tab; });
+        if (tab.dataset.tab === "sales") await loadReport();
+        if (tab.dataset.tab === "products") showEditProduct();
+        if (tab.dataset.tab === "banner") bannerForm.elements.message.value = document.getElementById("storeAnnouncement").textContent;
+        if (tab.dataset.tab === "people") {
+            peopleStatus.textContent = "جارٍ تحميل الحسابات…";
+            try {
+                profiles = await storeData.listProfiles();
+                renderPeople();
+                peopleStatus.textContent = "";
+            } catch {
+                peopleStatus.textContent = "تعذّر تحميل الحسابات.";
+            }
+        }
+    });
+    return dialog;
+}

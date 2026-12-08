@@ -288,7 +288,7 @@ const PRODUCTS = [
         }
     },
     {
-        "id": "JO-Body Butter",
+        "id": "JO-Body-Butter-Strawberry",
         "brand": "Jomeer",
         "name": " Jomeer Body Butter Strawberry",
         "category": "Body Care",
@@ -965,3 +965,5 @@ const PRODUCTS = [
         }
     },
 ];
+
+if (typeof module !== "undefined") module.exports = PRODUCTS;
