@@ -1,9 +1,15 @@
 .store-announcement {
+    display: block;
+    direction: ltr;
+    width: calc(100% + 48px);
+    border: 0;
+    border-radius: 0;
     background: #df001b;
     color: #fff;
     overflow: hidden;
     margin: -18px -24px 10px;
     padding: 5px 0;
+    font-family: inherit;
     font-size: .875rem;
     line-height: 1.4;
     white-space: nowrap;
@@ -12,7 +18,7 @@
     display: flex;
     width: max-content;
     direction: ltr;
-    animation: announcement-scroll 150s linear infinite;
+    animation: announcement-scroll 45s linear infinite;
 }
 .announcement-group {
     display: flex;
@@ -30,26 +36,13 @@
     height: 1px;
     overflow: hidden;
 }
-.store-announcement:hover .announcement-track { animation-play-state: paused; }
+.store-announcement[aria-pressed="true"] .announcement-track { animation-play-state: paused; }
 @keyframes announcement-scroll {
     from { transform: translateX(0); }
     to { transform: translateX(-50%); }
 }
 @media (max-width: 700px) {
-    .store-announcement { margin: -8px -9px 7px; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .announcement-track { display: none; }
-    .announcement-text {
-        position: static;
-        clip-path: none;
-        display: block;
-        width: auto;
-        height: auto;
-        padding-inline: .5rem;
-        text-align: center;
-        text-overflow: ellipsis;
-    }
+    .store-announcement { width: calc(100% + 18px); margin: -8px -9px 7px; }
 }
 .store-announcement[hidden], .admin-entry[hidden], .bys-admin [hidden], .cart-order-receipt[hidden] {
     display: none !important;
@@ -168,3 +161,20 @@
 .direct-product-editor h2 { margin: 0 0 1rem; }
 .direct-product-editor label[hidden], #directProductEditor[hidden] { display: none; }
 #addCatalogProduct { margin-inline-start: auto; color: #fff; background: #792141; }
+
+
+.admin-file-picker { position: relative; cursor: pointer; }
+.bys-admin .admin-file-picker input[type="file"] {
+    position: absolute;
+    width: 1px;
+    min-height: 0;
+    height: 1px;
+    opacity: 0;
+}
+.admin-file-label {
+    padding: .45rem .6rem;
+    border: 1px solid #d9b9c8;
+    border-radius: .5rem;
+    overflow-wrap: anywhere;
+}
+.admin-file-picker:focus-within .admin-file-label { outline: 2px solid #792141; }

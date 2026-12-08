@@ -221,41 +221,153 @@ Copy Whish number|نسخ رقم Whish|Whish-Nummer kopieren
 Whish number copied|تم نسخ رقم Whish|Whish-Nummer kopiert
 Open Whish, transfer the exact amount to this number, and keep the receipt.|افتح Whish وحوّل المبلغ المحدد إلى هذا الرقم واحتفظ بالإيصال.|Öffne Whish, überweise den genauen Betrag an diese Nummer und bewahre den Beleg auf.
 Manual payment only. The store owner must verify your transfer before confirming your order.|الدفع عبر تحويل يدوي. يؤكّد المتجر طلبك بعد التحقق من التحويل.|Manuelle Zahlung. Der Shop bestätigt deine Bestellung nach Prüfung der Überweisung.
+Administration|لوحة الإدارة|Verwaltung
+BYS Cosmetics administration|لوحة إدارة BYS Cosmetics|BYS Cosmetics Verwaltung
+Administration sections|أقسام الإدارة|Verwaltungsbereiche
+Sales|المبيعات|Verkäufe
+Accounts and manual sales|الحسابات وتسجيل بيع|Konten und manuelle Verkäufe
+Announcement bar|شريط الإعلان|Ankündigungsleiste
+From date|من تاريخ|Von Datum
+To date|إلى تاريخ|Bis Datum
+Account type|نوع الحساب|Kontotyp
+All accounts|جميع الحسابات|Alle Konten
+Order status|حالة الطلب|Bestellstatus
+Name, email, consultant code or order ID|اسم، بريد، كود مستشارة أو رقم طلب|Name, E-Mail, Beratungscode oder Bestellnummer
+View sales|عرض المبيعات|Verkäufe anzeigen
+Dates use Beirut time and include both days.|التواريخ حسب توقيت بيروت وتشمل يوم البداية والنهاية.|Die Daten gelten in Beiruter Zeit und schließen beide Tage ein.
+Search by name, email or consultant code|البحث بالاسم أو البريد أو كود المستشارة|Nach Name, E-Mail oder Beratungscode suchen
+Account|الحساب|Konto
+Consultant code|كود المستشارة|Beratungscode
+Save code|حفظ الكود|Code speichern
+Record a manual sale|تسجيل بيع مباشر|Manuellen Verkauf erfassen
+Sales are confirmed and included in today's report.|يُحفظ البيع بحالة مؤكّدة ويُضاف إلى التقرير بتاريخ اليوم.|Der Verkauf wird bestätigt und in den heutigen Bericht aufgenommen.
+Add product|إضافة منتج|Produkt hinzufügen
+Add product to category|إضافة منتج إلى القسم|Produkt zur Kategorie hinzufügen
+Save sale|حفظ البيع|Verkauf speichern
+Announcement text|نص الشريط الأحمر|Ankündigungstext
+Follow the latest offers|تابع أحدث التطورات والعروض|Entdecke die neuesten Angebote
+Save an empty message to hide the bar.|لحذف الشريط من المتجر، احفظ النص فارغاً.|Speichere einen leeren Text, um die Leiste auszublenden.
+Publish announcement|نشر الشريط|Ankündigung veröffentlichen
+Product|المنتج|Produkt
+Product name|اسم المنتج|Produktname
+Brand|العلامة التجارية|Marke
+Category|التصنيف|Kategorie
+Size or unit|الحجم أو الوحدة|Größe oder Einheit
+Leave the price blank if the product is unavailable in that market.|اترك السعر فارغاً إذا كان المنتج غير متاح في البلد.|Lasse den Preis leer, wenn das Produkt dort nicht verfügbar ist.
+Description|شرح المنتج|Beschreibung
+Product photo|صورة المنتج|Produktfoto
+Upload photo|رفع صورة|Foto hochladen
+Restore original photo|استعادة الصورة الأصلية|Originalfoto wiederherstellen
+Save product|حفظ المنتج|Produkt speichern
+Choose category|اختر التصنيف|Kategorie auswählen
+New product|منتج جديد|Neues Produkt
+Choose product|اختر منتجاً|Produkt auswählen
+Choose account|اختر حساباً|Konto auswählen
+Quantity|الكمية|Menge
+Remove product|إزالة المنتج|Produkt entfernen
+Enter a product name and brand.|أدخل اسم المنتج والعلامة التجارية.|Gib einen Produktnamen und eine Marke ein.
+Enter a valid price for each market or leave it blank.|أدخل سعرًا صالحًا لكل بلد أو اتركه فارغًا.|Gib für jeden Markt einen gültigen Preis ein oder lasse das Feld leer.
+Saving…|جارٍ الحفظ…|Wird gespeichert…
+Product saved.|تم حفظ المنتج.|Produkt gespeichert.
+Could not save the product. Check your connection and permissions.|تعذّر حفظ المنتج. راجع الاتصال والصلاحيات.|Das Produkt konnte nicht gespeichert werden. Prüfe Verbindung und Berechtigungen.
+Choose a JPG, PNG or WebP photo up to 12 MB.|اختر صورة JPG أو PNG أو WebP بحجم أقصى 12 ميغابايت.|Wähle ein JPG-, PNG- oder WebP-Foto bis 12 MB.
+Could not compress the photo. Choose a smaller one.|تعذّر ضغط الصورة. اختر صورة أصغر.|Das Foto konnte nicht komprimiert werden. Wähle ein kleineres Foto.
+Sign in as an administrator to edit products.|سجّل الدخول إلى حساب الأدمن لتعديل صور المنتجات وأسعارها.|Melde dich als Administrator an, um Produkte zu bearbeiten.
+Verify the administrator email and sign in again.|وثّق بريد حساب الأدمن ثم سجّل الدخول مجدّدًا.|Bestätige die Administrator-E-Mail und melde dich erneut an.
+Checking administrator access…|جارٍ التحقق من صلاحية الأدمن…|Administratorzugriff wird geprüft…
+This account cannot edit products.|هذا الحساب لا يملك صلاحية تعديل المنتجات.|Dieses Konto kann keine Produkte bearbeiten.
+Could not verify access. Check your connection and reload.|تعذّر التحقق من الصلاحية. تأكّد من الاتصال وأعد تحميل الصفحة.|Der Zugriff konnte nicht geprüft werden. Prüfe deine Verbindung und lade die Seite neu.
+Customers|زبائن|Kunden
+Consultants|مستشارات|Berater
+Wholesale|جملة|Großhandel
+Pending|قيد المراجعة|Ausstehend
+Confirmed|مؤكّد|Bestätigt
+Cancelled|ملغى|Storniert
+Manual sale|بيع مباشر|Manueller Verkauf
+Order details|تفاصيل الطلب|Bestelldetails
+Before discount|قبل الخصم|Vor Rabatt
+Discount|الخصم|Rabatt
+Confirm transfer|تأكيد التحويل|Überweisung bestätigen
+Cancel order|إلغاء الطلب|Bestellung stornieren
+No matching orders.|لا توجد طلبات مطابقة.|Keine passenden Bestellungen.
+Orders|طلبات|Bestellungen
+Confirmed sales total|إجمالي المبيعات المؤكّدة|Summe bestätigter Verkäufe
+Code|كود|Code
+Choose a valid date range.|اختر فترة صالحة.|Wähle einen gültigen Zeitraum.
+Loading orders…|جارٍ تحميل الطلبات…|Bestellungen werden geladen…
+Could not load sales.|تعذّر تحميل المبيعات.|Verkäufe konnten nicht geladen werden.
+Select View sales to apply the new dates.|اضغط عرض المبيعات لتطبيق الفترة الجديدة.|Wähle Verkäufe anzeigen, um den neuen Zeitraum anzuwenden.
+Has the Whish transfer arrived?|هل تحقّقت من وصول التحويل عبر Whish؟|Ist die Whish-Überweisung eingegangen?
+Cancel this order?|هل تريد إلغاء هذا الطلب؟|Diese Bestellung stornieren?
+Could not update the order. Reload to check its status.|تعذّر تحديث الطلب. أعد تحميل التقرير للتحقق من الحالة.|Die Bestellung konnte nicht aktualisiert werden. Lade den Bericht neu, um den Status zu prüfen.
+Loading accounts…|جارٍ تحميل الحسابات…|Konten werden geladen…
+Could not load accounts.|تعذّر تحميل الحسابات.|Konten konnten nicht geladen werden.
+Consultant code saved.|تم حفظ كود المستشارة.|Beratungscode gespeichert.
+Choose distinct products available in this country and enter quantities.|اختر منتجات مختلفة ومتوفرة في بلد الحساب وأدخل الكميات.|Wähle unterschiedliche verfügbare Produkte und gib die Mengen ein.
+Sale recorded and confirmed.|تم تسجيل البيع وتأكيده.|Verkauf erfasst und bestätigt.
+Announcement updated.|تم تحديث الشريط.|Ankündigung aktualisiert.
+Could not save. Check your connection, permissions and prices.|تعذّر الحفظ. راجع الاتصال والصلاحيات أو الأسعار وحاول مجدداً.|Speichern fehlgeschlagen. Prüfe Verbindung, Berechtigungen und Preise.
+Could not save.|تعذّر الحفظ.|Speichern fehlgeschlagen.
+Latest offers and products from BYS Cosmetics|تابعوا أحدث عروض ومنتجات BYS Cosmetics|Aktuelle Angebote und Produkte von BYS Cosmetics
+Follow the best offers and products with discounts of 30% on every department until the beginning of the year.|تابعوا أفضل العروض والمنتجات مع خصم ٣٠٪ على جميع الأقسام حتى بداية السنة.|Entdecke die besten Angebote und Produkte mit 30 % Rabatt in allen Kategorien bis zum Jahresanfang.
+Pause or resume offers|إيقاف حركة العروض أو استئنافها|Angebote anhalten oder fortsetzen
+Confirm order and show transfer details|تثبيت الطلب وعرض بيانات التحويل|Bestellung bestätigen und Überweisungsdetails anzeigen
+Choose a quantity between 1 and 999 for each product.|اختر كمية بين 1 و999 لكل منتج.|Wähle für jedes Produkt eine Menge zwischen 1 und 999.
+Saving order…|جارٍ حفظ الطلب…|Bestellung wird gespeichert…
+Order saved and awaiting transfer review|تم حفظ الطلب بانتظار التحويل ومراجعته|Bestellung gespeichert und wartet auf die Überweisungsprüfung
+Order saved and awaiting transfer review.|تم حفظ الطلب بانتظار مراجعة التحويل|Bestellung gespeichert und wartet auf die Überweisungsprüfung.
+Prices or account details changed. Check your bag and try again.|تغيّرت الأسعار أو بيانات الحساب. راجع السلة قبل إعادة الإرسال.|Preise oder Kontodaten haben sich geändert. Prüfe deinen Warenkorb und versuche es erneut.
+Could not confirm that the order was saved. Try again.|تعذّر تأكيد حفظ الطلب. أعد المحاولة.|Das Speichern der Bestellung konnte nicht bestätigt werden. Versuche es erneut.
+Choose photo|اختيار صورة|Foto auswählen
+No photo selected|لم تُحدّد صورة|Kein Foto ausgewählt
 Verify your email before checkout|أكّد بريدك الإلكتروني قبل إتمام الطلب|Bestätige deine E-Mail-Adresse vor dem Kauf
 `.trim().split("\n").map(line => {
         const [english, arabic, german] = line.split("|");
         return [english, {ar: arabic, de: german}];
     }));
 
+    const arabicLabels = new Map([...labels].map(([en, values]) => [values.ar, { en, ...values }]));
     const productNames = new Set(typeof PRODUCTS === "undefined" ? [] : PRODUCTS.map(item => item.name));
     const textRecords = new WeakMap();
     const attributeRecords = new WeakMap();
     const buttons = [...document.querySelectorAll("[data-interface-language]")];
-    const attributes = ["placeholder", "aria-label", "title"];
-    const preview = new URLSearchParams(location.search).get("view") === "application";
+    const attributes = ["placeholder", "aria-label", "title", "alt"];
     let language = "en";
     try { language = localStorage.getItem("bys-interface-language") || "en"; } catch {}
 
     function translated(value) {
         const key = value.trim();
-        if (!key || language === "en" || productNames.has(key)) return value;
-        let replacement = labels.get(key)?.[language];
+        if (!key || productNames.has(key)) return value;
+        const digits = text => language === "ar" ? text.replace(/[0-9]/g, digit => "٠١٢٣٤٥٦٧٨٩"[digit]) : text;
+        let replacement = labels.get(key)?.[language] ?? arabicLabels.get(key)?.[language];
+        const market = /^(لبنان|سوريا|الأردن|الكويت|مصر) \((USD|SYP|JOD|KWD|EGP)\)$/.exec(key);
+        if (market) {
+            const regions = { USD: "LB", SYP: "SY", JOD: "JO", KWD: "KW", EGP: "EG" };
+            replacement = new Intl.DisplayNames([language], { type: "region" }).of(regions[market[2]]) + " (" + market[2] + ")";
+        }
+        if (/^[+−-]?\d[\d:+% \u00a0.-]*$/.test(key)) replacement = digits(key);
+        if (/^\d+(?:[.,]\d+)?\s*(?:ml|g|kg|capsules|pieces)$/i.test(key)) {
+            const units = { ml: "مل", g: "غ", kg: "كغ", capsules: "كبسولة", pieces: "قطعة" };
+            replacement = language === "ar" ? digits(key).replace(/[a-z]+$/i, unit => units[unit.toLowerCase()]) : key;
+        }
         const count = /^(\d+) (Products|items?)$/.exec(key);
         const email = /^Account email: (.+)$/.exec(key);
-        if (!replacement && email) {
+        if (!replacement && email && language !== "en") {
             replacement = (language === "ar" ? "بريد الحساب: " : "Konto-E-Mail: ") + email[1];
         }
-        if (!replacement && count) {
+        if (!replacement && count && language !== "en") {
             const [, number, type] = count;
-            replacement = language === "ar" ? number + (type === "Products" ? " منتجات" : " عناصر")
+            replacement = language === "ar" ? digits(number) + (type === "Products" ? " منتجات" : " عناصر")
                 : number + (type === "Products" ? " Produkte" : " Artikel");
         }
-        return replacement ? value.replace(key, replacement) : value;
+        return replacement ? value.replace(key, digits(replacement)) : value;
     }
+
+    window.bysTranslate = translated;
 
     function applyText(node) {
         const parent = node.parentElement;
-        if (!parent || parent.closest("script,style,textarea,#openingSkip,.product-title,.product-detail h2")) return;
+        if (!parent || parent.closest("script,style,textarea,#openingSkip,.product-title,.product-detail h2,.store-product-description")) return;
         const previous = textRecords.get(node);
         const original = previous?.rendered === node.data ? previous.original : node.data;
         const rendered = translated(original);
@@ -299,6 +411,7 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
         buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.interfaceLanguage === language)));
         try { if (remember) localStorage.setItem("bys-interface-language", language); } catch {}
         walk(document.body);
+        document.dispatchEvent(new Event("bys-language-change"));
     }
 
     const picker = document.querySelector(".interface-language-picker");
@@ -315,7 +428,7 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
         picker.open = false;
         picker.querySelector("summary").focus();
     });
-    select(preview ? "en" : language, !preview);
+    select(language, false);
     new MutationObserver(records => {
         for (const record of records) {
             if (record.type === "characterData") applyText(record.target);

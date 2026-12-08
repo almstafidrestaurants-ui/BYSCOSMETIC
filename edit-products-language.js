@@ -21,6 +21,7 @@
         category: ["Category", "Kategorie"],
         unit: ["Size or unit", "Größe oder Einheit"],
         missingProduct: ["This product is no longer available. Choose another product.", "Dieses Produkt ist nicht mehr verfügbar. Wählen Sie ein anderes Produkt."],
+        invalidPrice: ["Enter a valid price or leave the field blank.", "Geben Sie einen gültigen Preis ein oder lassen Sie das Feld leer."],
         detailsError: ["Enter a product name and brand.", "Geben Sie einen Produktnamen und eine Marke ein."],
         product: ["Product", "Produkt"],
         priceNote: ["Leave the price blank if the product is unavailable in that market.", "Lassen Sie den Preis leer, wenn das Produkt in diesem Land nicht verfügbar ist."],
@@ -68,6 +69,7 @@
     const t = key => strings[key]?.[language === "de" ? 1 : 0] ?? "";
     function render() {
         document.documentElement.lang = language;
+        document.dispatchEvent(new Event("bys-language-change"));
         document.title = t("title") + " | BYS Cosmetics";
         document.querySelectorAll("[data-text]").forEach(node => { node.textContent = t(node.dataset.text); });
         document.querySelectorAll("[data-label]").forEach(node => node.setAttribute("aria-label", t(node.dataset.label)));
@@ -116,7 +118,7 @@
     locale.status("connecting");
     render();
     const startup = setTimeout(() => locale.status("loadingError", true), 20000);
-    import("./edit-products.js?v=5").catch(() => {
+    import("./edit-products.js?v=6").catch(() => {
         clearTimeout(startup);
         locale.status("loadingError", true);
     });

@@ -274,7 +274,8 @@ function formatPrice(product) {
     const price = priceOf(product);
     if (price === null) return "Price coming soon";
     const currency = COUNTRIES.find((c) => c.code === countryCode)?.currency || "USD";
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(document.documentElement.lang || "en", {
+        numberingSystem: document.documentElement.lang === "ar" ? "arab" : "latn",
         style: "currency", currency: currency, maximumFractionDigits: currency === "KWD" ? 3 : 2
     }).format(price);
 }
@@ -1146,6 +1147,7 @@ function setupAccountDeletion() {
 
 function updateAnnouncement(text) {
     const banner = $("#storeAnnouncement");
+    banner.dataset.message = text;
     text = text.replace(/\s+/g, " ").trim();
     banner.querySelector(".announcement-text").textContent = text;
     const group = document.createElement("span");
@@ -1159,14 +1161,25 @@ function updateAnnouncement(text) {
     }
     announcementTrack.replaceChildren(group, group.cloneNode(true));
     banner.hidden = !text;
+    banner.setAttribute("aria-pressed", "false");
 }
 
-const announcementTrack = $("#storeAnnouncement .announcement-track");
-new ResizeObserver(([entry]) => {
-    if (entry.contentRect.width) {
-        announcementTrack.style.animationDuration = Math.max(6, entry.contentRect.width / 96) + "s";
-    }
-}).observe(announcementTrack);
+const announcementBar = $("#storeAnnouncement");
+const announcementTrack = announcementBar.querySelector(".announcement-track");
+announcementBar.addEventListener("click", () => {
+    announcementBar.setAttribute("aria-pressed", String(announcementBar.getAttribute("aria-pressed") !== "true"));
+});
+if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width) {
+            announcementTrack.style.animationDuration = Math.max(6, entry.contentRect.width / 96) + "s";
+        }
+    }).observe(announcementTrack);
+}
+document.addEventListener("bys-language-change", () => {
+    renderAll();
+    if (currentView === "product" && currentProductId) showProduct(currentProductId);
+});
 updateAnnouncement("تابعوا أحدث عروض ومنتجات BYS Cosmetics");
 function closeDirectProductEditor() {
     const editor = $("#directProductEditor");
@@ -1209,7 +1222,7 @@ async function connectAccount() {
         ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=inapp1"));
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=direct2").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=locale3").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,

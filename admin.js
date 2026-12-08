@@ -4,8 +4,25 @@ const beirut = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Beirut", year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
 });
-const displayDate = new Intl.DateTimeFormat("ar-LB", {
-    timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short"
+const translate = text => window.bysTranslate?.(text) ?? text;
+const language = () => document.documentElement.lang || "en";
+const displayNumber = value => new Intl.NumberFormat(language(), {
+    useGrouping: false,
+    maximumFractionDigits: 20,
+    numberingSystem: language() === "ar" ? "arab" : "latn"
+}).format(value);
+function readNumber(value) {
+    const normalized = value.trim()
+        .replace(/[٠-٩۰-۹]/g, digit => digit.charCodeAt(0) % 16)
+        .replace(/[٫,]/g, ".");
+    return /^\d+(?:\.\d+)?$/.test(normalized) ? Number(normalized) : NaN;
+}
+
+document.addEventListener("bys-language-change", () => {
+    document.querySelectorAll("[data-localized-number]").forEach(field => {
+        const value = readNumber(field.value);
+        if (Number.isFinite(value)) field.value = displayNumber(value);
+    });
 });
 const html = value => String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -127,7 +144,6 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
 function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     const dialog = document.createElement("dialog");
     dialog.className = "bys-admin";
-    dialog.dir = "rtl";
     dialog.setAttribute("aria-label", "لوحة إدارة BYS Cosmetics");
     dialog.innerHTML = `
         <header class="admin-heading"><div><h2>لوحة الإدارة</h2><span>BYS Cosmetics</span></div>
@@ -226,18 +242,18 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             if (order.status === "confirmed") totals.set(order.currency, (totals.get(order.currency) || 0) + order.total);
         }
         const summary = totals.size ? [...totals].map(([currency, total]) => pricing.money(total, currency)).join(" · ") : "—";
-        salesStatus.textContent = filtered.length + " طلب · إجمالي المبيعات المؤكّدة " + summary;
+        salesStatus.innerHTML = `<span>${filtered.length}</span> <span>طلبات</span> · <span>إجمالي المبيعات المؤكّدة</span> ${html(summary)}`;
         salesResults.innerHTML = filtered.map(order => {
             const code = order.consultantCode || codes.get(order.customerUid);
             return `<article class="admin-order">
                 <div class="admin-order-summary"><strong dir="auto">${html(order.customerName)}</strong>
-                    <span>${statusNames[order.status]} · ${html(pricing.money(order.total, order.currency))}</span></div>
-                <div>${roleNames[order.role]} ${code ? "· كود " + html(code) : ""} · ${displayDate.format(order.createdAt.toDate())} · ${order.payment === "whish" ? "Whish" : "بيع مباشر"}</div>
+                    <span><span>${statusNames[order.status]}</span> · ${html(pricing.money(order.total, order.currency))}</span></div>
+                <div><span>${roleNames[order.role]}</span> ${code ? "· <span>كود</span> " + html(code) : ""} · ${new Intl.DateTimeFormat(language(), { timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short" }).format(order.createdAt.toDate())} · <span>${order.payment === "whish" ? "Whish" : "بيع مباشر"}</span></div>
                 <details><summary>تفاصيل الطلب</summary>
                     <p dir="ltr">${html(order.id)}<br>${html(order.customerEmail)} · ${html(order.customerPhone)}</p>
                     <ul>${order.items.map(item => `<li><span dir="auto">${html(item.name)}</span>
-                        × ${item.quantity} · ${html(pricing.money(item.unitPrice, order.currency))}</li>`).join("")}</ul>
-                    <p>قبل الخصم ${html(pricing.money(order.subtotal, order.currency))} · الخصم ${html(pricing.money(order.discount, order.currency))}</p>
+                        × <span>${item.quantity}</span> · ${html(pricing.money(item.unitPrice, order.currency))}</li>`).join("")}</ul>
+                    <p><span>قبل الخصم</span> ${html(pricing.money(order.subtotal, order.currency))} · <span>الخصم</span> ${html(pricing.money(order.discount, order.currency))}</p>
                 </details>
                 <div class="admin-order-actions">
                     ${order.status === "pending" ? `<button type="button" class="admin-primary" data-status="confirmed" data-order="${html(order.id)}">تأكيد التحويل</button>` : ""}
@@ -291,7 +307,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         const button = event.target.closest("button[data-order]");
         if (!button) return;
         const status = button.dataset.status;
-        if (!window.confirm(status === "confirmed" ? "هل تحقّقت من وصول التحويل عبر Whish؟" : "هل تريد إلغاء هذا الطلب؟")) return;
+        if (!window.confirm(translate(status === "confirmed" ? "هل تحقّقت من وصول التحويل عبر Whish؟" : "هل تريد إلغاء هذا الطلب؟"))) return;
         const actions = button.parentElement.querySelectorAll("button");
         actions.forEach(action => { action.disabled = true; });
         try {
@@ -314,7 +330,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     function manualQuote() {
         const person = personSelected();
         const lines = [...manualLines.children].map(row => ({
-            id: row.querySelector("select").value, quantity: row.querySelector("input").valueAsNumber
+            id: row.querySelector("select").value, quantity: readNumber(row.querySelector("input").value)
         }));
         if (!person || !lines.length || lines.some(line => !line.id || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999)) return;
         if (new Set(lines.map(line => line.id)).size !== lines.length) return;
@@ -338,7 +354,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         const row = document.createElement("div");
         row.className = "admin-manual-line";
         row.innerHTML = `<label>المنتج<select required><option value="">اختر منتجاً</option>${productOptions()}</select></label>
-            <label>الكمية<input type="number" min="1" max="999" value="1" required></label>
+            <label>الكمية<input type="text" inputmode="numeric" data-localized-number value="${displayNumber(1)}" required></label>
             <button type="button" aria-label="إزالة المنتج">✕</button>`;
         row.querySelector("button").addEventListener("click", () => { row.remove(); updateManualQuote(); });
         manualLines.append(row);
@@ -438,7 +454,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             updateManualQuote();
         }
         if (tab.dataset.tab === "products") showEditProduct();
-        if (tab.dataset.tab === "banner") bannerForm.elements.message.value = document.querySelector("#storeAnnouncement .announcement-text").textContent;
+        if (tab.dataset.tab === "banner") bannerForm.elements.message.value = document.querySelector("#storeAnnouncement").dataset.message;
         if (tab.dataset.tab === "people") {
             peopleStatus.textContent = "جارٍ تحميل الحسابات…";
             try {
@@ -468,7 +484,10 @@ function productEditorMarkup(prefix = "", direct = false) {
                 <label>شرح المنتج<textarea name="description" rows="5" maxlength="3000" dir="auto"></textarea></label>
                 <div class="admin-photo">
                     <img alt="صورة المنتج" id="${prefix}adminProductPhoto">
-                    <div><label>رفع صورة<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+                    <div><label class="admin-file-picker"><span>رفع صورة</span>
+                        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+                        <span class="admin-file-label"><span>اختيار صورة</span> · <span data-photo-name>لم تُحدّد صورة</span></span>
+                    </label>
                     <label class="admin-checkbox"><input type="checkbox" name="resetPhoto"> استعادة الصورة الأصلية</label></div>
                 </div>
                 <button type="submit" class="admin-primary">حفظ المنتج</button>
@@ -502,6 +521,11 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
     const fields = productForm.elements;
     const picker = fields.product;
     const photo = $("#adminProductPhoto");
+    const photoName = root.querySelector("[data-photo-name]");
+    function updatePhotoName() {
+        if (photoName) photoName.textContent = fields.photo.files[0]?.name || "لم تُحدّد صورة";
+    }
+    fields.photo.addEventListener("change", updatePhotoName);
     const addButton = $("#addProduct");
     const submit = productForm.querySelector("[type=submit]");
     let draftId;
@@ -510,8 +534,14 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
     }
     const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر" };
     $("#adminPriceFields").innerHTML = Object.entries(pricing.currencies).map(([code, currency]) =>
-        `<label><span data-price-region="${code}" data-currency="${currency}">${countryLabels[code]} (${currency})</span><input name="${code}" type="number" min="0" max="100000000"
-            step="${["JOD", "KWD"].includes(currency) ? "0.001" : "0.01"}" dir="ltr"></label>`).join("");
+        `<label><span data-price-region="${code}" data-currency="${currency}">${countryLabels[code]} (${currency})</span><input name="${code}" type="text" inputmode="decimal" data-localized-number dir="ltr"></label>`).join("");
+
+    for (const code of Object.keys(pricing.currencies)) {
+        fields[code].addEventListener("blur", () => {
+            const value = readNumber(fields[code].value);
+            if (Number.isFinite(value)) fields[code].value = displayNumber(value);
+        });
+    }
 
     function setProductStatus(key, fallback) {
         if (locale) productStatus.dataset.text = key;
@@ -540,9 +570,13 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
 
     function fillForm() {
         const product = products.find(item => item.id === picker.value);
-        for (const code of Object.keys(pricing.currencies)) fields[code].value = product?.prices[code] ?? "";
+        for (const code of Object.keys(pricing.currencies)) {
+            const price = product?.prices[code];
+            fields[code].value = price == null ? "" : displayNumber(price);
+        }
         fields.description.value = product?.description || "";
         fields.photo.value = "";
+        updatePhotoName();
         fields.resetPhoto.checked = false;
         fields.resetPhoto.closest("label").hidden = !originalProducts.has(product?.id);
         photo.hidden = !product?.image;
@@ -595,7 +629,12 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
             return;
         }
         const prices = Object.fromEntries(Object.keys(pricing.currencies).map(code =>
-            [code, values[code] === "" ? null : Number(values[code])]));
+            [code, values[code].trim() === "" ? null : readNumber(values[code])]));
+        if (Object.values(prices).some(value => value !== null &&
+                (!Number.isFinite(value) || value < 0 || value > 100000000))) {
+            setProductStatus("invalidPrice", "أدخل سعرًا صالحًا لكل بلد أو اتركه فارغًا.");
+            return;
+        }
         const controls = Array.from(productForm.elements).filter(element => !element.disabled);
         controls.forEach(element => { element.disabled = true; });
         if (addButton) addButton.disabled = true;

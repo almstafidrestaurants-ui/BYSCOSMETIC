@@ -28,7 +28,10 @@ const BYS_SALES = (() => {
         };
     }
     function money(value, currency) {
-        const format = new Intl.NumberFormat("en", { style: "currency", currency });
+        const language = typeof document === "undefined" ? "en" : document.documentElement.lang || "en";
+        const format = new Intl.NumberFormat(language, {
+            style: "currency", currency, numberingSystem: language === "ar" ? "arab" : "latn"
+        });
         return format.format(value / 10 ** format.resolvedOptions().maximumFractionDigits);
     }
     return { currencies, calculate, money };

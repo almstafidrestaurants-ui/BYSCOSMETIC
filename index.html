@@ -9,7 +9,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
     <link rel="stylesheet" href="style.css?v=accountdesign21">
-    <link rel="stylesheet" href="admin.css?v=direct2">
+    <link rel="stylesheet" href="admin.css?v=locale3">
     <style>
         .bys-product-edit { display: inline-block; margin-block: .5rem; color: #751f42; text-decoration: underline; }
     </style>
@@ -92,7 +92,7 @@
     <div class="app hidden" id="app">
         <!-- رأس المتجر: شعار على اليسار وأزرار على اليمين مثل التطبيق المرجعي -->
         <header class="header">
-            <div id="storeAnnouncement" class="store-announcement" role="status" hidden><span class="announcement-text"></span><span class="announcement-track" aria-hidden="true"></span></div>
+            <button id="storeAnnouncement" class="store-announcement" type="button" aria-pressed="false" title="Pause or resume offers" hidden><span class="announcement-text"></span><span class="announcement-track" aria-hidden="true"></span></button>
             <div class="header-top">
                 <!-- شعار BYS Cosmetics على اليسار -->
 <div class="header-brand-group">
@@ -197,7 +197,7 @@
             <section class="view hidden" id="cartView"><div class="page-heading"><button data-view="home">‹</button><h1>Shopping Bag</h1></div><div id="cartOrderReceipt" class="cart-order-receipt" role="status" hidden></div><div id="cartItems"></div><div class="cart-summary" id="cartSummary"></div></section>
             <section class="view hidden" id="accountView"><div class="page-heading"><button data-view="home">‹</button><h1>My Account</h1></div>
                 <div class="profile-panel">
-                <p id="adminProductLinkStatus" dir="rtl" role="status" hidden>سجّل الدخول إلى حساب الأدمن لتعديل صور المنتجات وأسعارها.</p>
+                <p id="adminProductLinkStatus" role="status" hidden>سجّل الدخول إلى حساب الأدمن لتعديل صور المنتجات وأسعارها.</p>
                 <details id="activeProfile" class="active-profile" hidden>
                     <summary><strong>Registered profile</strong><span><b aria-hidden="true">✓✓</b> Account activated</span></summary>
                     <button id="signOutAccount" type="button">Sign out</button>
@@ -296,7 +296,7 @@
                 <button data-settings="Terms & Conditions"><i data-lucide="scale"></i><span>Terms &amp; Conditions</span><b>›</b></button>
                 <button data-settings="Rate us"><i data-lucide="star"></i><span>Rate us</span><b>›</b></button>
                 </div></div></section>
-            <section class="view hidden" id="productView"><div class="page-heading"><button data-view="products">‹</button><h1>Product Details</h1></div><div id="productDetail"></div><section id="directProductEditor" class="bys-admin direct-product-editor" dir="rtl" hidden></section></section>
+            <section class="view hidden" id="productView"><div class="page-heading"><button data-view="products">‹</button><h1>Product Details</h1></div><div id="productDetail"></div><section id="directProductEditor" class="bys-admin direct-product-editor" hidden></section></section>
         </main>
 
        
@@ -395,8 +395,8 @@
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script src="catalog.js?v=spark1"></script>
     <script src="catalog-products.js?v=1"></script>
-    <script src="sale-pricing.js?v=1"></script>
-    <script src="script.js?v=direct2"></script>
-    <script src="interface-language.js?v=10"></script>
+    <script src="sale-pricing.js?v=2"></script>
+    <script src="script.js?v=locale3"></script>
+    <script src="interface-language.js?v=11"></script>
 </body>
 </html>
