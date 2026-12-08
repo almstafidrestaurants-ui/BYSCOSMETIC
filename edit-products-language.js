@@ -12,7 +12,16 @@
         signIn: ["Sign in", "Anmelden"],
         signOut: ["Sign out", "Abmelden"],
         details: ["Product details", "Produktdetails"],
-        view: ["View as application", "In der App ansehen"],
+        view: ["Open store", "Shop öffnen"],
+        addProduct: ["Add product", "Produkt hinzufügen"],
+        newProduct: ["New product", "Neues Produkt"],
+        chooseCategory: ["Select a category", "Kategorie auswählen"],
+        name: ["Product name", "Produktname"],
+        brand: ["Brand", "Marke"],
+        category: ["Category", "Kategorie"],
+        unit: ["Size or unit", "Größe oder Einheit"],
+        missingProduct: ["This product is no longer available. Choose another product.", "Dieses Produkt ist nicht mehr verfügbar. Wählen Sie ein anderes Produkt."],
+        detailsError: ["Enter a product name and brand.", "Geben Sie einen Produktnamen und eine Marke ein."],
         product: ["Product", "Produkt"],
         priceNote: ["Leave the price blank if the product is unavailable in that market.", "Lassen Sie den Preis leer, wenn das Produkt in diesem Land nicht verfügbar ist."],
         description: ["Description", "Beschreibung"],
@@ -64,6 +73,7 @@
         document.querySelectorAll("[data-label]").forEach(node => node.setAttribute("aria-label", t(node.dataset.label)));
         document.querySelectorAll("[data-alt]").forEach(node => { node.alt = t(node.dataset.alt); });
         languages.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.language === language)));
+        document.getElementById("adminProductForm").dispatchEvent(new Event("bys-editor-language"));
         const countries = new Intl.DisplayNames([language], { type: "region" });
         document.querySelectorAll("[data-price-region]").forEach(node => {
             node.textContent = countries.of(node.dataset.priceRegion) + " (" + node.dataset.currency + ")";
@@ -106,7 +116,7 @@
     locale.status("connecting");
     render();
     const startup = setTimeout(() => locale.status("loadingError", true), 20000);
-    import("./edit-products.js?v=3").catch(() => {
+    import("./edit-products.js?v=4").catch(() => {
         clearTimeout(startup);
         locale.status("loadingError", true);
     });

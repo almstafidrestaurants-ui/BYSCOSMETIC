@@ -46,8 +46,9 @@
         .verification-actions { display: grid; gap: .6rem; }
     </style>
     <script src="catalog.js?v=spark1" defer></script>
+    <script src="catalog-products.js?v=1" defer></script>
     <script src="sale-pricing.js?v=1" defer></script>
-    <script src="edit-products-language.js?v=3" defer></script>
+    <script src="edit-products-language.js?v=4" defer></script>
 </head>
 <body>
     <main id="editorPage">
@@ -74,11 +75,18 @@
         <section id="editorWorkspace" hidden>
             <h2 data-text="details">Product details</h2>
             <div class="editor-actions">
-                <a href="./index.html?view=application" target="_blank" rel="noopener" data-text="view">View as application</a>
+                <a href="./index.html" data-text="view">Open store</a>
+                <button type="button" id="addProduct" class="admin-primary" data-text="addProduct">Add product</button>
                 <button type="button" id="editorSignOut" data-text="signOut">Sign out</button>
             </div>
             <form id="adminProductForm">
                 <label><span data-text="product">Product</span><select name="product" required></select></label>
+                <div id="editorDetails" class="admin-fields">
+                    <label><span data-text="name">Product name</span><input name="name" maxlength="180" required dir="auto"></label>
+                    <label><span data-text="brand">Brand</span><input name="brand" maxlength="100" required dir="auto"></label>
+                    <label><span data-text="category">Category</span><select name="category" required></select></label>
+                    <label><span data-text="unit">Size or unit</span><input name="unit" maxlength="80" dir="auto"></label>
+                </div>
                 <div id="adminPriceFields" class="admin-fields"></div>
                 <p class="admin-note" data-text="priceNote">Leave the price blank if the product is unavailable in that market.</p>
                 <label><span data-text="description">Description</span><textarea name="description" rows="5" maxlength="3000" dir="auto"></textarea></label>

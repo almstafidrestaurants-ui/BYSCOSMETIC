@@ -1,5 +1,5 @@
-import { account, storeData } from "./firebase-account.js?v=editor3";
-import { bindProductEditor } from "./admin.js?v=editor2";
+import { account, storeData } from "./firebase-account.js?v=catalog5";
+import { bindProductEditor } from "./admin.js?v=editor5";
 
 const locale = window.bysEditorLocale;
 const login = document.getElementById("editorLogin");
@@ -12,6 +12,7 @@ const checkVerification = document.getElementById("checkEditorVerification");
 const productStatus = document.getElementById("adminProductStatus");
 const products = PRODUCTS.map(product => ({ ...product }));
 const originalProducts = new Map(PRODUCTS.map(product => [product.id, product]));
+const requestedProduct = new URLSearchParams(location.search).get("product");
 const loadProduct = bindProductEditor({ root: workspace, products, originalProducts, pricing: BYS_SALES, storeData, locale });
 
 let stopAccess;
@@ -83,21 +84,13 @@ function handleUser(user) {
         catalogRequested = true;
         beginStage("loadingProducts", "productsError");
         try {
-            const byId = new Map((await storeData.readProducts()).map(item => [item.id, item]));
+            const catalog = await storeData.readProducts();
             if (ticket !== generation) return;
             clearTimeout(stageTimer);
-            for (const product of products) {
-                const base = originalProducts.get(product.id);
-                const override = byId.get(product.id);
-                Object.assign(product, base, {
-                    description: override?.description ?? base.description ?? "",
-                    image: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(override?.image || "") ? override.image : base.image,
-                    prices: { ...base.prices, ...override?.prices }
-                });
-            }
+            products.splice(0, products.length, ...mergeBysCatalog(originalProducts, catalog));
             productStatus.dataset.text = "";
             productStatus.textContent = "";
-            loadProduct();
+            loadProduct(requestedProduct);
             showEditor(true);
             locale.status("");
         } catch (error) {

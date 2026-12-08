@@ -225,16 +225,7 @@ const COUNTRIES = COUNTRY_DIAL_GROUPS.split("\n").flatMap(group => {
 }).sort((first, second) => first.name.localeCompare(second.name));
 
 // التصنيفات - يمكنك تغيير صورة كل تصنيف من المجلد images/categories
-const CATEGORIES = [
-    { name: "Skincare", image: "images/categories/glow-skin.png", words: ["face", "serum", "cream", "toner", "cleanser", "eye", "collagen", "niacinamide", "vitamin c", "skin"] },
-    { name: "Body Care", image: "images/categories/bbl-weight-gain.png", words: ["body", "cellulite", "stretch", "butter", "hand", "foot", "firming"] },
-    { name: "Hair Care", image: "images/categories/hair-nails.png", words: ["hair", "shampoo", "conditioner", "scalp"] },
-    { name: "Perfumes", image: "images/categories/mens-performance.png", words: ["perfume", "fragrance", "splash", "eau de"] },
-    { name: "Feminine Care", image: "images/categories/feminine-care-libido.png", words: ["intimate", "feminine", "vaginal"] },
-    { name: "Bath & Body", image: "images/categories/flat-tummy-weight-loss-detox.png", words: ["bath", "soap", "loofah", "scrub", "moroccan"] },
-    { name: "Sun Care", image: "images/categories/vitamins-wellness.png", words: ["sun", "spf", "sunscreen"] },
-    { name: "Accessories", image: "images/categories/gym-fitness.png", words: ["accessor", "brush", "loofah"] }
-];
+
 
 // الحاجات الجمالية - يتم فلترة المنتجات بحسب كلمات أسمائها
 const NEEDS = [
@@ -289,18 +280,6 @@ function formatPrice(product) {
 }
 
 // معرفة تصنيف المنتج من اسمه (توزيع مبدئي قابل للتعديل)
-function categoryOf(product) {
-    // اعتماد القسم المكتوب في catalog.js بدلاً من تخمينه من الاسم
-    if (CATEGORIES.some((category) => category.name === product.category)) {
-        return product.category;
-    }
-
-    // توافق مع المنتجات القديمة التي لا تحتوي على category
-    const name = String(product.name || "").toLowerCase();
-    return CATEGORIES.find((category) =>
-        category.words.some((word) => name.includes(word))
-    )?.name || "Skincare";
-}
 
 // صورة كل منتج: المستخدم يستبدل الصورة الحقيقية بنفس اسم الكود
 function imageOf(product) {
@@ -562,6 +541,7 @@ function productCard(product, showcase = false) {
             <span class="product-brand">${escapeHtml(product.brand)}</span>
             <div class="product-title">${escapeHtml(product.name)}</div>
             ${unit ? `<p class="product-unit">${escapeHtml(unit)}</p>` : ""}
+            ${productEditLink(product)}
             <div class="product-bottom">
                 <span class="${available ? "price" : "unavailable"}">${formatPrice(product)}</span>
                 <button class="add-cart" data-add="${escapeHtml(product.id)}" aria-label="Add to cart" ${available ? "" : "disabled"}>${showcase ? '<span class="cart-mini-icon" aria-hidden="true">🛒</span><span>Add to cart</span>' : '<span class="bys-plus-symbol" aria-hidden="true">+</span>'}</button>
@@ -650,20 +630,18 @@ function renderFavorites() {
 const originalProducts = new Map(PRODUCTS.map(product => [product.id, { ...product }]));
 let storeData;
 let catalogAvailable = false;
+let canEditCatalog = false;
+
+function productEditLink(product) {
+    return canEditCatalog
+        ? `<a class="bys-product-edit" href="./edit-products.html?product=${encodeURIComponent(product.id)}">Edit product</a>`
+        : "";
+}
 let currentProductId;
 let orderSaving = false;
 
 function applyStoreProducts(overrides) {
-    const byId = new Map(overrides.map(item => [item.id, item]));
-    for (const product of PRODUCTS) {
-        const base = originalProducts.get(product.id);
-        const override = byId.get(product.id);
-        Object.assign(product, base, {
-            description: override?.description || base.description || "",
-            image: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(override?.image || "") ? override.image : base.image,
-            prices: { ...base.prices, ...override?.prices }
-        });
-    }
+    PRODUCTS.splice(0, PRODUCTS.length, ...mergeBysCatalog(originalProducts, overrides));
     catalogAvailable = true;
     renderAll();
     if (currentView === "product" && currentProductId) showProduct(currentProductId);
@@ -1166,16 +1144,21 @@ function setupAccountDeletion() {
 
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=spark2"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=catalog5"));
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(text => {
             const banner = $("#storeAnnouncement");
             banner.textContent = text;
             banner.hidden = !text;
         }, () => {});
-        if (!applicationPreview) import("./admin.js?v=4").then(({ setupAdmin }) => {
+        if (!applicationPreview) import("./admin.js?v=5").then(({ setupAdmin }) => {
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
+                onCatalogAccess(allowed) {
+                    canEditCatalog = allowed;
+                    renderAll();
+                    if (currentView === "product" && currentProductId) showProduct(currentProductId);
+                },
                 openProducts: adminProductLink
             });
         }).catch(error => console.error("Could not load the BYS administration module", error));
@@ -1410,6 +1393,7 @@ function showProduct(id) {
         <div><p>${escapeHtml(product.brand)}</p><h2>${escapeHtml(product.name)}</h2>
         <p class="detail-category">${escapeHtml(categoryOf(product))}</p>
         ${product.unit?.trim() ? `<p class="product-unit">${escapeHtml(product.unit.trim())}</p>` : ""}
+        ${productEditLink(product)}
         <p class="price">${formatPrice(product)}</p>
         ${product.description ? `<p class="store-product-description" dir="auto">${escapeHtml(product.description)}</p>` : ""}
         <button class="checkout" data-add="${escapeHtml(product.id)}" ${priceOf(product) === null ? "disabled" : ""}>Add to Bag</button></div>

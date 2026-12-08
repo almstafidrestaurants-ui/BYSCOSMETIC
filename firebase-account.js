@@ -82,7 +82,9 @@ export const storeData = {
     watchProducts: (next, error) => onSnapshot(overrides, snapshot => next(documents(snapshot)), error),
     watchAnnouncement: (next, error) => onSnapshot(announcement, item => next(item.data()?.text || ""), error),
     saveAnnouncement: text => setDoc(announcement, { text }),
-    saveProduct: (id, values) => setDoc(doc(overrides, id), values),
+    saveProduct: (id, values, create = false) => setDoc(doc(overrides, id), {
+        ...values, ...(create ? { createdAt: serverTimestamp() } : {})
+    }, { merge: true }),
     saveOrder: async data => {
         const user = auth.currentUser;
         if (!user) throw new Error("Sign in to save an order.");

@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-spark-v5";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=3", "./edit-products-language.js?v=3", "./admin.js?v=editor2", "./style.css?v=accountdesign21", "./script.js?v=spark3", "./interface-language.js?v=9", "./firebase-account.js?v=spark2", "./firebase-account.js?v=editor3", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=1", "./admin.js?v=4", "./admin.css?v=2", "./manifest.webmanifest",
+const CACHE_NAME = "bys-catalog-v6";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=4", "./edit-products-language.js?v=4", "./admin.js?v=editor5", "./style.css?v=accountdesign21", "./script.js?v=catalog5", "./interface-language.js?v=10", "./firebase-account.js?v=catalog5", "./catalog-products.js?v=1", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=1", "./admin.js?v=5", "./admin.css?v=2", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",

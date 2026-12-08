@@ -60,7 +60,7 @@ async function productPhoto(file) {
     }
 }
 
-export function setupAdmin({ account, storeData, products, originalProducts, pricing, openProducts = false }) {
+export function setupAdmin({ account, storeData, products, originalProducts, pricing, onCatalogAccess, openProducts = false }) {
     const entry = document.getElementById("openBysAdmin");
     const linkStatus = document.getElementById("adminProductLinkStatus");
     function updateLinkStatus(message) {
@@ -115,6 +115,7 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
     let openedFromLink = false;
     function clear() {
         entry.hidden = true;
+        onCatalogAccess?.(false);
         if (confirmation.open) confirmation.close();
         input.value = "";
         resetError();
@@ -145,6 +146,7 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
             }
             if (!panel) panel = buildPanel({ storeData, products, originalProducts, pricing, uid: user.uid });
             entry.hidden = false;
+            onCatalogAccess?.(user.emailVerified);
             updateLinkStatus("");
             if (openProducts && !openedFromLink) {
                 openedFromLink = true;
@@ -251,7 +253,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     let profiles = [];
     let reportLoaded = false;
     const formData = form => Object.fromEntries(new FormData(form));
-    const productOptions = products.map(product => `<option value="${html(product.id)}">${html(product.name)}</option>`).join("");
+    const productOptions = () => products.map(product => `<option value="${html(product.id)}">${html(product.name)}</option>`).join("");
 
     async function withSave(form, status, action, success) {
         const button = form.querySelector("[type=submit]");
@@ -392,7 +394,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         if (manualLines.children.length >= products.length) return;
         const row = document.createElement("div");
         row.className = "admin-manual-line";
-        row.innerHTML = `<label>المنتج<select required><option value="">اختر منتجاً</option>${productOptions}</select></label>
+        row.innerHTML = `<label>المنتج<select required><option value="">اختر منتجاً</option>${productOptions()}</select></label>
             <label>الكمية<input type="number" min="1" max="999" value="1" required></label>
             <button type="button" aria-label="إزالة المنتج">✕</button>`;
         row.querySelector("button").addEventListener("click", () => { row.remove(); updateManualQuote(); });
@@ -479,6 +481,14 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         dialog.querySelectorAll("[data-tab]").forEach(button => button.setAttribute("aria-pressed", String(button === tab)));
         dialog.querySelectorAll("[data-panel]").forEach(section => { section.hidden = section.dataset.panel !== tab.dataset.tab; });
         if (tab.dataset.tab === "sales") await loadReport();
+        if (tab.dataset.tab === "people") {
+            for (const select of manualLines.querySelectorAll("select")) {
+                const previous = select.value;
+                select.innerHTML = '<option value="">اختر منتجاً</option>' + productOptions();
+                select.value = previous;
+            }
+            updateManualQuote();
+        }
         if (tab.dataset.tab === "products") showEditProduct();
         if (tab.dataset.tab === "banner") bannerForm.elements.message.value = document.getElementById("storeAnnouncement").textContent;
         if (tab.dataset.tab === "people") {
@@ -499,7 +509,15 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
     const $ = selector => root.querySelector(selector);
     const productForm = $("#adminProductForm");
     const productStatus = $("#adminProductStatus");
-    productForm.elements.product.replaceChildren(...products.map(product => new Option(product.name, product.id)));
+    const fields = productForm.elements;
+    const picker = fields.product;
+    const photo = $("#adminProductPhoto");
+    const addButton = $("#addProduct");
+    const submit = productForm.querySelector("[type=submit]");
+    let draftId;
+    if (addButton) {
+        fields.category.replaceChildren(new Option("", ""), ...CATEGORIES.map(category => new Option(category.name, category.name)));
+    }
     const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر" };
     $("#adminPriceFields").innerHTML = Object.entries(pricing.currencies).map(([code, currency]) =>
         `<label><span data-price-region="${code}" data-currency="${currency}">${countryLabels[code]} (${currency})</span><input name="${code}" type="number" min="0" max="100000000"
@@ -509,49 +527,107 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
         if (locale) productStatus.dataset.text = key;
         productStatus.textContent = locale ? locale.t(key) : fallback;
     }
-    locale?.render();
-
-    function showEditProduct() {
-        const product = products.find(item => item.id === productForm.elements.product.value);
-        if (!product) return;
-        for (const code of Object.keys(pricing.currencies)) productForm.elements[code].value = product.prices[code] ?? "";
-        productForm.elements.description.value = product.description || "";
-        productForm.elements.photo.value = "";
-        productForm.elements.resetPhoto.checked = false;
-        $("#adminProductPhoto").src = product.image;
+    function localizeOptions() {
+        if (!addButton) return;
+        fields.category.options[0].text = locale.t("chooseCategory");
+        const draftOption = picker.querySelector('option[value=""]');
+        if (draftOption) draftOption.text = locale.t("newProduct");
     }
-    productForm.elements.product.addEventListener("change", () => { setProductStatus("", ""); showEditProduct(); });
+    productForm.addEventListener("bys-editor-language", localizeOptions);
+
+    function refreshPicker(selected) {
+        picker.replaceChildren(...products.map(product => new Option(product.name, product.id)));
+        if (addButton) picker.prepend(new Option("", ""));
+        if (!addButton && !selected) selected = products[0]?.id;
+        picker.value = selected || "";
+        localizeOptions();
+    }
+
+    function fillForm() {
+        const product = products.find(item => item.id === picker.value);
+        for (const code of Object.keys(pricing.currencies)) fields[code].value = product?.prices[code] ?? "";
+        fields.description.value = product?.description || "";
+        fields.photo.value = "";
+        fields.resetPhoto.checked = false;
+        fields.resetPhoto.closest("label").hidden = !originalProducts.has(product?.id);
+        photo.hidden = !product?.image;
+        if (product?.image) photo.src = product.image;
+        else photo.removeAttribute("src");
+        if (addButton) {
+            fields.name.value = product?.name || "";
+            fields.brand.value = product?.brand || "";
+            fields.category.value = product ? categoryOf(product) : "";
+            fields.unit.value = product?.unit?.trim() || "";
+            fields.photo.required = Boolean(draftId && !product);
+        }
+        submit.disabled = !product && !draftId;
+    }
+
+    function showEditProduct(id) {
+        draftId = undefined;
+        const selected = id ?? picker.value ?? "";
+        refreshPicker(selected || (id == null ? products[0]?.id : ""));
+        fillForm();
+        setProductStatus(id && !picker.value ? "missingProduct" : "", "");
+    }
+    picker.addEventListener("change", () => {
+        if (!picker.value && addButton) draftId ||= "new-" + crypto.randomUUID();
+        else draftId = undefined;
+        localizeOptions();
+        setProductStatus("", "");
+        fillForm();
+    });
+    addButton?.addEventListener("click", () => {
+        draftId ||= "new-" + crypto.randomUUID();
+        picker.value = "";
+        localizeOptions();
+        setProductStatus("", "");
+        fillForm();
+        fields.name.focus();
+    });
     productForm.addEventListener("submit", async event => {
         event.preventDefault();
         const values = Object.fromEntries(new FormData(productForm));
         const product = products.find(item => item.id === values.product);
-        if (!product) return;
+        if (submit.disabled || (!product && !draftId)) return;
+        const id = product?.id ?? draftId;
+        const details = addButton ? {
+            name: values.name.trim(), brand: values.brand.trim(),
+            category: values.category, unit: values.unit.trim()
+        } : {};
+        if (addButton && (!details.name || !details.brand)) {
+            setProductStatus("detailsError", "");
+            return;
+        }
         const prices = Object.fromEntries(Object.keys(pricing.currencies).map(code =>
             [code, values[code] === "" ? null : Number(values[code])]));
-        const submit = productForm.querySelector("[type=submit]");
-        if (submit.disabled) return;
-        submit.disabled = true;
+        const controls = Array.from(productForm.elements).filter(element => !element.disabled);
+        controls.forEach(element => { element.disabled = true; });
+        if (addButton) addButton.disabled = true;
         setProductStatus("saving", "جارٍ الحفظ…");
+        let image = BYS_PRODUCT_IMAGE.test(product?.image || "") ? product.image : "";
         try {
-            let image = /^data:image\/jpeg;base64,/.test(product.image) ? product.image : "";
             if (values.resetPhoto) image = "";
             if (values.photo.size) image = await productPhoto(values.photo);
             const description = values.description.trim();
-            await storeData.saveProduct(product.id, { image, description, prices });
-            product.image = image || originalProducts.get(product.id).image;
-            product.prices = prices;
-            product.description = description;
-            if (productForm.elements.product.value === product.id) {
-                $("#adminProductPhoto").src = image || originalProducts.get(product.id).image;
-                productForm.elements.photo.value = "";
-                productForm.elements.resetPhoto.checked = false;
-            }
+            await storeData.saveProduct(id, { ...details, image, description, prices }, !product);
+            const saved = { ...details, id, image: image || originalProducts.get(id)?.image, description, prices };
+            const existing = products.find(item => item.id === id);
+            if (existing) Object.assign(existing, saved);
+            else products.push(saved);
+            draftId = undefined;
+            refreshPicker(id);
+            fillForm();
             setProductStatus("saved", "تم حفظ المنتج.");
         } catch (error) {
             setProductStatus(error.code ? "saveError" : "photoError", error.code ? "تعذّر حفظ المنتج. راجع الاتصال والصلاحيات." : error.message);
         } finally {
-            submit.disabled = false;
+            controls.forEach(element => { element.disabled = false; });
+            if (addButton) addButton.disabled = false;
+            submit.disabled = !picker.value && !draftId;
         }
     });
+    locale?.render();
+    showEditProduct();
     return showEditProduct;
 }
