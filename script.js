@@ -545,7 +545,7 @@ function productCard(product, showcase = false) {
             ${productEditLink(product)}
             <div class="product-bottom">
                 <span class="${available ? "price" : "unavailable"}">${formatPrice(product)}</span>
-                <button class="add-cart" data-add="${escapeHtml(product.id)}" aria-label="Add to cart" ${available ? "" : "disabled"}>${showcase ? '<span class="cart-mini-icon" aria-hidden="true">🛒</span><span>Add to cart</span>' : '<span class="bys-plus-symbol" aria-hidden="true">+</span>'}</button>
+                ${canEditCatalog ? "" : `<button class="add-cart" data-add="${escapeHtml(product.id)}" aria-label="Add to cart" ${available ? "" : "disabled"}>${showcase ? '<span class="cart-mini-icon" aria-hidden="true">🛒</span><span>Add to cart</span>' : '<span class="bys-plus-symbol" aria-hidden="true">+</span>'}</button>`}
             </div>
         </div>
     </article>`;
@@ -637,7 +637,7 @@ let mountDirectProductEditor;
 
 function productEditLink(product) {
     return canEditCatalog
-        ? `<button type="button" class="bys-product-edit" data-admin-edit="${escapeHtml(product.id)}">Edit product</button>`
+        ? `<button type="button" class="admin-catalog-action bys-product-edit" data-admin-edit="${escapeHtml(product.id)}">Edit product</button>`
         : "";
 }
 let currentProductId;
@@ -1228,6 +1228,8 @@ async function connectAccount() {
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
                 onCatalogAccess(allowed) {
                     canEditCatalog = allowed;
+                    document.body.classList.toggle("bys-admin-session", allowed);
+                    if (allowed && currentView === "cart") showView("home", false);
                     if (!allowed) closeDirectProductEditor();
                     refreshAccountPresentation(firebaseAccount.user);
                     renderAll();
@@ -1434,6 +1436,7 @@ window.addEventListener("popstate", (event) => {
 });
 
 function showView(name, addHistory = true) {
+    if (canEditCatalog && name === "cart") return;
     if (!document.getElementById(name + "View")) return;
     if (returnToCheckoutAfterProfile && name !== "account" && name !== "cart") returnToCheckoutAfterProfile = false;
     if (addHistory && name !== currentView) {
@@ -1471,12 +1474,13 @@ function showProduct(id) {
         ${productEditLink(product)}
         <p class="price">${formatPrice(product)}</p>
         ${product.description ? `<p class="store-product-description" dir="auto">${escapeHtml(product.description)}</p>` : ""}
-        <button class="checkout" data-add="${escapeHtml(product.id)}" ${priceOf(product) === null ? "disabled" : ""}>Add to Bag</button></div>
+        ${canEditCatalog ? "" : `<button class="checkout" data-add="${escapeHtml(product.id)}" ${priceOf(product) === null ? "disabled" : ""}>Add to Bag</button>`}</div>
     </div>`;
     if (currentView !== "product") showView("product");
 }
 
 function addToCart(id) {
+    if (canEditCatalog) return;
     const product = PRODUCTS.find((item) => item.id === id);
     if (!product || priceOf(product) === null) return;
     cart[id] = (cart[id] || 0) + 1;
@@ -1491,12 +1495,12 @@ function updateCartFeedbackBar() {
     if (!feedback) return;
     const items = PRODUCTS.filter(product => cart[product.id] > 0);
     const count = items.reduce((total, product) => total + cart[product.id], 0);
-    feedback.classList.toggle("visible", count > 0);
+    feedback.classList.toggle("visible", !canEditCatalog && count > 0);
     document.getElementById("cartFeedbackCount").textContent = `${count} ${count === 1 ? "item" : "items"}`;
     document.getElementById("cartFeedbackImages").innerHTML = items.slice(-2).map(product =>
         `<img src="${escapeHtml(imageOf(product))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='images/products/placeholder.webp'">`
     ).join("");
-    if (!count) {
+    if (!count || canEditCatalog) {
         clearTimeout(cartFeedbackTimeout);
         feedback.classList.remove("show-success");
     }
@@ -1601,6 +1605,7 @@ function openSettingsOption(option) {
         return;
     }
     if (button.id === "checkoutButton") {
+        if (canEditCatalog) return;
         if (!profileIsComplete()) {
             returnToCheckoutAfterProfile = true;
             showToast("Complete your account information first");
