@@ -172,26 +172,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             </form>
         </section>
         <section data-panel="products" hidden>
-            <button type="button" id="addProduct" class="admin-primary">إضافة منتج</button>
-            <form id="adminProductForm">
-                <label>المنتج<select name="product"></select></label>
-                <div class="admin-fields">
-                    <label>اسم المنتج<input name="name" maxlength="180" required></label>
-                    <label>العلامة التجارية<input name="brand" maxlength="100" required></label>
-                    <label>التصنيف<select name="category" required></select></label>
-                    <label>الحجم أو الوحدة<input name="unit" maxlength="80"></label>
-                </div>
-                <div id="adminPriceFields" class="admin-fields"></div>
-                <p class="admin-note">اترك السعر فارغاً إذا كان المنتج غير متاح في البلد.</p>
-                <label>شرح المنتج<textarea name="description" rows="5" maxlength="3000" dir="auto"></textarea></label>
-                <div class="admin-photo">
-                    <img alt="صورة المنتج" id="adminProductPhoto">
-                    <div><label>رفع صورة<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
-                    <label class="admin-checkbox"><input type="checkbox" name="resetPhoto"> استعادة الصورة الأصلية</label></div>
-                </div>
-                <button type="submit" class="admin-primary">حفظ المنتج</button>
-                <p id="adminProductStatus" role="status"></p>
-            </form>
+            ${productEditorMarkup()}
         </section>
         <section data-panel="banner" hidden>
             <form id="adminBannerForm">
@@ -472,8 +453,50 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     return dialog;
 }
 
-export function bindProductEditor({ root, products, originalProducts, pricing, storeData, locale }) {
-    const $ = selector => root.querySelector(selector);
+function productEditorMarkup(prefix = "", direct = false) {
+    return `<button type="button" ${direct ? "hidden" : ""} id="${prefix}addProduct" class="admin-primary">إضافة منتج</button>
+            <form id="${prefix}adminProductForm">
+                <label ${direct ? "hidden" : ""}>المنتج<select name="product"></select></label>
+                <div class="admin-fields">
+                    <label>اسم المنتج<input name="name" maxlength="180" required></label>
+                    <label>العلامة التجارية<input name="brand" maxlength="100" required></label>
+                    <label>التصنيف<select name="category" required></select></label>
+                    <label>الحجم أو الوحدة<input name="unit" maxlength="80"></label>
+                </div>
+                <div id="${prefix}adminPriceFields" class="admin-fields"></div>
+                <p class="admin-note">اترك السعر فارغاً إذا كان المنتج غير متاح في البلد.</p>
+                <label>شرح المنتج<textarea name="description" rows="5" maxlength="3000" dir="auto"></textarea></label>
+                <div class="admin-photo">
+                    <img alt="صورة المنتج" id="${prefix}adminProductPhoto">
+                    <div><label>رفع صورة<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+                    <label class="admin-checkbox"><input type="checkbox" name="resetPhoto"> استعادة الصورة الأصلية</label></div>
+                </div>
+                <button type="submit" class="admin-primary">حفظ المنتج</button>
+                ${direct ? '<button type="button" data-cancel-product>إلغاء</button>' : ""}
+                <p id="${prefix}adminProductStatus" role="status"></p>
+            </form>`;
+}
+
+export function mountDirectProductEditor({ root, productId, category, onClose, ...options }) {
+    root.innerHTML = `<h2>${productId ? "تعديل المنتج" : "إضافة منتج"}</h2>${productEditorMarkup("direct-", true)}`;
+    const form = root.querySelector("#direct-adminProductForm");
+    root.querySelector("[data-cancel-product]").addEventListener("click", () => onClose());
+    const selectProduct = bindProductEditor({
+        root, prefix: "direct-", ...options,
+        onSaved(product) {
+            if (root.contains(form)) onClose(product);
+        }
+    });
+    if (productId) selectProduct(productId);
+    else {
+        root.querySelector("#direct-addProduct").click();
+        root.querySelector('[name="category"]').value = category || "";
+    }
+    root.querySelector('[name="name"]').focus({ preventScroll: true });
+}
+
+export function bindProductEditor({ root, products, originalProducts, pricing, storeData, locale, prefix = "", onSaved }) {
+    const $ = selector => root.querySelector("#" + prefix + selector.slice(1));
     const productForm = $("#adminProductForm");
     const productStatus = $("#adminProductStatus");
     const fields = productForm.elements;
@@ -505,6 +528,11 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
     function refreshPicker(selected) {
         picker.replaceChildren(...products.map(product => new Option(product.name, product.id)));
         if (addButton) picker.prepend(new Option("", ""));
+        if (prefix) {
+            for (const option of [...picker.options]) {
+                if (option.value && option.value !== selected) option.remove();
+            }
+        }
         if (!addButton && !selected) selected = products[0]?.id;
         picker.value = selected || "";
         localizeOptions();
@@ -586,6 +614,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
             refreshPicker(id);
             fillForm();
             setProductStatus("saved", "تم حفظ المنتج.");
+            onSaved?.(saved);
         } catch (error) {
             setProductStatus(error.code ? "saveError" : "photoError", error.code ? "تعذّر حفظ المنتج. راجع الاتصال والصلاحيات." : error.message);
         } finally {

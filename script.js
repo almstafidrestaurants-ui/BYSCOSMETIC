@@ -590,6 +590,7 @@ if (window.lucide) {
 }
 
 function renderProducts() {
+    $("#addCatalogProduct").hidden = !canEditCatalog || !CATEGORIES.some(item => item.name === activeFilter);
     const filters = ["All", ...CATEGORIES.map((category) => category.name)];
     $("#filterBar").innerHTML = filters.map((name) => `
         <button class="${activeFilter === name ? "active" : ""}" data-filter="${escapeHtml(name)}">${escapeHtml(name)}</button>
@@ -631,7 +632,7 @@ const originalProducts = new Map(PRODUCTS.map(product => [product.id, { ...produ
 let storeData;
 let catalogAvailable = false;
 let canEditCatalog = false;
-let openAdminPanel;
+let mountDirectProductEditor;
 
 function productEditLink(product) {
     return canEditCatalog
@@ -1145,6 +1146,7 @@ function setupAccountDeletion() {
 
 function updateAnnouncement(text) {
     const banner = $("#storeAnnouncement");
+    text = text.replace(/\s+/g, " ").trim();
     banner.querySelector(".announcement-text").textContent = text;
     const group = document.createElement("span");
     group.className = "announcement-group";
@@ -1166,16 +1168,40 @@ new ResizeObserver(([entry]) => {
     }
 }).observe(announcementTrack);
 updateAnnouncement("تابعوا أحدث عروض ومنتجات BYS Cosmetics");
-$("#addCatalogProduct").addEventListener("click", () => {
-    openAdminPanel?.({
-        tab: "products",
-        add: true,
-        category: CATEGORIES.some(item => item.name === activeFilter) ? activeFilter : ""
+function closeDirectProductEditor() {
+    const editor = $("#directProductEditor");
+    editor.hidden = true;
+    editor.replaceChildren();
+    $("#productDetail").hidden = false;
+}
+
+function openDirectProductEditor(productId, category) {
+    if (!canEditCatalog || !mountDirectProductEditor) return;
+    if (productId) showProduct(productId);
+    const editor = $("#directProductEditor");
+    const host = productId ? $("#productView") : $("#productsView");
+    if (productId) $("#productDetail").after(editor);
+    else host.querySelector(".page-heading").after(editor);
+    editor.hidden = false;
+    $("#productDetail").hidden = Boolean(productId);
+    mountDirectProductEditor({
+        root: editor, productId, category, products: PRODUCTS,
+        originalProducts, pricing: BYS_SALES, storeData,
+        onClose(saved) {
+            closeDirectProductEditor();
+            if (!saved) return;
+            renderAll();
+            if (productId && currentView === "product") showProduct(saved.id);
+            showToast("Product saved.");
+        }
     });
-});
+    editor.scrollIntoView({ block: "nearest" });
+}
+
+$("#addCatalogProduct").addEventListener("click", () => openDirectProductEditor(null, activeFilter));
 document.addEventListener("click", event => {
     const edit = event.target.closest("[data-admin-edit]");
-    if (edit) openAdminPanel?.({ tab: "products", productId: edit.dataset.adminEdit });
+    if (edit) openDirectProductEditor(edit.dataset.adminEdit);
 });
 
 async function connectAccount() {
@@ -1183,12 +1209,13 @@ async function connectAccount() {
         ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=inapp1"));
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=inapp1").then(({ setupAdmin }) => {
-            openAdminPanel = setupAdmin({
+        if (!applicationPreview) import("./admin.js?v=direct2").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+            mountDirectProductEditor = mountEditor;
+            setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
                 onCatalogAccess(allowed) {
                     canEditCatalog = allowed;
-                    $("#addCatalogProduct").hidden = !allowed;
+                    if (!allowed) closeDirectProductEditor();
                     refreshAccountPresentation(firebaseAccount.user);
                     renderAll();
                     if (currentView === "product" && currentProductId) showProduct(currentProductId);
@@ -1399,6 +1426,7 @@ function showView(name, addHistory = true) {
     if (addHistory && name !== currentView) {
         try { history.pushState({ [BYS_HISTORY_KEY]: name }, "", location.href); } catch (_) {}
     }
+    if (name !== currentView) closeDirectProductEditor();
     currentView = name;
     document.body.classList.toggle("bys-settings-open", name === "settings");
     document.body.classList.toggle("bys-cart-open", name === "cart");
@@ -1432,7 +1460,7 @@ function showProduct(id) {
         ${product.description ? `<p class="store-product-description" dir="auto">${escapeHtml(product.description)}</p>` : ""}
         <button class="checkout" data-add="${escapeHtml(product.id)}" ${priceOf(product) === null ? "disabled" : ""}>Add to Bag</button></div>
     </div>`;
-    showView("product");
+    if (currentView !== "product") showView("product");
 }
 
 function addToCart(id) {
