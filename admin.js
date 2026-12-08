@@ -60,8 +60,14 @@ async function productPhoto(file) {
     }
 }
 
-export function setupAdmin({ account, storeData, products, originalProducts, pricing }) {
+export function setupAdmin({ account, storeData, products, originalProducts, pricing, openProducts = false }) {
     const entry = document.getElementById("openBysAdmin");
+    const linkStatus = document.getElementById("adminProductLinkStatus");
+    function updateLinkStatus(message) {
+        if (!openProducts) return;
+        linkStatus.textContent = message;
+        linkStatus.hidden = !message;
+    }
     const confirmation = document.createElement("dialog");
     confirmation.className = "bys-admin admin-confirmation";
     confirmation.dir = "rtl";
@@ -101,11 +107,12 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
         confirmation.close();
         input.value = "";
         panel.showModal();
-        panel.dispatchEvent(new Event("bys-admin-open"));
+        panel.dispatchEvent(new CustomEvent("bys-admin-open", { detail: openProducts ? "products" : null }));
     });
     let unsubscribe;
     let panel;
     let activeUser;
+    let openedFromLink = false;
     function clear() {
         entry.hidden = true;
         if (confirmation.open) confirmation.close();
@@ -119,21 +126,45 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
         unsubscribe?.();
         clear();
         activeUser = user;
-        if (!user) return;
+        openedFromLink = false;
+        if (!user) {
+            updateLinkStatus("سجّل الدخول إلى حساب الأدمن لتعديل صور المنتجات وأسعارها.");
+            return;
+        }
+        if (openProducts && !user.emailVerified) {
+            updateLinkStatus("وثّق بريد حساب الأدمن ثم سجّل الدخول مجدّدًا.");
+            return;
+        }
+        updateLinkStatus("جارٍ التحقق من صلاحية الأدمن…");
         unsubscribe = storeData.watchAdmin(user.uid, allowed => {
             if (activeUser !== user) return;
-            if (!allowed) return clear();
+            if (!allowed) {
+                clear();
+                updateLinkStatus("هذا الحساب لا يملك صلاحية تعديل المنتجات.");
+                return;
+            }
             if (!panel) panel = buildPanel({ storeData, products, originalProducts, pricing, uid: user.uid });
             entry.hidden = false;
-        }, () => { if (activeUser === user) clear(); });
+            updateLinkStatus("");
+            if (openProducts && !openedFromLink) {
+                openedFromLink = true;
+                openConfirmation();
+            }
+        }, () => {
+            if (activeUser !== user) return;
+            clear();
+            updateLinkStatus("تعذّر التحقق من الصلاحية. تأكّد من الاتصال وأعد تحميل الصفحة.");
+        });
     });
-    entry.addEventListener("click", () => {
+    entry.addEventListener("click", openConfirmation);
+
+    function openConfirmation() {
         if (!panel || confirmation.open || panel.open) return;
         input.value = "";
         resetError();
         confirmation.showModal();
         input.focus();
-    });
+    }
 }
 
 function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
@@ -473,8 +504,10 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         event.preventDefault();
         withSave(bannerForm, bannerStatus, () => storeData.saveAnnouncement(bannerForm.elements.message.value.trim()), "تم تحديث الشريط.");
     });
-    dialog.addEventListener("bys-admin-open", () => {
-        const selected = $('button[data-tab][aria-pressed="true"]');
+    dialog.addEventListener("bys-admin-open", event => {
+        const selected = event.detail === "products"
+            ? $('button[data-tab="products"]')
+            : $('button[data-tab][aria-pressed="true"]');
         selected.click();
     });
     dialog.addEventListener("click", async event => {

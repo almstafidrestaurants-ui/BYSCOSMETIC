@@ -1173,8 +1173,11 @@ async function connectAccount() {
             banner.textContent = text;
             banner.hidden = !text;
         }, () => {});
-        import("./admin.js?v=2").then(({ setupAdmin }) => {
-            setupAdmin({ account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES });
+        import("./admin.js?v=3").then(({ setupAdmin }) => {
+            setupAdmin({
+                account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
+                openProducts: adminProductLink
+            });
         }).catch(error => console.error("Could not load the BYS administration module", error));
         firebaseAccount.observe(async user => {
             if (user) emailSignInOpen = false;
@@ -1364,7 +1367,9 @@ function renderAll() {
 // Browser/Android back button follows the shop's internal pages.
 // Keep the original URL unchanged (GitHub Pages compatible).
 const BYS_HISTORY_KEY = "bysShopView";
-try { history.replaceState({ ...(history.state || {}), [BYS_HISTORY_KEY]: "home" }, "", location.href); } catch (_) {}
+const adminProductLink = new URLSearchParams(location.search).get("admin") === "products";
+const initialView = adminProductLink ? "account" : "home";
+try { history.replaceState({ ...(history.state || {}), [BYS_HISTORY_KEY]: initialView }, "", location.href); } catch (_) {}
 window.addEventListener("popstate", (event) => {
     const destination = event.state && event.state[BYS_HISTORY_KEY];
     showView(destination && document.getElementById(destination + "View") ? destination : "home", false);
@@ -1680,7 +1685,8 @@ const initialCountry = COUNTRIES.find(country => country.code === countryCode);
 $("#changeCountry").textContent = `${initialCountry.flag} ${initialCountry.name} ▾`;
 $("#app").classList.remove("hidden");
 renderAll();
-showView("home", false);
+if (adminProductLink) $("#adminProductLinkStatus").hidden = false;
+showView(initialView, false);
 connectAccount();
 setupAccountDeletion();
 
