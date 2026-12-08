@@ -11,6 +11,16 @@ const displayNumber = value => new Intl.NumberFormat(language(), {
     maximumFractionDigits: 20,
     numberingSystem: language() === "ar" ? "arab" : "latn"
 }).format(value);
+function updateDateDisplay(input) {
+    const output = input.parentElement.querySelector(".admin-date-display");
+    const date = input.valueAsDate;
+    output.textContent = date ? new Intl.DateTimeFormat(language(), {
+        dateStyle: "short",
+        timeZone: "UTC",
+        numberingSystem: language() === "ar" ? "arab" : "latn"
+    }).format(date) : "";
+}
+
 function readNumber(value) {
     const normalized = value.trim()
         .replace(/[٠-٩۰-۹]/g, digit => digit.charCodeAt(0) % 16)
@@ -19,6 +29,7 @@ function readNumber(value) {
 }
 
 document.addEventListener("bys-language-change", () => {
+    document.querySelectorAll(".admin-date-field input").forEach(updateDateDisplay);
     document.querySelectorAll("[data-localized-number]").forEach(field => {
         const value = readNumber(field.value);
         if (Number.isFinite(value)) field.value = displayNumber(value);
@@ -156,8 +167,8 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         </nav>
         <section data-panel="sales">
             <form id="adminSalesFilter" class="admin-fields">
-                <label>من تاريخ<input name="from" type="date" required></label>
-                <label>إلى تاريخ<input name="to" type="date" required></label>
+                <label>من تاريخ<span class="admin-date-field"><input name="from" type="date" required><span class="admin-date-display" aria-hidden="true"></span></span></label>
+                <label>إلى تاريخ<span class="admin-date-field"><input name="to" type="date" required><span class="admin-date-display" aria-hidden="true"></span></span></label>
                 <label>نوع الحساب<select name="role"><option value="">جميع الحسابات</option>
                     ${Object.entries(roleNames).map(([key, name]) => `<option value="${key}">${name}</option>`).join("")}</select></label>
                 <label>حالة الطلب<select name="status"><option value="">جميع الحالات</option>
@@ -207,6 +218,11 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     const today = todayInBeirut();
     salesForm.elements.from.value = today.slice(0, 8) + "01";
     salesForm.elements.to.value = today;
+    salesForm.querySelectorAll(".admin-date-field input").forEach(input => {
+        updateDateDisplay(input);
+        input.addEventListener("input", () => updateDateDisplay(input));
+        input.addEventListener("change", () => updateDateDisplay(input));
+    });
     let reportGeneration = 0;
     let orders = [];
     let profiles = [];

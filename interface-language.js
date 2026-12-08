@@ -224,6 +224,8 @@ Manual payment only. The store owner must verify your transfer before confirming
 Administration|لوحة الإدارة|Verwaltung
 BYS Cosmetics administration|لوحة إدارة BYS Cosmetics|BYS Cosmetics Verwaltung
 Administration sections|أقسام الإدارة|Verwaltungsbereiche
+Products|المنتجات|Produkte
+All statuses|جميع الحالات|Alle Status
 Sales|المبيعات|Verkäufe
 Accounts and manual sales|الحسابات وتسجيل بيع|Konten und manuelle Verkäufe
 Announcement bar|شريط الإعلان|Ankündigungsleiste

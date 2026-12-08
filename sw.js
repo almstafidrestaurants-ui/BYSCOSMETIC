@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-inapp-admin-v4";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=6", "./edit-products-language.js?v=5", "./admin.js?v=locale3", "./style.css?v=accountdesign21", "./script.js?v=actions4", "./interface-language.js?v=11", "./firebase-account.js?v=inapp1", "./catalog-products.js?v=1", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=2", "./admin.css?v=actions4", "./manifest.webmanifest",
+const CACHE_NAME = "bys-inapp-admin-v5";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=7", "./edit-products-language.js?v=6", "./admin.js?v=labels5", "./style.css?v=accountdesign21", "./script.js?v=labels5", "./interface-language.js?v=12", "./firebase-account.js?v=inapp1", "./catalog-products.js?v=1", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=2", "./admin.css?v=labels5", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",
