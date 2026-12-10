@@ -8,7 +8,7 @@
     <title>BYS Cosmetics | Beauty, Elevated</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
-    <link rel="stylesheet" href="style.css?v=accountdesign21">
+    <link rel="stylesheet" href="style.css?v=phone-offers1">
     <link rel="stylesheet" href="admin.css?v=labels5">
 </head>
 <body>
@@ -221,13 +221,19 @@
                         <span class="registration-arrow" aria-hidden="true">›</span>
                     </button>
 
-                </div><p id="registrationNote" class="small-note" hidden>Create your profile. It is saved only after you confirm your email code.</p>
+                </div><p id="registrationNote" class="small-note" hidden>Create your profile. It is saved only after you confirm your verification code.</p>
                 <form id="emailSignIn" class="profile-form" hidden>
                     <label>Email *<input name="email" type="email" autocomplete="username" required maxlength="160"></label>
                     <label>Password *<input name="password" type="password" autocomplete="current-password" required></label>
                     <button class="profile-save" type="submit">Sign in</button>
                     <button id="sendSignInCode" class="profile-country" type="button">Forgot password? Send a code</button>
                 </form>
+                <form id="phoneSignIn" class="profile-form" hidden>
+                    <label>Phone number (with country code)<input name="phone" type="tel" autocomplete="tel" placeholder="+961..." required></label>
+                    <label>Verification method<select name="channel"><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></select></label>
+                    <button class="profile-save" type="submit">Send verification code</button>
+                </form>
+                <button id="togglePhoneSignIn" class="profile-country" type="button">Sign in with phone</button>
                 <button id="toggleEmailSignIn" class="profile-country" type="button" hidden>Sign in with email</button>
                 </div>
                 <p id="accountStatus" role="status">Connecting to Firebase…</p>
@@ -238,6 +244,8 @@
                         <h2 id="verificationTitle">Confirm your email</h2>
                         <p id="verificationInstructions">Open your email, find the six-digit BYS Cosmetics code, and enter it here to save your profile.</p>
                         <p class="verification-recipient" id="verificationEmail"></p>
+                        <label id="switchChannelLabel" hidden>Verification method<select id="switchChannel"><option value="email">Email</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></select></label>
+                        <div id="phoneRecaptcha"></div>
                         <p class="verification-expiry"><span>Time remaining</span> <output id="verificationTime" dir="ltr" aria-live="off"></output></p>
                         <p class="verification-status" role="status" aria-live="polite"><span id="verificationStatus"></span> <code id="verificationDiagnostic" dir="ltr" hidden></code></p>
                         <label for="verificationCode">Verification code</label>
@@ -279,7 +287,8 @@
                     <label><span class="field-label"><i data-lucide="map-pin" aria-hidden="true"></i>Business Address *</span><textarea name="businessAddress" required minlength="8" maxlength="300" rows="3"></textarea></label>
                     <label>Business Type *<input name="businessType" required maxlength="100"></label>
                 </fieldset>
-                <label><span class="field-label"><i data-lucide="mail" aria-hidden="true"></i>Email *</span><input name="email" type="email" autocomplete="email" required maxlength="160"></label>
+                <label><span class="field-label"><i data-lucide="mail" aria-hidden="true"></i>Email (required for email verification)</span><input name="email" type="email" autocomplete="email" required maxlength="160"></label>
+                <label id="registrationChannelLabel">Verification method<select id="registrationChannel"><option value="email">Email</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></select></label>
                 <label id="registrationPassword"><span class="field-label"><i data-lucide="lock-keyhole" aria-hidden="true"></i>Password *</span><input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
                 <p id="profileError" class="profile-error" role="alert" hidden></p>
                 <button class="profile-save" type="submit">Save profile</button></form>
@@ -391,9 +400,9 @@
     </script>
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script src="catalog.js?v=spark1"></script>
-    <script src="catalog-products.js?v=1"></script>
+    <script src="catalog-products.js?v=phone-offers1"></script>
     <script src="sale-pricing.js?v=2"></script>
-    <script src="script.js?v=labels5"></script>
-    <script src="interface-language.js?v=12"></script>
+    <script src="script.js?v=phone-offers1"></script>
+    <script src="interface-language.js?v=phone-offers1"></script>
 </body>
 </html>

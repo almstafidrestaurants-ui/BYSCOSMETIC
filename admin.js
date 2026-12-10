@@ -550,7 +550,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
     }
     const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر" };
     $("#adminPriceFields").innerHTML = Object.entries(pricing.currencies).map(([code, currency]) =>
-        `<label><span data-price-region="${code}" data-currency="${currency}">${countryLabels[code]} (${currency})</span><input name="${code}" type="text" inputmode="decimal" data-localized-number dir="ltr"></label>`).join("");
+        `<label><span data-price-region="${code}" data-currency="${currency}">${countryLabels[code]} (${currency})</span><small data-text="currentPrice">${locale?.t("currentPrice") ?? "السعر الحالي"}</small><input name="${code}" type="text" inputmode="decimal" data-localized-number dir="ltr"><small data-text="oldPrice">${locale?.t("oldPrice") ?? "السعر القديم (اختياري)"}</small><input name="old_${code}" type="text" inputmode="decimal" data-localized-number dir="ltr"></label>`).join("");
 
     for (const code of Object.keys(pricing.currencies)) {
         fields[code].addEventListener("blur", () => {
@@ -589,6 +589,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
         for (const code of Object.keys(pricing.currencies)) {
             const price = product?.prices[code];
             fields[code].value = price == null ? "" : displayNumber(price);
+            fields["old_" + code].value = product?.oldPrices?.[code] == null ? "" : displayNumber(product.oldPrices[code]);
         }
         fields.description.value = product?.description || "";
         fields.photo.value = "";
@@ -646,6 +647,10 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
         }
         const prices = Object.fromEntries(Object.keys(pricing.currencies).map(code =>
             [code, values[code].trim() === "" ? null : readNumber(values[code])]));
+        const oldPrices = Object.fromEntries(Object.keys(pricing.currencies).map(code => [code, values["old_" + code].trim() === "" ? null : readNumber(values["old_" + code])]));
+        if (Object.keys(oldPrices).some(code => oldPrices[code] !== null && (!Number.isFinite(oldPrices[code]) || oldPrices[code] > 100000000 || prices[code] === null || oldPrices[code] <= prices[code]))) {
+            setProductStatus("invalidOldPrice", "السعر القديم يجب أن يكون أكبر من السعر الحالي."); return;
+        }
         if (Object.values(prices).some(value => value !== null &&
                 (!Number.isFinite(value) || value < 0 || value > 100000000))) {
             setProductStatus("invalidPrice", "أدخل سعرًا صالحًا لكل بلد أو اتركه فارغًا.");
@@ -660,8 +665,8 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
             if (values.resetPhoto) image = "";
             if (values.photo.size) image = await productPhoto(values.photo);
             const description = values.description.trim();
-            await storeData.saveProduct(id, { ...details, image, description, prices }, !product);
-            const saved = { ...details, id, image: image || originalProducts.get(id)?.image, description, prices };
+            await storeData.saveProduct(id, { ...details, image, description, prices, oldPrices }, !product);
+            const saved = { ...details, id, image: image || originalProducts.get(id)?.image, description, prices, oldPrices };
             const existing = products.find(item => item.id === id);
             if (existing) Object.assign(existing, saved);
             else products.push(saved);

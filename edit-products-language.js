@@ -21,6 +21,9 @@
         category: ["Category", "Kategorie"],
         unit: ["Size or unit", "Größe oder Einheit"],
         missingProduct: ["This product is no longer available. Choose another product.", "Dieses Produkt ist nicht mehr verfügbar. Wählen Sie ein anderes Produkt."],
+        currentPrice: ["Current price", "Aktueller Preis"],
+        oldPrice: ["Old price (optional)", "Alter Preis (optional)"],
+        invalidOldPrice: ["Old price must be higher than the current price.", "Der alte Preis muss höher als der aktuelle Preis sein."],
         invalidPrice: ["Enter a valid price or leave the field blank.", "Geben Sie einen gültigen Preis ein oder lassen Sie das Feld leer."],
         detailsError: ["Enter a product name and brand.", "Geben Sie einen Produktnamen und eine Marke ein."],
         product: ["Product", "Produkt"],
@@ -118,7 +121,7 @@
     locale.status("connecting");
     render();
     const startup = setTimeout(() => locale.status("loadingError", true), 20000);
-    import("./edit-products.js?v=7").catch(() => {
+    import("./edit-products.js?v=phone-offers1").catch(() => {
         clearTimeout(startup);
         locale.status("loadingError", true);
     });

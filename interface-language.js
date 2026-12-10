@@ -129,6 +129,21 @@ Add to Bag|أضف إلى السلة|In den Warenkorb
 Add to bag|أضف إلى السلة|In den Warenkorb
 Remove|إزالة|Entfernen
 Checkout|إتمام الطلب|Zur Kasse
+Verification method|طريقة التحقق|Bestätigungsmethode
+Email|البريد الإلكتروني|E-Mail
+SMS|رسالة نصية|SMS
+WhatsApp|واتساب|WhatsApp
+Sign in with phone|تسجيل الدخول برقم الهاتف|Mit Telefonnummer anmelden
+Phone number (with country code)|رقم الهاتف مع رمز الدولة|Telefonnummer mit Ländervorwahl
+Confirm your phone|أكد رقم هاتفك|Telefonnummer bestätigen
+Enter the six-digit code sent to your phone.|أدخل الرمز المكوّن من ستة أرقام المرسل إلى هاتفك.|Gib den sechsstelligen Code ein, der an dein Telefon gesendet wurde.
+Code sent. Enter the six digits.|تم إرسال الرمز. أدخل الأرقام الستة.|Code gesendet. Gib die sechs Ziffern ein.
+Enter all six digits.|أدخل الأرقام الستة كاملة.|Gib alle sechs Ziffern ein.
+Could not send the phone code. Check your number or choose another method.|تعذر إرسال الرمز. تحقق من الرقم أو اختر طريقة أخرى.|Der Code konnte nicht gesendet werden. Prüfe die Nummer oder wähle eine andere Methode.
+Email (required for email verification)|البريد الإلكتروني (مطلوب للتحقق بالبريد)|E-Mail (für E-Mail-Bestätigung erforderlich)
+Create your profile. It is saved only after you confirm your verification code.|أنشئ ملفك. لن يُحفظ إلا بعد تأكيد رمز التحقق.|Dein Profil wird erst nach der Codebestätigung gespeichert.
+Bundle|الباقات|Sets
+Offers|العروض|Angebote
 Skincare|العناية بالبشرة|Hautpflege
 Body Care|العناية بالجسم|Körperpflege
 Hair Care|العناية بالشعر|Haarpflege

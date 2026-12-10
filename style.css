@@ -2273,3 +2273,5 @@ body:has(#cartFeedback.visible) #openSupport {
 .bys-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 #supportDialog form { margin-top: 16px; }
 #paymentOptions .payment-method:disabled { opacity: .67; cursor: default; }
+
+.old-price{display:block;color:#8b7480;font-size:.82em;font-weight:500;text-decoration:line-through}.current-price{display:block;font-weight:750}.verification-card{max-height:90dvh;overflow:auto}.verification-card select{width:100%;padding:10px;border:1px solid #e9cbd9;border-radius:12px;background:#fff;color:#503141}

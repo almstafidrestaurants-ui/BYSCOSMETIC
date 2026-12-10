@@ -1,4 +1,6 @@
 const CATEGORIES = [
+    { name: "Bundle", image: "images/categories/bundle.webp", words: ["bundle"] },
+    { name: "Offers", image: "images/categories/offers.webp", words: [] },
     { name: "Skincare", image: "images/categories/glow-skin.png", words: ["face", "serum", "cream", "toner", "cleanser", "eye", "collagen", "niacinamide", "vitamin c", "skin"] },
     { name: "Body Care", image: "images/categories/bbl-weight-gain.png", words: ["body", "cellulite", "stretch", "butter", "hand", "foot", "firming"] },
     { name: "Hair Care", image: "images/categories/hair-nails.png", words: ["hair", "shampoo", "conditioner", "scalp"] },
@@ -24,7 +26,8 @@ function mergeBysCatalog(originalProducts, documents) {
         } : {}),
         description: override?.description ?? base.description ?? "",
         image: BYS_PRODUCT_IMAGE.test(override?.image || "") ? override.image : base.image,
-        prices: { ...base.prices, ...override?.prices }
+        prices: { ...base.prices, ...override?.prices },
+        oldPrices: { ...base.oldPrices, ...override?.oldPrices }
     });
     const products = Array.from(originalProducts.values(), base => merge(base, overrides.get(base.id)));
     const added = documents.filter(product => BYS_NEW_PRODUCT_ID.test(product.id)

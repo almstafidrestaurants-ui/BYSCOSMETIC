@@ -14,6 +14,17 @@ service cloud.firestore {
       return value == null || (value is number && value >= 0 && value <= 100000000);
     }
 
+    function validOldPrice(old, current) {
+      return old == null || (validPrice(old) && current is number && old > current);
+    }
+    function validOldPrices(old, current) {
+      return old is map && old.keys().hasOnly(['LB','SY','JO','KW','EG'])
+        && validOldPrice(old.get('LB',null),current.get('LB',null))
+        && validOldPrice(old.get('SY',null),current.get('SY',null))
+        && validOldPrice(old.get('JO',null),current.get('JO',null))
+        && validOldPrice(old.get('KW',null),current.get('KW',null))
+        && validOldPrice(old.get('EG',null),current.get('EG',null));
+    }
     match /admins/{uid} {
       allow get: if verified() && request.auth.uid == uid;
     }
@@ -28,7 +39,12 @@ service cloud.firestore {
     match /productOverrides/{id} {
       allow read: if true;
       allow create, update: if admin()
-        && request.resource.data.keys().hasOnly(['prices', 'description', 'image'])
+        && request.resource.data.keys().hasOnly(['prices', 'oldPrices', 'description', 'image', 'name', 'brand', 'category', 'unit', 'createdAt'])
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 150))
+        && (!('brand' in request.resource.data) || (request.resource.data.brand is string && request.resource.data.brand.size() <= 150))
+        && (!('unit' in request.resource.data) || (request.resource.data.unit is string && request.resource.data.unit.size() <= 100))
+        && (!('category' in request.resource.data) || request.resource.data.category in ['Skincare','Body Care','Hair Care','Perfumes','Feminine Care','Bath & Body','Sun Care','Accessories','Bundle','Offers'])
+        && (!('oldPrices' in request.resource.data) || validOldPrices(request.resource.data.oldPrices, request.resource.data.prices))
         && request.resource.data.description is string && request.resource.data.description.size() <= 3000
         && request.resource.data.image is string && request.resource.data.image.size() <= 185000
         && (request.resource.data.image == '' || request.resource.data.image.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'))
@@ -95,11 +111,12 @@ service cloud.firestore {
       function validProfile() {
         let profile = request.resource.data;
         let common = ['role', 'fullName', 'email', 'phone', 'country', 'governorate'];
-        return request.auth.token.email_verified == true
+        return ((request.auth.token.get('email_verified', false) == true && profile.email == request.auth.token.email)
+            || (request.auth.token.get('phone_number', '') != '' && profile.email == ''
+             && request.auth.token.phone_number == profile.phone))
           && profile.keys().hasAll(common)
-          && profile.email == request.auth.token.email
           && bounded(profile.fullName, 3, 100)
-          && profile.phone is string && profile.phone.matches('^[0-9]{4,20}$')
+          && profile.phone is string && profile.phone.matches('^[+]?[0-9]{4,20}$')
           && profile.country is string && profile.country.matches('^[A-Z]{2}$')
           && bounded(profile.governorate, 1, 100)
           && validRoleFields(profile, common);

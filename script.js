@@ -270,8 +270,7 @@ function priceOf(product) {
     return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-function formatPrice(product) {
-    const price = priceOf(product);
+function formatPrice(product, price = priceOf(product)) {
     if (price === null) return "Price coming soon";
     const currency = COUNTRIES.find((c) => c.code === countryCode)?.currency || "USD";
     return new Intl.NumberFormat(document.documentElement.lang || "en", {
@@ -280,6 +279,18 @@ function formatPrice(product) {
     }).format(price);
 }
 
+function oldPriceOf(product) {
+    const old = product.oldPrices?.[countryCode], current = priceOf(product);
+    return Number.isFinite(old) && current !== null && old > current ? old : null;
+}
+function priceDisplay(product) {
+    const old = oldPriceOf(product);
+    return (old === null ? "" : '<del class="old-price">' + escapeHtml(formatPrice(product, old)) + '</del>') +
+        '<span class="current-price">' + escapeHtml(formatPrice(product)) + '</span>';
+}
+function matchesCatalogCategory(product, name) {
+    return categoryOf(product) === name || (name === "Offers" && oldPriceOf(product) !== null);
+}
 // معرفة تصنيف المنتج من اسمه (توزيع مبدئي قابل للتعديل)
 
 // صورة كل منتج: المستخدم يستبدل الصورة الحقيقية بنفس اسم الكود
@@ -544,7 +555,7 @@ function productCard(product, showcase = false) {
             ${unit ? `<p class="product-unit">${escapeHtml(unit)}</p>` : ""}
             ${productEditLink(product)}
             <div class="product-bottom">
-                <span class="${available ? "price" : "unavailable"}">${formatPrice(product)}</span>
+                <span class="${available ? "price" : "unavailable"}">${priceDisplay(product)}</span>
                 ${canEditCatalog ? "" : `<button class="add-cart" data-add="${escapeHtml(product.id)}" aria-label="Add to cart" ${available ? "" : "disabled"}>${showcase ? '<span class="cart-mini-icon" aria-hidden="true">🛒</span><span>Add to cart</span>' : '<span class="bys-plus-symbol" aria-hidden="true">+</span>'}</button>`}
             </div>
         </div>
@@ -576,7 +587,7 @@ if (window.lucide) {
     $("#bestProducts").innerHTML = PRODUCTS.slice(0, 8).map((product) => productCard(product, true)).join("");
     $("#newProducts").innerHTML = PRODUCTS.slice(-8).map((product) => productCard(product, true)).join("");
     $("#categoryShowcases").innerHTML = CATEGORIES.map(category => {
-        const products = PRODUCTS.filter(product => categoryOf(product) === category.name).slice(0, 8);
+        const products = PRODUCTS.filter(product => matchesCatalogCategory(product, category.name)).slice(0, 8);
         if (!products.length) return "";
         return `<section class="category-showcase"><div class="section-heading"><h2>${escapeHtml(category.name)}</h2><button data-category="${escapeHtml(category.name)}">View All <span>›</span></button></div><div class="product-grid home-products">${products.map(product => productCard(product, true)).join("")}</div></section>`;
     }).join("");
@@ -597,7 +608,7 @@ function renderProducts() {
         <button class="${activeFilter === name ? "active" : ""}" data-filter="${escapeHtml(name)}">${escapeHtml(name)}</button>
     `).join("");
     let list = PRODUCTS.filter((product) => {
-        const matchesCategory = activeFilter === "All" || categoryOf(product) === activeFilter;
+        const matchesCategory = activeFilter === "All" || matchesCatalogCategory(product, activeFilter);
         const matchesSearch = `${product.name} ${product.brand}`.toLowerCase().includes(searchTerm.toLowerCase());
         return matchesCategory && matchesSearch;
     });
@@ -693,7 +704,7 @@ function renderCart() {
     $("#cartItems").innerHTML = items.length ? items.map((product) => `
         <div class="cart-row">
             <img src="${escapeHtml(imageOf(product))}" data-fallback="${sampleOf(product)}" alt="${escapeHtml(product.name)}">
-            <div class="cart-info"><h3>${escapeHtml(product.name)}</h3><strong>${formatPrice(product)}</strong>
+            <div class="cart-info"><h3>${escapeHtml(product.name)}</h3><strong>${priceDisplay(product)}</strong>
                 <div class="qty"><button data-qty="${escapeHtml(product.id)}" data-delta="-1">−</button>
                     <span>${cart[product.id]}</span><button data-qty="${escapeHtml(product.id)}" data-delta="1">+</button></div>
             </div>
@@ -736,6 +747,23 @@ let signedInProfile = {};
 let pendingRegistration = null;
 let verificationTimer;
 let emailSignInOpen = true;
+let phoneSignInOpen = false;
+const isVerifiedUser = user => Boolean(user?.emailVerified || user?.phoneNumber);
+function internationalPhone(phone, country) {
+    const dial = COUNTRIES.find(c => c.code === country)?.dial || "";
+    return dial + normalizeNationalPhone(phone, country).replace(/^0+/, "");
+}
+function updateRegistrationMethod() {
+    const phone = $("#registrationChannel").value !== "email";
+    const user = firebaseAccount?.user;
+    const password = profileForm.elements.password;
+    const busy = Boolean(pendingRegistration);
+    profileForm.elements.email.required = !phone && !user?.phoneNumber;
+    $("#registrationPassword").hidden = phone || !!user || busy;
+    password.disabled = phone || !!user || busy;
+    password.required = !password.disabled;
+}
+
 let passwordSignInPending = false;
 let registrationNoticePending = false;
 const VERIFICATION_WINDOW_MS = 5 * 60 * 1000;
@@ -754,7 +782,7 @@ const consultantNoticeRoles = new Map([
 
 function selectRegistrationRole(role) {
     profileForm.elements.role.value = role;
-    const active = Boolean(firebaseAccount?.user?.emailVerified && signedInProfile.role);
+    const active = Boolean(isVerifiedUser(firebaseAccount?.user) && signedInProfile.role);
     registrationChoices.hidden = active || Boolean(role) || emailSignInOpen;
     profileForm.hidden = active || !role || emailSignInOpen;
     $("#registrationTitle").textContent = role ? registrationRoles[role] + " registration" : "";
@@ -787,6 +815,7 @@ function resetRegistration(expired = false, signIn = false) {
     clearInterval(verificationTimer);
     pendingRegistration = null;
     emailSignInOpen = signIn;
+    phoneSignInOpen = false;
     profileForm.reset();
     $("#emailSignIn").reset();
     $("#verificationCode").value = "";
@@ -817,14 +846,29 @@ document.addEventListener("visibilitychange", updateVerificationTime);
 async function sendVerification(attempt) {
     const button = $("#resendVerification");
     button.disabled = true;
-    $("#verificationEmail").textContent = attempt.email;
+    $("#switchChannel").disabled = true;
+    $("#closeVerification").disabled = true;
+    $("#verificationEmail").textContent = attempt.channel === "email" ? attempt.email : attempt.phone;
     $("#verificationDiagnostic").hidden = true;
     $("#verificationStatus").textContent = "Sending verification code…";
     try {
+        if (attempt.channel !== "email") {
+            if (attempt.channel === "sms") attempt.smsConfirmation = await firebaseAccount.sendSms(attempt.phone);
+            else {
+                const response = await firebaseAccount.sendWhatsApp(attempt.phone, attempt.challengeId, !!attempt.login);
+                if (typeof response.challengeId === "string") attempt.challengeId = response.challengeId;
+            }
+            if (pendingRegistration === attempt) {
+                $("#verificationStatus").textContent = "Code sent. Enter the six digits.";
+                $("#verificationCode").focus();
+            }
+            return;
+        }
         const result = await firebaseAccount.sendVerification(attempt.email, attempt.challengeId, attempt.login === true);
         if (pendingRegistration !== attempt) return;
         if (result.existingAccount === true && !attempt.login) {
             attempt.login = attempt.existingAccount = true;
+            $("#switchChannelLabel").hidden = true;
             delete attempt.password;
             delete attempt.profile;
             profileForm.reset();
@@ -847,12 +891,17 @@ async function sendVerification(attempt) {
             ? "This email is already registered. We sent a code to sign in to your existing account."
             : status;
         $("#verificationCode").focus();
-    } catch {
+    } catch (failure) {
         if (pendingRegistration === attempt) {
-            $("#verificationStatus").textContent = "Could not send the code. Check your email address or try again in one minute.";
+            $("#verificationStatus").textContent = attempt.channel === "email" ? "Could not send the code. Check your email address or try again in one minute." : "Could not send the phone code. Check your number or choose another method.";
+            const diagnostic = $("#verificationDiagnostic");
+            diagnostic.textContent = Number.isInteger(failure.status) ? "SEND " + failure.status : (/^auth\/[a-z0-9-]+$/.test(failure.code || "") ? failure.code : "SEND CONNECTION");
+            diagnostic.hidden = false;
         }
     } finally {
         button.disabled = false;
+        $("#switchChannel").disabled = false;
+        $("#closeVerification").disabled = false;
     }
 }
 
@@ -878,8 +927,52 @@ $("#checkVerification").addEventListener("click", async event => {
     const code = input.value.trim().replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15));
     try {
         if (!/^\d{6}$/.test(code)) {
-            $("#verificationStatus").textContent = "Enter all six digits from the email.";
+            $("#verificationStatus").textContent = "Enter all six digits.";
             input.focus();
+            return;
+        }
+        if (attempt.channel !== "email") {
+            $("#closeVerification").disabled = true;
+            $("#switchChannel").disabled = true;
+            let user;
+            if (attempt.channel === "sms") {
+                if (!attempt.smsConfirmation) throw new Error("Missing SMS challenge");
+                user = (await attempt.smsConfirmation.confirm(code)).user;
+            } else {
+                const result = await firebaseAccount.verifyWhatsApp(attempt.phone, code, attempt.challengeId, !!attempt.login);
+                if (!result.customToken) throw new Error("Missing sign-in token");
+                user = (await firebaseAccount.signIn(result.customToken)).user;
+            }
+            if (user.phoneNumber !== attempt.phone) { await firebaseAccount.signOut(); throw new Error("Phone mismatch"); }
+            attempt.confirmed = true;
+            clearInterval(verificationTimer);
+            if (attempt.profile) {
+                try {
+                    const existing = await firebaseAccount.read(user);
+                    if (!existing.role) {
+                        registrationNoticePending = true;
+                        await saveVerifiedProfile(user, attempt.profile);
+                    } else signedInProfile = existing;
+                } catch {
+                    pendingRegistration = null;
+                    emailSignInOpen = false;
+                    phoneSignInOpen = false;
+                    selectRegistrationRole(attempt.profile.role);
+                    updateAccountControls(user);
+                    for (const [field, value] of Object.entries(attempt.profile)) {
+                        const input = profileForm.elements.namedItem(field);
+                        if (input && !input.readOnly) input.value = value;
+                    }
+                    accountStatus.textContent = "Phone verified. Your profile was not saved; press Save profile to try again.";
+                    return;
+                }
+            }
+            pendingRegistration = null;
+            emailSignInOpen = false;
+            phoneSignInOpen = false;
+            updateAccountControls(user);
+            fillCustomerProfile();
+            showToast("Signed in.");
             return;
         }
         const {email} = attempt;
@@ -964,17 +1057,22 @@ $("#checkVerification").addEventListener("click", async event => {
         $("#verificationStatus").textContent = message;
     } finally {
         button.disabled = false;
+        $("#closeVerification").disabled = false;
+        $("#switchChannel").disabled = false;
     }
 });
 
 function refreshAccountPresentation(user) {
-    const active = Boolean(user?.emailVerified && (signedInProfile.role || canEditCatalog));
+    const active = Boolean(isVerifiedUser(user) && (signedInProfile.role || canEditCatalog));
     $("#activeProfile").hidden = !active;
     const deleteButton = $("#openDeleteAccount");
     if (deleteButton) deleteButton.hidden = !user || !$("#deleteAccountForm [name=confirmation]");
     $(".settings-login span").textContent = user ? "My Account" : "Create account";
     $("#accountEntry").hidden = active;
-    $("#emailSignIn").hidden = active || !emailSignInOpen;
+    $("#emailSignIn").hidden = active || !emailSignInOpen || phoneSignInOpen;
+    $("#phoneSignIn").hidden = active || !emailSignInOpen || !phoneSignInOpen || !!user;
+    $("#togglePhoneSignIn").hidden = active || !emailSignInOpen || !!user;
+    $("#togglePhoneSignIn").textContent = phoneSignInOpen ? "Sign in with email" : "Sign in with phone";
     $("#toggleEmailSignIn").hidden = Boolean(user) || Boolean(profileForm.elements.role.value);
     $("#toggleEmailSignIn").textContent = emailSignInOpen ? "Create an account" : "Sign in with email";
     $("#accountEntryTitle").textContent = emailSignInOpen ? "Sign in with email" : "Account registration";
@@ -991,11 +1089,13 @@ function updateAccountControls(user) {
     updateVerificationPanel();
     refreshAccountPresentation(user);
     const password = profileForm.elements.namedItem("password");
-    const verified = Boolean(user?.emailVerified);
+    const verified = isVerifiedUser(user);
     const registrationPending = Boolean(pendingRegistration);
     $("#registrationPassword").hidden = Boolean(user) || registrationPending;
     password.disabled = Boolean(user) || registrationPending;
     password.required = !user && !registrationPending;
+    $("#registrationChannelLabel").hidden = !!user || registrationPending;
+    updateRegistrationMethod();
     profileForm.elements.namedItem("email").readOnly = Boolean(user) || Boolean(pendingRegistration);
     profileForm.querySelector("button[type=submit]").textContent = verified ? "Save profile" : "Send verification code";
 }
@@ -1008,13 +1108,45 @@ function setVerificationPurpose(login) {
     $("#checkVerification").textContent = login ? "Confirm code and sign in" : "Confirm code and save profile";
 }
 
+$("#registrationChannel").addEventListener("change", updateRegistrationMethod);
+$("#togglePhoneSignIn").addEventListener("click", () => {
+    if (pendingRegistration || passwordSignInPending) return;
+    phoneSignInOpen = !phoneSignInOpen;
+    refreshAccountPresentation(firebaseAccount?.user);
+});
+$("#phoneSignIn").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!accountReady || firebaseAccount.user || pendingRegistration) return;
+    const phone = event.currentTarget.elements.phone.value.trim().replace(/[\s()-]/g, "");
+    if (!/^\+[1-9]\d{7,14}$/.test(phone)) { accountStatus.textContent = "Enter a valid international phone number."; return; }
+    await beginVerification({ phone, channel: event.currentTarget.elements.channel.value, login: true });
+});
+$("#switchChannel").addEventListener("change", () => {
+    const attempt = pendingRegistration;
+    if (!attempt || attempt.confirmed || $("#resendVerification").disabled || $("#checkVerification").disabled) return;
+    const channel = $("#switchChannel").value;
+    if (channel === "email" && (!attempt.email || !attempt.password)) {
+        $("#verificationStatus").textContent = "For email verification, cancel and enter your email and password.";
+        $("#switchChannel").value = attempt.channel; return;
+    }
+    beginVerification({ ...attempt, channel, smsConfirmation: undefined });
+});
 function beginVerification(attempt) {
     pendingRegistration = {
         ...attempt,
+        channel: attempt.channel || "email",
         deadline: Date.now() + VERIFICATION_WINDOW_MS,
         challengeId: crypto.randomUUID()
     };
     setVerificationPurpose(attempt.login);
+    if (pendingRegistration.channel !== "email") {
+        $("#verificationTitle").textContent = "Confirm your phone";
+        $("#verificationInstructions").textContent = "Enter the six-digit code sent to your phone.";
+    }
+    $("#switchChannelLabel").hidden = !attempt.phone || !!firebaseAccount?.user;
+    $("#switchChannel").querySelector("[value=email]").disabled = !attempt.email || !attempt.password;
+    $("#switchChannel").value = pendingRegistration.channel;
+    $("#verificationCode").value = "";
     updateAccountControls(firebaseAccount?.user);
     clearInterval(verificationTimer);
     verificationTimer = setInterval(updateVerificationTime, 250);
@@ -1219,10 +1351,10 @@ document.addEventListener("click", event => {
 
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=inapp1"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=phone-offers1"));
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=labels5").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=phone-offers1").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1249,7 +1381,7 @@ async function connectAccount() {
                 selectRegistrationRole("");
                 fillCustomerProfile();
             }
-            accountStatus.textContent = user ? "Account email: " + user.email : (emailSignInOpen ? "" : "Choose an account type to register.");
+            accountStatus.textContent = user ? "Account: " + (user.email || user.phoneNumber) : (emailSignInOpen ? "" : "Choose an account type to register.");
             document.dispatchEvent(new Event("bys-account-ready"));
             const retry = $("#retryAccountConnection");
             if (retry) retry.hidden = true;
@@ -1292,7 +1424,7 @@ function profileIsComplete(profile = getCustomerProfile()) {
       Boolean(profile.governorate?.trim()) &&
       String(profile.fullName || "").trim().length >= 3 &&
       isValidPhone(phone, countryCode) &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(profile.email || "").trim()) &&
+      (!profile.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(profile.email || "").trim())) &&
       profile.country === countryCode;
 }
 function fillCustomerProfile() {
@@ -1301,7 +1433,7 @@ function fillCustomerProfile() {
     const country = COUNTRIES.find(c => c.code === countryCode);
     document.getElementById("profileDial").textContent = country?.dial || "+961";
     document.getElementById("profileCountryName").value = country?.name || countryCode;
-    if (firebaseAccount?.user?.emailVerified && profile.role) {
+    if (isVerifiedUser(firebaseAccount?.user) && profile.role) {
         refreshAccountPresentation(firebaseAccount.user);
         return;
     }
@@ -1309,13 +1441,17 @@ function fillCustomerProfile() {
     for (const input of form.querySelectorAll("[name]:not([name=role]):not([name=password])")) {
         input.value = profile[input.name] ?? "";
     }
-    if (firebaseAccount?.user) form.elements.namedItem("email").value = firebaseAccount.user.email;
+    if (firebaseAccount?.user) {
+        form.elements.namedItem("email").value = firebaseAccount.user.email || "";
+        if (firebaseAccount.user.phoneNumber) form.elements.phone.value = normalizeNationalPhone(firebaseAccount.user.phoneNumber, countryCode);
+    }
     form.elements.namedItem("password").value = "";
     document.getElementById("profileError").hidden = true;
 }
 
 async function saveVerifiedProfile(user, profile) {
-    const savedProfile = { ...profile, email: user.email };
+    if (user.phoneNumber && !user.emailVerified && internationalPhone(profile.phone, profile.country) !== user.phoneNumber) throw new Error("Verified phone mismatch");
+    const savedProfile = { ...profile, email: user.email || "", ...(user.phoneNumber && !user.emailVerified ? { phone: user.phoneNumber } : {}) };
     await firebaseAccount.write(user, savedProfile);
     if (firebaseAccount.user !== user) return;
     signedInProfile = savedProfile;
@@ -1332,13 +1468,13 @@ async function saveVerifiedProfile(user, profile) {
             address: savedProfile.address || savedProfile.businessAddress || savedProfile.governorate
         });
         registrationNoticePending = false;
-        accountStatus.textContent = "Email verified. Your profile is saved, and a registration notice was sent.";
+        accountStatus.textContent = "Account verified. Your profile is saved, and a registration notice was sent.";
     } catch {
         showToast("Profile saved, but the registration notice could not be sent.");
     } else {
         accountStatus.textContent = "Profile saved.";
     }
-    if (!registrationNoticePending) showToast("Email verified and profile saved ✓");
+    if (!registrationNoticePending) showToast("Account verified and profile saved ✓");
 
     if (returnToCheckoutAfterProfile) {
         returnToCheckoutAfterProfile = false;
@@ -1363,7 +1499,7 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
     profile.phone = normalizeNationalPhone(profile.phone, countryCode);
     profile.country = countryCode;
     const error = document.getElementById("profileError");
-    if (!profileIsComplete(profile)) {
+    if (!profileIsComplete(profile) || ( $("#registrationChannel").value === "email" && !firebaseAccount?.user?.phoneNumber && !profile.email)) {
         error.textContent = "Please complete all required fields and enter a valid phone number and email.";
         error.hidden = false;
         return;
@@ -1374,9 +1510,10 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
     const user = firebaseAccount?.user;
     try {
         if (!firebaseAccount || !accountReady) throw new Error("Firebase is not ready");
-        if (!user?.emailVerified) {
+        if (!isVerifiedUser(user)) {
             form.elements.namedItem("password").value = "";
-            await beginVerification({ email: profile.email, password: user ? null : password, profile });
+            const channel = user ? "email" : $("#registrationChannel").value;
+            await beginVerification({ email: profile.email, phone: internationalPhone(profile.phone, countryCode), channel, password: user ? null : password, profile });
             return;
         }
 
@@ -1472,7 +1609,7 @@ function showProduct(id) {
         <p class="detail-category">${escapeHtml(categoryOf(product))}</p>
         ${product.unit?.trim() ? `<p class="product-unit">${escapeHtml(product.unit.trim())}</p>` : ""}
         ${productEditLink(product)}
-        <p class="price">${formatPrice(product)}</p>
+        <p class="price">${priceDisplay(product)}</p>
         ${product.description ? `<p class="store-product-description" dir="auto">${escapeHtml(product.description)}</p>` : ""}
         ${canEditCatalog ? "" : `<button class="checkout" data-add="${escapeHtml(product.id)}" ${priceOf(product) === null ? "disabled" : ""}>Add to Bag</button>`}</div>
     </div>`;
@@ -1611,7 +1748,7 @@ function openSettingsOption(option) {
             showToast("Complete your account information first");
             return showView("account");
         }
-        if (!firebaseAccount?.user?.emailVerified) {
+        if (!isVerifiedUser(firebaseAccount?.user)) {
             showToast("Verify your email before checkout");
             return showView("account");
         }
@@ -1631,7 +1768,7 @@ function openSettingsOption(option) {
     if (button.dataset.payment) {
         if (orderSaving) return;
         const items = PRODUCTS.filter(product => cart[product.id] > 0);
-        if (!catalogAvailable || !profileIsComplete() || !firebaseAccount?.user?.emailVerified ||
+        if (!catalogAvailable || !profileIsComplete() || !isVerifiedUser(firebaseAccount?.user) ||
             !items.length || items.some(product => priceOf(product) === null)) {
             showToast("Check your connection, account and available prices before payment.");
             return;

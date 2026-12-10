@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
-    getAuth, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
+    getAuth, RecaptchaVerifier, signInWithPhoneNumber, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
@@ -37,6 +37,13 @@ async function verificationRequest(path, body, user) {
 export const account = {
     get user() { return auth.currentUser; },
     observe: callback => auth.onAuthStateChanged(callback),
+    async sendSms(phone) {
+        const verifier = new RecaptchaVerifier(auth, "phoneRecaptcha", { size: "invisible" });
+        try { return await signInWithPhoneNumber(auth, phone, verifier); }
+        finally { verifier.clear(); document.getElementById("phoneRecaptcha").replaceChildren(); }
+    },
+    sendWhatsApp: (phone, challengeId, login) => verificationRequest("phone/send", { phone, challengeId, login, channel: "whatsapp" }),
+    verifyWhatsApp: (phone, code, challengeId, login) => verificationRequest("phone/verify", { phone, code, challengeId, login, channel: "whatsapp" }),
     register: (email, password) => createUserWithEmailAndPassword(auth, email, password),
     sendVerification: (email, challengeId, login) => verificationRequest("send", { email, challengeId, login, useExistingAccount: !login }),
     verifyCode: (email, code, challengeId, login) => verificationRequest("verify", { email, code, challengeId, login }),
