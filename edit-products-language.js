@@ -121,7 +121,7 @@
     locale.status("connecting");
     render();
     const startup = setTimeout(() => locale.status("loadingError", true), 20000);
-    import("./edit-products.js?v=simple-auth4").catch(() => {
+    import("./edit-products.js?v=native-auth1").catch(() => {
         clearTimeout(startup);
         locale.status("loadingError", true);
     });

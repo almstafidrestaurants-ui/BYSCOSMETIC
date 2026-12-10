@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
-    getAuth, GoogleAuthProvider, FacebookAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, sendPasswordResetEmail, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
+    getAuth, GoogleAuthProvider, FacebookAuthProvider, OAuthProvider, signInWithCredential, signInWithPopup, signInWithRedirect, getRedirectResult, sendPasswordResetEmail, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
@@ -45,6 +45,15 @@ export const account = {
         auth.languageCode = document.documentElement.lang || "en";
         if (location.hostname === app.options.authDomain) return signInWithRedirect(auth, oauth);
         return signInWithPopup(auth, oauth);
+    },
+    signInNative(provider, payload) {
+        let credential;
+        if (provider === "google" && payload.idToken) credential = GoogleAuthProvider.credential(payload.idToken);
+        else if (provider === "facebook" && payload.idToken && payload.rawNonce)
+            credential = new OAuthProvider("facebook.com").credential({idToken: payload.idToken, rawNonce: payload.rawNonce});
+        else if (provider === "facebook" && payload.accessToken) credential = FacebookAuthProvider.credential(payload.accessToken);
+        else throw new Error("Missing provider credential");
+        return signInWithCredential(auth, credential);
     },
     resumeRedirect: () => getRedirectResult(auth),
     resetPassword(email) {

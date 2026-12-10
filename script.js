@@ -1128,7 +1128,27 @@ function refreshAccountPresentation(user) {
     profileForm.hidden = verify || !["manual","checkout"].includes(entryStage) || (active && !checkout);
     accountStatus.hidden = active && !checkout;
 }
+function nativeSocialAvailable() {
+    return /BYSNativeAuth\/1/.test(navigator.userAgent) || typeof window.BysSocialAuth?.postMessage === "function";
+}
+function nativeSocialRequest(provider) {
+    return new Promise((resolve, reject) => {
+        const request = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
+        const timer = setTimeout(() => { delete window.bysNativeAuthResult; reject(new Error("Sign-in timed out")); }, 180000);
+        window.bysNativeAuthResult = payload => {
+            if (payload?.request !== request || payload.provider !== provider) return;
+            clearTimeout(timer);
+            delete window.bysNativeAuthResult;
+            if (payload.error) { const err = new Error(payload.error); err.code = payload.error; reject(err); }
+            else resolve(payload);
+        };
+        if (typeof window.BysSocialAuth?.postMessage === "function")
+            window.BysSocialAuth.postMessage(JSON.stringify({provider,request}));
+        else window.location.href = "bys-native-auth://" + provider + "?request=" + request;
+    });
+}
 function isEmbeddedAuthBrowser() {
+    if (nativeSocialAvailable()) return false;
     return /; wv\)|; wv\b|FBAN|FBAV|Instagram/i.test(navigator.userAgent) ||
       (/iPhone|iPad|iPod/i.test(navigator.userAgent) && /AppleWebKit/i.test(navigator.userAgent) && !/Safari|CriOS|FxiOS/i.test(navigator.userAgent));
 }
@@ -1209,7 +1229,7 @@ function socialError(error) {
         "auth/unauthorized-domain": "This website is not authorised for sign-in.",
         "auth/network-request-failed": "Check your internet connection and try again."
     };
-    return messages[error?.code] || "Could not sign in. Try again in your browser.";
+    return messages[error?.code] || (nativeSocialAvailable() ? "Could not sign in. Try again or use email." : "Could not sign in. Try again in your browser.");
 }
 function selectedQuickDraft() {
     if (!registrationRoles[quickRole]) return null;
@@ -1263,7 +1283,10 @@ for (const button of socialButtons) button.addEventListener("click", async () =>
     socialButtons.forEach(btn => btn.disabled = true);
     accountStatus.textContent = "Signing in…";
     try {
-        const result = await firebaseAccount.signInSocial(button.dataset.socialProvider);
+        const provider = button.dataset.socialProvider;
+        const result = nativeSocialAvailable()
+            ? await firebaseAccount.signInNative(provider, await nativeSocialRequest(provider))
+            : await firebaseAccount.signInSocial(provider);
         if (!result?.user) return; // redirect on the same auth domain
         const user = result.user;
         if (!user.email) {
@@ -1280,7 +1303,7 @@ for (const button of socialButtons) button.addEventListener("click", async () =>
     } catch (error) {
         storeSocialIntent(null);
         accountStatus.textContent = socialError(error) + (error?.code ? " ("+error.code+")" : "");
-        $("#openStoreBrowser").hidden = false;
+        $("#openStoreBrowser").hidden = nativeSocialAvailable();
     } finally {
         socialSignInPending = false;
         socialButtons.forEach(btn => btn.disabled = false);
@@ -1530,11 +1553,11 @@ document.addEventListener("click", event => {
 
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=simple-auth4"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=native-auth1"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=simple-auth4").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=native-auth1").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
