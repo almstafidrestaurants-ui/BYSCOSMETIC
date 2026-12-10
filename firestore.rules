@@ -137,18 +137,40 @@ service cloud.firestore {
             && bounded(profile.businessType, 1, 100));
       }
 
+      function validQuickRole(profile, common) {
+        let customer = ['address', 'occupation', 'location'];
+        let consultant = ['specialization', 'experienceYears', 'previousCompany', 'responsiblePersonCode', 'consultantType', 'consultantCode', 'address'];
+        let wholesale = ['businessName', 'businessAddress', 'businessType'];
+        return (profile.role == 'customer'
+            && profile.keys().hasOnly(common.concat(customer)) && profile.keys().hasAll(customer)
+            && bounded(profile.address, 0, 300) && bounded(profile.occupation, 0, 100) && bounded(profile.location, 0, 250))
+          || (profile.role == 'consultant'
+            && profile.keys().hasOnly(common.concat(consultant)) && profile.keys().hasAll(consultant)
+            && bounded(profile.address, 0, 300) && bounded(profile.specialization, 0, 100)
+            && bounded(profile.experienceYears, 0, 3) && bounded(profile.previousCompany, 0, 100)
+            && bounded(profile.responsiblePersonCode, 0, 60)
+            && profile.consultantType in ['consultant', 'team-leader', 'zone-manager', 'sales-coordinator', 'sales-manager']
+            && validConsultantCode(profile)
+            && getAfter(/databases/$(database)/documents/consultantCodeClaims/$(profile.consultantCode)).data.uid == uid
+            && getAfter(/databases/$(database)/documents/consultantCodes/$(uid)).data.code == profile.consultantCode)
+          || (profile.role == 'merchant'
+            && profile.keys().hasOnly(common.concat(wholesale)) && profile.keys().hasAll(wholesale)
+            && bounded(profile.businessName, 0, 100) && bounded(profile.businessAddress, 0, 300) && bounded(profile.businessType, 0, 100));
+      }
+
       function validProfile() {
         let profile = request.resource.data;
         let common = ['role', 'fullName', 'email', 'phone', 'country', 'governorate'];
+        let quick = profile.get('registrationMode', '') == 'quick';
         return ((request.auth.token.get('email_verified', false) == true && profile.email == request.auth.token.email)
             || (request.auth.token.get('phone_number', '') != '' && profile.email == ''
              && request.auth.token.phone_number == profile.phone))
           && profile.keys().hasAll(common)
-          && bounded(profile.fullName, 3, 100)
-          && profile.phone is string && profile.phone.matches('^[+]?[0-9]{4,20}$')
+          && bounded(profile.fullName, quick ? 0 : 3, 100)
+          && profile.phone is string && ((quick && profile.phone == '') || profile.phone.matches('^[+]?[0-9]{4,20}$'))
           && profile.country is string && profile.country.matches('^[A-Z]{2}$')
-          && bounded(profile.governorate, 1, 100)
-          && validRoleFields(profile, common);
+          && bounded(profile.governorate, quick ? 0 : 1, 100)
+          && (quick ? (verified() && validQuickRole(profile, common.concat(['registrationMode']))) : validRoleFields(profile, common));
       }
 
       allow get: if isOwner() || admin();
@@ -158,6 +180,7 @@ service cloud.firestore {
         && (request.resource.data.role != "consultant" || ("consultantCode" in request.resource.data));
       allow update: if isOwner() && validProfile()
         && request.resource.data.role == resource.data.role
+        && request.resource.data.get('registrationMode', '') == resource.data.get('registrationMode', '')
         && (!('consultantCode' in resource.data) || request.resource.data.consultantCode == resource.data.consultantCode);
     }
   }

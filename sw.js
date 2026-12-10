@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-consultant-codes-v3";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=consultant-codes3", "./edit-products-language.js?v=consultant-codes3", "./admin.js?v=consultant-codes3", "./style.css?v=consultant-codes3", "./script.js?v=consultant-codes3", "./interface-language.js?v=consultant-codes3", "./firebase-account.js?v=consultant-codes3", "./catalog-products.js?v=consultant-codes3", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=2", "./admin.css?v=labels5", "./manifest.webmanifest",
+const CACHE_NAME = "bys-simple-auth-v4";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=simple-auth4", "./edit-products-language.js?v=simple-auth4", "./admin.js?v=simple-auth4", "./style.css?v=simple-auth4", "./script.js?v=simple-auth4", "./interface-language.js?v=simple-auth4", "./firebase-account.js?v=simple-auth4", "./catalog-products.js?v=simple-auth4", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=2", "./admin.css?v=labels5", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",

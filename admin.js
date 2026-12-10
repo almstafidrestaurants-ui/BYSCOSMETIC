@@ -348,6 +348,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         const lines = [...manualLines.children].map(row => ({
             id: row.querySelector("select").value, quantity: readNumber(row.querySelector("input").value)
         }));
+        if (person?.registrationMode === "quick" && (!person.fullName?.trim() || !person.phone?.trim() || !person.governorate?.trim() || !(person.role === "merchant" ? person.businessAddress : person.address)?.trim())) return;
         if (!person || !lines.length || lines.some(line => !line.id || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999)) return;
         if (new Set(lines.map(line => line.id)).size !== lines.length) return;
         try {

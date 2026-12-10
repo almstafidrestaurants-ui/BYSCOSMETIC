@@ -8,7 +8,7 @@
     <title>BYS Cosmetics | Beauty, Elevated</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
-    <link rel="stylesheet" href="style.css?v=consultant-codes3">
+    <link rel="stylesheet" href="style.css?v=simple-auth4">
     <link rel="stylesheet" href="admin.css?v=labels5">
 </head>
 <body>
@@ -197,12 +197,19 @@
                 <p id="adminProductLinkStatus" role="status" hidden>سجّل الدخول إلى حساب الأدمن لتعديل صور المنتجات وأسعارها.</p>
                 <details id="activeProfile" class="active-profile" hidden>
                     <summary><strong>Registered profile</strong><span><b aria-hidden="true">✓✓</b> Account activated</span></summary>
+                    <p id="activeProfileCode" dir="ltr"></p>
+                    <button id="showShippingProfile" type="button" hidden>Complete delivery details</button>
                     <button id="signOutAccount" type="button">Sign out</button>
                 </details>
                 <button id="openBysAdmin" type="button" class="admin-entry" hidden>لوحة الإدارة</button>
                 <button id="openDeleteAccount" type="button" hidden>Delete account</button>
                 <div id="accountEntry">
                 <div class="registration-brand"><img src="images/bys-logo.jpeg" alt="BYS COSMETICS" width="64" height="64"><h2 id="accountEntryTitle">Sign in with email</h2></div>
+                <div id="accountModeChoices" class="account-mode-choices">
+                    <button class="profile-save" id="chooseLogin" type="button">Sign in</button>
+                    <button class="profile-country" id="chooseCreate" type="button">Create an account</button>
+                </div>
+                <button class="profile-country" id="accountBack" type="button" hidden>Back</button>
                 <div id="registrationChoices" hidden>
                     <p>Choose your account type</p>
                     <button type="button" data-register-role="customer">
@@ -229,11 +236,28 @@
                     <button id="sendSignInCode" class="profile-country" type="button">Sign in with email code</button>
                     <button id="resetEmailPassword" class="profile-country" type="button">Forgot password? Send reset link</button>
                 </form>
+                <section id="quickRolePanel" class="profile-form" hidden>
+                    <h3 id="quickRoleTitle"></h3>
+                    <div id="quickConsultantFields" hidden>
+                        <label>Type *<select id="quickType">
+                            <option value="">Select your type</option>
+                            <option value="consultant">Consultant</option><option value="team-leader">Team Leader</option><option value="zone-manager">Zone Manager</option><option value="sales-coordinator">Sales Coordinator</option><option value="sales-manager">Sales Manager</option>
+                        </select></label>
+                        <div class="bys-consultant-code"><label>Consultant personal code *</label>
+                          <div class="bys-code-parts" dir="ltr"><label><span>Prefix</span><input id="quickPrefix" readonly></label><label><span>Six-digit number</span><input id="quickNumber" inputmode="numeric" maxlength="6" placeholder="000001"></label><label><span>Country code</span><input id="quickCountry" readonly></label></div>
+                          <p class="small-note" id="quickPreview" dir="ltr"></p>
+                        </div>
+                    </div>
+                    <button id="manualRegistration" class="profile-country" type="button">Register manually with email</button>
+                    <button id="confirmQuickProfile" class="profile-save" type="button" hidden>Create account</button>
+                </section>
                 <div id="socialSignIn" class="social-sign-in" hidden>
                     <p class="social-divider"><span>or continue with</span></p>
                     <button type="button" class="social-auth google-auth" data-social-provider="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.5-.1-2.9-.4-4.3H24v8.2h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.3z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.6-4.9l-6.7-5.2c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.7v5.4A20.6 20.6 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.4a12.4 12.4 0 0 1 0-7.8v-5.4H5.7a20 20 0 0 0 0 18.6l6.9-5.4z"/><path fill="#EA4335" d="M24 12.2c3 0 5.7 1 7.8 3l5.9-5.9A19.6 19.6 0 0 0 24 4 20.6 20.6 0 0 0 5.7 14.2l6.9 5.4c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg><span>Continue with Google</span></button>
                     <button type="button" class="social-auth facebook-auth" data-social-provider="facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 21v-8h2.8l.5-3H14V8c0-.9.3-1.5 1.7-1.5H17V3.8c-.6-.1-1.5-.2-2.4-.2-2.5 0-4.1 1.5-4.1 4.2V10H8v3h2.5v8z"/></svg><span>Continue with Facebook</span></button>
                 </div>
+                <p id="externalBrowserNotice" class="small-note" hidden>For Google and Facebook, open this store in Chrome or Safari. Sign in there or use email in this app.</p>
+                <a id="openStoreBrowser" class="profile-country" target="_blank" rel="noopener noreferrer" hidden>Open store in browser</a>
                 <section id="addressVerificationPanel" class="address-verification-panel" hidden>
                     <h3>Verify your email address</h3>
                     <p>Check your inbox and spam folder. Confirm the verification link before completing your profile.</p>
@@ -275,6 +299,7 @@
                 <label>Field of work *<input name="occupation" required maxlength="100"></label>
                 </fieldset>
                 <fieldset class="registration-fields" data-profile-role="consultant" hidden disabled>
+                    <label id="consultantDeliveryAddress" hidden>Address *<textarea name="shippingAddress" minlength="8" maxlength="300" rows="3"></textarea></label>
                     <label>Specialization *<input name="specialization" required maxlength="100"></label>
                     <label>Years of Experience *<input name="experienceYears" type="number" min="0" max="100" step="1" required></label>
                     <label>Previous Company *<input name="previousCompany" placeholder="Enter None if not applicable" required maxlength="100"></label>
@@ -415,9 +440,9 @@
     </script>
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script src="catalog.js?v=spark1"></script>
-    <script src="catalog-products.js?v=consultant-codes3"></script>
+    <script src="catalog-products.js?v=simple-auth4"></script>
     <script src="sale-pricing.js?v=2"></script>
-    <script src="script.js?v=consultant-codes3"></script>
-    <script src="interface-language.js?v=consultant-codes3"></script>
+    <script src="script.js?v=simple-auth4"></script>
+    <script src="interface-language.js?v=simple-auth4"></script>
 </body>
 </html>

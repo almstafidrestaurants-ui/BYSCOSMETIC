@@ -161,6 +161,15 @@ Six-digit number|رقم من 6 خانات|Sechsstellige Nummer
 Country code|رمز الدولة|Ländercode
 This consultant code is already in use. Enter another code.|هذا الكود مستخدم مسبقاً، أدخل كوداً آخر.|Dieser Code wird bereits verwendet. Gib einen anderen ein.
 Order saved, but the email notification could not be sent.|تم حفظ الطلب ولكن تعذر إرسال إشعار البريد.|Bestellung gespeichert, E-Mail konnte nicht gesendet werden.
+Back|رجوع|Zurück
+Register manually with email|التسجيل اليدوي بالبريد الإلكتروني|Manuell per E-Mail registrieren
+Create account|إنشاء حساب|Konto erstellen
+Delivery details|بيانات التوصيل|Lieferdaten
+Complete delivery details|استكمال بيانات التوصيل|Lieferdaten ergänzen
+For Google and Facebook, open this store in Chrome or Safari. Sign in there or use email in this app.|للدخول عبر Google وFacebook افتح المتجر في Chrome أو Safari. سجّل هناك أو استخدم البريد في التطبيق.|Öffne den Shop für Google oder Facebook in Chrome oder Safari. Nutze dort die Anmeldung oder E-Mail in der App.
+Open store in browser|فتح المتجر في المتصفح|Shop im Browser öffnen
+Enter six digits from 000001 to 999999.|أدخل ستة أرقام من 000001 إلى 999999.|Gib sechs Ziffern von 000001 bis 999999 ein.
+Select your registered account country before checkout.|اختر بلد تسجيل حسابك قبل الشراء.|Wähle vor dem Kauf dein registriertes Kontoland.
 Verification method|طريقة التحقق|Bestätigungsmethode
 Email|البريد الإلكتروني|E-Mail
 SMS|رسالة نصية|SMS

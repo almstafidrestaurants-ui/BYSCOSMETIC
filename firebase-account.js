@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
-    getAuth, GoogleAuthProvider, FacebookAuthProvider, signInWithPopup, sendPasswordResetEmail, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
+    getAuth, GoogleAuthProvider, FacebookAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, sendPasswordResetEmail, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
@@ -43,8 +43,10 @@ export const account = {
         if (provider === "google") oauth.setCustomParameters({ prompt: "select_account" });
         else oauth.addScope("email");
         auth.languageCode = document.documentElement.lang || "en";
+        if (location.hostname === app.options.authDomain) return signInWithRedirect(auth, oauth);
         return signInWithPopup(auth, oauth);
     },
+    resumeRedirect: () => getRedirectResult(auth),
     resetPassword(email) {
         auth.languageCode = document.documentElement.lang || "en";
         return sendPasswordResetEmail(auth, email);
