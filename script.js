@@ -747,23 +747,13 @@ let signedInProfile = {};
 let pendingRegistration = null;
 let verificationTimer;
 let emailSignInOpen = true;
-let phoneSignInOpen = false;
+let socialSignInPending = false;
+let addressVerificationBusy = false;
 const isVerifiedUser = user => Boolean(user?.emailVerified || user?.phoneNumber);
 function internationalPhone(phone, country) {
     const dial = COUNTRIES.find(c => c.code === country)?.dial || "";
     return dial + normalizeNationalPhone(phone, country).replace(/^0+/, "");
 }
-function updateRegistrationMethod() {
-    const phone = $("#registrationChannel").value !== "email";
-    const user = firebaseAccount?.user;
-    const password = profileForm.elements.password;
-    const busy = Boolean(pendingRegistration);
-    profileForm.elements.email.required = !phone && !user?.phoneNumber;
-    $("#registrationPassword").hidden = phone || !!user || busy;
-    password.disabled = phone || !!user || busy;
-    password.required = !password.disabled;
-}
-
 let passwordSignInPending = false;
 let registrationNoticePending = false;
 const VERIFICATION_WINDOW_MS = 5 * 60 * 1000;
@@ -774,23 +764,51 @@ const registrationChoices = $("#registrationChoices");
 const registrationRoles = { customer: "Customer", consultant: "Consultant", merchant: "Wholesale" };
 const consultantNoticeRoles = new Map([
     ["consultant", "Consultant"],
-    ["team-leader", "Consultant"],
-    ["zone-manager", "Manager"],
+    ["team-leader", "Team Leader"],
+    ["zone-manager", "Zone Manager"],
     ["sales-coordinator", "Sales Coordinator"],
     ["sales-manager", "Sales Manager"]
 ]);
 
+const CONSULTANT_PREFIXES = { "consultant": "S", "team-leader": "ST", "zone-manager": "STZ", "sales-coordinator": "SC", "sales-manager": "SM" };
+function consultantCodeFor(type, serial, country) {
+    const prefix = CONSULTANT_PREFIXES[type];
+    return prefix && /^[0-9]{6}$/.test(serial) && serial !== "000000" && /^[A-Z]{2}$/.test(country)
+        ? prefix + serial + country : "";
+}
+function syncConsultantCode() {
+    const type = profileForm.elements.consultantType.value;
+    const number = $("#consultantNumber");
+    number.value = number.value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/[^0-9]/g, "").slice(0,6);
+    $("#consultantPrefix").value = CONSULTANT_PREFIXES[type] || "";
+    $("#consultantCountry").value = countryCode;
+    const code = consultantCodeFor(type, number.value, countryCode);
+    profileForm.elements.consultantCode.value = code;
+    number.setCustomValidity(number.value && !code ? "Enter six digits from 000001 to 999999." : "");
+    $("#consultantCodePreview").textContent = code || "";
+}
+profileForm.elements.consultantType.addEventListener("change", syncConsultantCode);
+$("#consultantNumber").addEventListener("input", syncConsultantCode);
+function restoreConsultantCode(profile) {
+    const code = profile?.consultantCode || "";
+    const match = code.match(/^[A-Z]+([0-9]{6})[A-Z]{2}$/);
+    $("#consultantNumber").value = match?.[1] || "";
+    syncConsultantCode();
+}
+
 function selectRegistrationRole(role) {
     profileForm.elements.role.value = role;
     const active = Boolean(isVerifiedUser(firebaseAccount?.user) && signedInProfile.role);
-    registrationChoices.hidden = active || Boolean(role) || emailSignInOpen;
-    profileForm.hidden = active || !role || emailSignInOpen;
+    const needsVerification = !!firebaseAccount?.user && !isVerifiedUser(firebaseAccount.user);
+    registrationChoices.hidden = active || Boolean(role) || emailSignInOpen || needsVerification;
+    profileForm.hidden = active || !role || emailSignInOpen || needsVerification;
     $("#registrationTitle").textContent = role ? registrationRoles[role] + " registration" : "";
     $("#registrationNameLabel").textContent = role === "merchant" ? "Contact Person *" : "Full Name *";
     $("#changeRegistrationRole").hidden = Boolean(signedInProfile.role);
     for (const fields of profileForm.querySelectorAll("[data-profile-role]")) {
         fields.disabled = fields.hidden = fields.dataset.profileRole !== role;
     }
+    syncConsultantCode();
 }
 
 registrationChoices.addEventListener("click", event => {
@@ -815,7 +833,6 @@ function resetRegistration(expired = false, signIn = false) {
     clearInterval(verificationTimer);
     pendingRegistration = null;
     emailSignInOpen = signIn;
-    phoneSignInOpen = false;
     profileForm.reset();
     $("#emailSignIn").reset();
     $("#verificationCode").value = "";
@@ -846,29 +863,16 @@ document.addEventListener("visibilitychange", updateVerificationTime);
 async function sendVerification(attempt) {
     const button = $("#resendVerification");
     button.disabled = true;
-    $("#switchChannel").disabled = true;
     $("#closeVerification").disabled = true;
-    $("#verificationEmail").textContent = attempt.channel === "email" ? attempt.email : attempt.phone;
+    $("#verificationEmail").textContent = attempt.email;
     $("#verificationDiagnostic").hidden = true;
     $("#verificationStatus").textContent = "Sending verification code…";
     try {
-        if (attempt.channel !== "email") {
-            if (attempt.channel === "sms") attempt.smsConfirmation = await firebaseAccount.sendSms(attempt.phone);
-            else {
-                const response = await firebaseAccount.sendWhatsApp(attempt.phone, attempt.challengeId, !!attempt.login);
-                if (typeof response.challengeId === "string") attempt.challengeId = response.challengeId;
-            }
-            if (pendingRegistration === attempt) {
-                $("#verificationStatus").textContent = "Code sent. Enter the six digits.";
-                $("#verificationCode").focus();
-            }
-            return;
-        }
         const result = await firebaseAccount.sendVerification(attempt.email, attempt.challengeId, attempt.login === true);
         if (pendingRegistration !== attempt) return;
         if (result.existingAccount === true && !attempt.login) {
             attempt.login = attempt.existingAccount = true;
-            $("#switchChannelLabel").hidden = true;
+            $("#useNativeEmailLink").hidden = true;
             delete attempt.password;
             delete attempt.profile;
             profileForm.reset();
@@ -893,14 +897,13 @@ async function sendVerification(attempt) {
         $("#verificationCode").focus();
     } catch (failure) {
         if (pendingRegistration === attempt) {
-            $("#verificationStatus").textContent = attempt.channel === "email" ? "Could not send the code. Check your email address or try again in one minute." : "Could not send the phone code. Check your number or choose another method.";
+            $("#verificationStatus").textContent = "Could not send the code. Check your email address or try again in one minute.";
             const diagnostic = $("#verificationDiagnostic");
             diagnostic.textContent = Number.isInteger(failure.status) ? "SEND " + failure.status : (/^auth\/[a-z0-9-]+$/.test(failure.code || "") ? failure.code : "SEND CONNECTION");
             diagnostic.hidden = false;
         }
     } finally {
         button.disabled = false;
-        $("#switchChannel").disabled = false;
         $("#closeVerification").disabled = false;
     }
 }
@@ -929,50 +932,6 @@ $("#checkVerification").addEventListener("click", async event => {
         if (!/^\d{6}$/.test(code)) {
             $("#verificationStatus").textContent = "Enter all six digits.";
             input.focus();
-            return;
-        }
-        if (attempt.channel !== "email") {
-            $("#closeVerification").disabled = true;
-            $("#switchChannel").disabled = true;
-            let user;
-            if (attempt.channel === "sms") {
-                if (!attempt.smsConfirmation) throw new Error("Missing SMS challenge");
-                user = (await attempt.smsConfirmation.confirm(code)).user;
-            } else {
-                const result = await firebaseAccount.verifyWhatsApp(attempt.phone, code, attempt.challengeId, !!attempt.login);
-                if (!result.customToken) throw new Error("Missing sign-in token");
-                user = (await firebaseAccount.signIn(result.customToken)).user;
-            }
-            if (user.phoneNumber !== attempt.phone) { await firebaseAccount.signOut(); throw new Error("Phone mismatch"); }
-            attempt.confirmed = true;
-            clearInterval(verificationTimer);
-            if (attempt.profile) {
-                try {
-                    const existing = await firebaseAccount.read(user);
-                    if (!existing.role) {
-                        registrationNoticePending = true;
-                        await saveVerifiedProfile(user, attempt.profile);
-                    } else signedInProfile = existing;
-                } catch {
-                    pendingRegistration = null;
-                    emailSignInOpen = false;
-                    phoneSignInOpen = false;
-                    selectRegistrationRole(attempt.profile.role);
-                    updateAccountControls(user);
-                    for (const [field, value] of Object.entries(attempt.profile)) {
-                        const input = profileForm.elements.namedItem(field);
-                        if (input && !input.readOnly) input.value = value;
-                    }
-                    accountStatus.textContent = "Phone verified. Your profile was not saved; press Save profile to try again.";
-                    return;
-                }
-            }
-            pendingRegistration = null;
-            emailSignInOpen = false;
-            phoneSignInOpen = false;
-            updateAccountControls(user);
-            fillCustomerProfile();
-            showToast("Signed in.");
             return;
         }
         const {email} = attempt;
@@ -1018,8 +977,17 @@ $("#checkVerification").addEventListener("click", async event => {
         if (profile) {
             try {
                 await saveVerifiedProfile(user, profile);
-            } catch {
-                accountStatus.textContent = "Email verified. Your profile was not saved; press Save profile to try again.";
+            } catch (failure) {
+                emailSignInOpen = false;
+                selectRegistrationRole(profile.role);
+                for (const [field, value] of Object.entries(profile)) {
+                    const input = profileForm.elements.namedItem(field);
+                    if (input && !input.readOnly) input.value = value;
+                }
+                restoreConsultantCode(profile);
+                accountStatus.textContent = failure.message === "Consultant code already in use"
+                    ? "This consultant code is already in use. Enter another code."
+                    : "Email verified. Your profile was not saved; press Save profile to try again.";
             }
         } else {
             accountStatus.textContent = "Email verified. Your profile can now be saved.";
@@ -1058,7 +1026,6 @@ $("#checkVerification").addEventListener("click", async event => {
     } finally {
         button.disabled = false;
         $("#closeVerification").disabled = false;
-        $("#switchChannel").disabled = false;
     }
 });
 
@@ -1069,15 +1036,19 @@ function refreshAccountPresentation(user) {
     if (deleteButton) deleteButton.hidden = !user || !$("#deleteAccountForm [name=confirmation]");
     $(".settings-login span").textContent = user ? "My Account" : "Create account";
     $("#accountEntry").hidden = active;
-    $("#emailSignIn").hidden = active || !emailSignInOpen || phoneSignInOpen;
-    $("#phoneSignIn").hidden = active || !emailSignInOpen || !phoneSignInOpen || !!user;
-    $("#togglePhoneSignIn").hidden = active || !emailSignInOpen || !!user;
-    $("#togglePhoneSignIn").textContent = phoneSignInOpen ? "Sign in with email" : "Sign in with phone";
+    $("#emailSignIn").hidden = active || !emailSignInOpen || !!user;
+    $("#socialSignIn").hidden = !!user || active || !!pendingRegistration;
+    $("#addressVerificationPanel").hidden = !user || isVerifiedUser(user);
+    $("#signOutIncomplete").hidden = !user || active;
     $("#toggleEmailSignIn").hidden = Boolean(user) || Boolean(profileForm.elements.role.value);
     $("#toggleEmailSignIn").textContent = emailSignInOpen ? "Create an account" : "Sign in with email";
-    $("#accountEntryTitle").textContent = emailSignInOpen ? "Sign in with email" : "Account registration";
-    $("#registrationNote").hidden = emailSignInOpen;
+    $("#accountEntryTitle").textContent = user && !isVerifiedUser(user) ? "Verify your email address" : emailSignInOpen ? "Sign in" : "Account registration";
+    $("#registrationNote").hidden = emailSignInOpen || !!user;
     accountStatus.hidden = active;
+    if (user && !isVerifiedUser(user)) {
+        profileForm.hidden = true;
+        registrationChoices.hidden = true;
+    }
     if (active) {
         profileForm.reset();
         profileForm.hidden = true;
@@ -1094,8 +1065,7 @@ function updateAccountControls(user) {
     $("#registrationPassword").hidden = Boolean(user) || registrationPending;
     password.disabled = Boolean(user) || registrationPending;
     password.required = !user && !registrationPending;
-    $("#registrationChannelLabel").hidden = !!user || registrationPending;
-    updateRegistrationMethod();
+    profileForm.elements.email.required = !user?.phoneNumber;
     profileForm.elements.namedItem("email").readOnly = Boolean(user) || Boolean(pendingRegistration);
     profileForm.querySelector("button[type=submit]").textContent = verified ? "Save profile" : "Send verification code";
 }
@@ -1108,44 +1078,14 @@ function setVerificationPurpose(login) {
     $("#checkVerification").textContent = login ? "Confirm code and sign in" : "Confirm code and save profile";
 }
 
-$("#registrationChannel").addEventListener("change", updateRegistrationMethod);
-$("#togglePhoneSignIn").addEventListener("click", () => {
-    if (pendingRegistration || passwordSignInPending) return;
-    phoneSignInOpen = !phoneSignInOpen;
-    refreshAccountPresentation(firebaseAccount?.user);
-});
-$("#phoneSignIn").addEventListener("submit", async event => {
-    event.preventDefault();
-    if (!accountReady || firebaseAccount.user || pendingRegistration) return;
-    const phone = event.currentTarget.elements.phone.value.trim().replace(/[\s()-]/g, "");
-    if (!/^\+[1-9]\d{7,14}$/.test(phone)) { accountStatus.textContent = "Enter a valid international phone number."; return; }
-    await beginVerification({ phone, channel: event.currentTarget.elements.channel.value, login: true });
-});
-$("#switchChannel").addEventListener("change", () => {
-    const attempt = pendingRegistration;
-    if (!attempt || attempt.confirmed || $("#resendVerification").disabled || $("#checkVerification").disabled) return;
-    const channel = $("#switchChannel").value;
-    if (channel === "email" && (!attempt.email || !attempt.password)) {
-        $("#verificationStatus").textContent = "For email verification, cancel and enter your email and password.";
-        $("#switchChannel").value = attempt.channel; return;
-    }
-    beginVerification({ ...attempt, channel, smsConfirmation: undefined });
-});
 function beginVerification(attempt) {
     pendingRegistration = {
         ...attempt,
-        channel: attempt.channel || "email",
         deadline: Date.now() + VERIFICATION_WINDOW_MS,
         challengeId: crypto.randomUUID()
     };
     setVerificationPurpose(attempt.login);
-    if (pendingRegistration.channel !== "email") {
-        $("#verificationTitle").textContent = "Confirm your phone";
-        $("#verificationInstructions").textContent = "Enter the six-digit code sent to your phone.";
-    }
-    $("#switchChannelLabel").hidden = !attempt.phone || !!firebaseAccount?.user;
-    $("#switchChannel").querySelector("[value=email]").disabled = !attempt.email || !attempt.password;
-    $("#switchChannel").value = pendingRegistration.channel;
+    $("#useNativeEmailLink").hidden = !!attempt.login || !attempt.password;
     $("#verificationCode").value = "";
     updateAccountControls(firebaseAccount?.user);
     clearInterval(verificationTimer);
@@ -1155,7 +1095,7 @@ function beginVerification(attempt) {
 }
 
 $("#toggleEmailSignIn").addEventListener("click", () => {
-    if (passwordSignInPending || pendingRegistration) return;
+    if (passwordSignInPending || socialSignInPending || pendingRegistration) return;
     emailSignInOpen = !emailSignInOpen;
     accountStatus.textContent = emailSignInOpen ? "" : "Choose an account type to register.";
     selectRegistrationRole("");
@@ -1166,7 +1106,7 @@ $("#toggleEmailSignIn").addEventListener("click", () => {
 
 $("#emailSignIn").addEventListener("submit", async event => {
     event.preventDefault();
-    if (!accountReady || firebaseAccount?.user || pendingRegistration || passwordSignInPending) return;
+    if (!accountReady || firebaseAccount?.user || pendingRegistration || passwordSignInPending || socialSignInPending) return;
     const form = event.currentTarget;
     const button = form.querySelector("button[type=submit]");
     const codeButton = $("#sendSignInCode");
@@ -1184,13 +1124,130 @@ $("#emailSignIn").addEventListener("submit", async event => {
 });
 
 $("#sendSignInCode").addEventListener("click", async () => {
-    if (!accountReady || firebaseAccount?.user || pendingRegistration || passwordSignInPending) return;
+    if (!accountReady || firebaseAccount?.user || pendingRegistration || passwordSignInPending || socialSignInPending) return;
     const form = $("#emailSignIn");
     if (!form.elements.email.reportValidity()) return;
     form.elements.password.value = "";
     await beginVerification({ email: form.elements.email.value.trim(), login: true });
 });
 
+function socialError(error) {
+    const messages = {
+        "auth/operation-not-allowed": "This sign-in method is not enabled yet.",
+        "auth/account-exists-with-different-credential": "This email already has an account. Sign in using your original method.",
+        "auth/popup-blocked": "Allow pop-ups or open the website in your browser.",
+        "auth/popup-closed-by-user": "Sign-in cancelled.",
+        "auth/unauthorized-domain": "This website is not authorised for sign-in.",
+        "auth/network-request-failed": "Check your internet connection and try again."
+    };
+    return messages[error?.code] || "Could not sign in. Try again in your browser.";
+}
+const socialButtons = [...document.querySelectorAll("[data-social-provider]")];
+for (const button of socialButtons) button.addEventListener("click", async () => {
+    if (!accountReady || firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending) return;
+    socialSignInPending = true;
+    socialButtons.forEach(btn => btn.disabled = true);
+    accountStatus.textContent = "Signing in…";
+    try {
+        const {user} = await firebaseAccount.signInSocial(button.dataset.socialProvider);
+        if (!user.email) {
+            await firebaseAccount.signOut();
+            resetRegistration(false, true);
+            accountStatus.textContent = "No email address was shared. Use Google or sign in with email.";
+            return;
+        }
+        if (!user.emailVerified) {
+            updateAccountControls(user);
+            accountStatus.textContent = "Verify your email address before completing your profile.";
+        } else {
+            if (!signedInProfile.role) { selectRegistrationRole(""); fillCustomerProfile(); }
+            showToast("Signed in.");
+        }
+    } catch (error) {
+        accountStatus.textContent = socialError(error);
+    } finally {
+        socialSignInPending = false;
+        socialButtons.forEach(btn => btn.disabled = false);
+    }
+});
+
+$("#resetEmailPassword").addEventListener("click", async event => {
+    const form = $("#emailSignIn");
+    if (!accountReady || firebaseAccount?.user || passwordSignInPending || socialSignInPending || !form.elements.email.reportValidity()) return;
+    const button = event.currentTarget;
+    passwordSignInPending = button.disabled = true;
+    try {
+        await firebaseAccount.resetPassword(form.elements.email.value.trim());
+        accountStatus.textContent = "If the account exists, a password reset link has been sent.";
+    } catch (e) {
+        accountStatus.textContent = e.code === "auth/user-not-found" ? "If the account exists, a password reset link has been sent." : "Could not send the reset link. Try again later.";
+    } finally { passwordSignInPending = button.disabled = false; }
+});
+
+async function sendAddressLink(user) {
+    await firebaseAccount.sendAddressVerification(user, document.documentElement.lang || "en");
+    accountStatus.textContent = "Verification link sent. Check your inbox and spam folder.";
+}
+$("#sendAddressLink").addEventListener("click", async event => {
+    const user = firebaseAccount?.user;
+    if (!user?.email || addressVerificationBusy || user.emailVerified) return;
+    addressVerificationBusy = event.currentTarget.disabled = true;
+    try { await sendAddressLink(user); }
+    catch { accountStatus.textContent = "Could not send the verification link. Try again later."; }
+    finally { addressVerificationBusy = false; $("#sendAddressLink").disabled = false; }
+});
+let nativeRegistrationDraft = null;
+$("#useNativeEmailLink").addEventListener("click", async event => {
+    const attempt = pendingRegistration;
+    if (!attempt || attempt.login || !attempt.password || $("#resendVerification").disabled || $("#checkVerification").disabled) return;
+    const button = event.currentTarget;
+    clearInterval(verificationTimer);
+    button.disabled = $("#resendVerification").disabled = $("#checkVerification").disabled = $("#closeVerification").disabled = true;
+    try {
+        const {user} = await firebaseAccount.register(attempt.email, attempt.password);
+        nativeRegistrationDraft = attempt.profile;
+        pendingRegistration = null;
+        clearInterval(verificationTimer);
+        emailSignInOpen = false;
+        updateAccountControls(user);
+        await sendAddressLink(user);
+    } catch(e) {
+        const message = e.code === "auth/email-already-in-use" ? "This email already has an account. Sign in using your original method." : "Could not send the verification link. Try again later.";
+        if (pendingRegistration) { $("#verificationStatus").textContent = message; verificationTimer = setInterval(updateVerificationTime, 250); }
+        else accountStatus.textContent = message;
+    } finally {
+        button.disabled = $("#resendVerification").disabled = $("#checkVerification").disabled = $("#closeVerification").disabled = false;
+    }
+});
+$("#checkAddressLink").addEventListener("click", async event => {
+    const user = firebaseAccount?.user;
+    if (!user || addressVerificationBusy) return;
+    addressVerificationBusy = event.currentTarget.disabled = true;
+    try {
+        if (!(await firebaseAccount.refreshAddressVerification(user))) {
+            accountStatus.textContent = "Your email address is not verified yet.";
+            return;
+        }
+        if (firebaseAccount.user !== user) return;
+        emailSignInOpen = false;
+        updateAccountControls(user);
+        const draft = nativeRegistrationDraft;
+        nativeRegistrationDraft = null;
+        if (draft && draft.email === user.email && !signedInProfile.role) {
+            selectRegistrationRole(draft.role);
+            for (const [field, value] of Object.entries(draft)) {
+                const input = profileForm.elements.namedItem(field);
+                if (input && !input.readOnly) input.value = value;
+            }
+            restoreConsultantCode(draft);
+            registrationNoticePending = true;
+        } else { selectRegistrationRole(""); fillCustomerProfile(); }
+        accountStatus.textContent = "Email verified. Complete your profile.";
+    } catch { accountStatus.textContent = "Could not check verification. Try again."; }
+    finally { addressVerificationBusy = false; $("#checkAddressLink").disabled = false; }
+});
+
+$("#signOutIncomplete").addEventListener("click", () => $("#signOutAccount").click());
 $("#signOutAccount").addEventListener("click", async event => {
     const button = event.currentTarget;
     button.disabled = true;
@@ -1198,6 +1255,7 @@ $("#signOutAccount").addEventListener("click", async event => {
         await firebaseAccount.signOut();
         signedInProfile = {};
         registrationNoticePending = false;
+        nativeRegistrationDraft = null;
         $("#activeProfile").open = false;
         resetRegistration(false, true);
         showToast("Signed out.");
@@ -1262,6 +1320,7 @@ function setupAccountDeletion() {
         deleteAccountDialog.close();
         signedInProfile = {};
         registrationNoticePending = false;
+        nativeRegistrationDraft = null;
         $("#activeProfile").open = false;
         resetRegistration(false, true);
         cart = {};
@@ -1351,10 +1410,10 @@ document.addEventListener("click", event => {
 
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=phone-offers1"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=consultant-codes3"));
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=phone-offers1").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=consultant-codes3").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1381,7 +1440,7 @@ async function connectAccount() {
                 selectRegistrationRole("");
                 fillCustomerProfile();
             }
-            accountStatus.textContent = user ? "Account: " + (user.email || user.phoneNumber) : (emailSignInOpen ? "" : "Choose an account type to register.");
+            accountStatus.textContent = user ? "Account: " + (user.email || user.phoneNumber || "") : (emailSignInOpen ? "" : "Choose an account type to register.");
             document.dispatchEvent(new Event("bys-account-ready"));
             const retry = $("#retryAccountConnection");
             if (retry) retry.hidden = true;
@@ -1416,7 +1475,7 @@ function profileIsComplete(profile = getCustomerProfile()) {
         customer: String(profile.address || "").trim().length >= 8 && Boolean(profile.occupation?.trim()),
         consultant: Boolean(profile.specialization?.trim() && profile.previousCompany?.trim() && profile.responsiblePersonCode?.trim()) &&
             /^(?:[0-9]{1,2}|100)$/.test(profile.experienceYears) &&
-            consultantNoticeRoles.has(profile.consultantType),
+            consultantNoticeRoles.has(profile.consultantType) && (!profile.consultantCode || consultantCodeFor(profile.consultantType, profile.consultantCode.slice(-8,-2), profile.country) === profile.consultantCode),
         merchant: Boolean(profile.businessName?.trim() && profile.businessType?.trim()) &&
             String(profile.businessAddress || "").trim().length >= 8
     };
@@ -1441,7 +1500,9 @@ function fillCustomerProfile() {
     for (const input of form.querySelectorAll("[name]:not([name=role]):not([name=password])")) {
         input.value = profile[input.name] ?? "";
     }
+    restoreConsultantCode(profile);
     if (firebaseAccount?.user) {
+        if (!form.elements.fullName.value) form.elements.fullName.value = firebaseAccount.user.displayName || "";
         form.elements.namedItem("email").value = firebaseAccount.user.email || "";
         if (firebaseAccount.user.phoneNumber) form.elements.phone.value = normalizeNationalPhone(firebaseAccount.user.phoneNumber, countryCode);
     }
@@ -1465,7 +1526,8 @@ async function saveVerifiedProfile(user, profile) {
             role: savedProfile.role === "consultant"
                 ? consultantNoticeRoles.get(savedProfile.consultantType)
                 : registrationRoles[savedProfile.role],
-            address: savedProfile.address || savedProfile.businessAddress || savedProfile.governorate
+            address: savedProfile.address || savedProfile.businessAddress || savedProfile.governorate,
+            consultantCode: savedProfile.consultantCode || "", phone: savedProfile.phone, country: savedProfile.country
         });
         registrationNoticePending = false;
         accountStatus.textContent = "Account verified. Your profile is saved, and a registration notice was sent.";
@@ -1492,6 +1554,7 @@ async function saveVerifiedProfile(user, profile) {
 document.getElementById("customerProfileForm").addEventListener("submit", async event => {
     event.preventDefault();
     const form = event.currentTarget;
+    syncConsultantCode();
     const profile = Object.fromEntries(new FormData(form).entries());
     const password = profile.password;
     delete profile.password;
@@ -1499,7 +1562,7 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
     profile.phone = normalizeNationalPhone(profile.phone, countryCode);
     profile.country = countryCode;
     const error = document.getElementById("profileError");
-    if (!profileIsComplete(profile) || ( $("#registrationChannel").value === "email" && !firebaseAccount?.user?.phoneNumber && !profile.email)) {
+    if ((profile.role === "consultant" && !profile.consultantCode) || !profileIsComplete(profile) || (!firebaseAccount?.user?.phoneNumber && !profile.email)) {
         error.textContent = "Please complete all required fields and enter a valid phone number and email.";
         error.hidden = false;
         return;
@@ -1512,11 +1575,11 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
         if (!firebaseAccount || !accountReady) throw new Error("Firebase is not ready");
         if (!isVerifiedUser(user)) {
             form.elements.namedItem("password").value = "";
-            const channel = user ? "email" : $("#registrationChannel").value;
-            await beginVerification({ email: profile.email, phone: internationalPhone(profile.phone, countryCode), channel, password: user ? null : password, profile });
+            await beginVerification({ email: profile.email, password: user ? null : password, profile });
             return;
         }
 
+        if (!signedInProfile.role) registrationNoticePending = true;
         await saveVerifiedProfile(user, profile);
     } catch (failure) {
         for (const [field, value] of Object.entries(profile)) {
@@ -1525,7 +1588,7 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
                 input.value = value;
             }
         }
-        error.textContent = "Your profile could not be saved. Please try again.";
+        error.textContent = failure.message === "Consultant code already in use" ? "This consultant code is already in use. Enter another code." : "Your profile could not be saved. Please try again.";
         error.hidden = false;
         return;
     } finally {
@@ -1808,6 +1871,7 @@ function openSettingsOption(option) {
             try {
                 const result = await storeData.saveOrder({ ...request, key: requestKey(signature) });
                 finishRequest(signature);
+
                 if (firebaseAccount.user === user) {
                     for (const line of lines) {
                         const remaining = (cart[line.id] || 0) - line.quantity;
@@ -1822,6 +1886,7 @@ function openSettingsOption(option) {
                         <p>حوّل ${escapeHtml(BYS_SALES.money(result.total, result.currency))} عبر Whish إلى BYS Cosmetics على الرقم
                             <span dir="ltr">+961 81 394 916</span> واحتفظ بالإيصال.</p>
                         <button type="button" class="whish-copy" data-copy-whish="+96181394916">نسخ رقم Whish</button>`;
+                    if (result.notificationSent === false) { const warning = document.createElement("p"); warning.textContent = "Order saved, but the email notification could not be sent."; receipt.append(warning); }
                     receipt.hidden = false;
                     showToast("تم حفظ الطلب بانتظار مراجعة التحويل");
                 }

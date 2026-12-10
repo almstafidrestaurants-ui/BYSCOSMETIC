@@ -379,7 +379,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     function showPerson() {
         const person = personSelected();
         $("#adminPersonInfo").textContent = person ? [person.email, person.phone, person.country, roleNames[person.role]].filter(Boolean).join(" · ") : "";
-        codeForm.hidden = person?.role !== "consultant";
+        codeForm.hidden = person?.role !== "consultant" || !!person.consultantCode;
         codeForm.elements.code.value = person?.code || "";
         manualForm.hidden = !person || !Object.hasOwn(pricing.currencies, person.country);
         updateManualQuote();
@@ -426,7 +426,8 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         const signature = JSON.stringify([person.id, person.country, lines]);
         if (manualRequest?.signature !== signature) manualRequest = { signature, key: crypto.randomUUID() };
         withSave(manualForm, peopleStatus, async () => {
-            await storeData.saveOrder({ ...request, key: manualRequest.key });
+            const savedOrder = await storeData.saveOrder({ ...request, key: manualRequest.key });
+            if (savedOrder.notificationSent === false) alert("تم حفظ البيع، لكن تعذّر إرسال إشعار البريد.");
             manualRequest = null;
             manualLines.replaceChildren();
             addManualLine();

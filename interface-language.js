@@ -129,6 +129,38 @@ Add to Bag|أضف إلى السلة|In den Warenkorb
 Add to bag|أضف إلى السلة|In den Warenkorb
 Remove|إزالة|Entfernen
 Checkout|إتمام الطلب|Zur Kasse
+or continue with|أو تابع باستخدام|Oder weiter mit
+Continue with Google|المتابعة باستخدام Google|Mit Google fortfahren
+Continue with Facebook|المتابعة باستخدام Facebook|Mit Facebook fortfahren
+Verify your email address|تحقق من بريدك الإلكتروني|E-Mail-Adresse bestätigen
+Check your inbox and spam folder. Confirm the verification link before completing your profile.|تحقق من الوارد والبريد غير المرغوب فيه. افتح رابط التحقق قبل إكمال ملفك.|Prüfe den Posteingang und Spam-Ordner. Bestätige den Link vor dem Ausfüllen des Profils.
+Send verification link|إرسال رابط التحقق|Bestätigungslink senden
+I verified my email|لقد أكدت بريدي الإلكتروني|Ich habe meine E-Mail bestätigt
+Use email verification link instead|استخدم رابط التحقق بالبريد بدلاً من الرمز|Stattdessen Bestätigungslink verwenden
+Sign in with email code|الدخول برمز البريد الإلكتروني|Mit E-Mail-Code anmelden
+Forgot password? Send reset link|نسيت كلمة المرور؟ أرسل رابط الاستعادة|Passwort vergessen? Link senden
+Signing in…|جارٍ تسجيل الدخول…|Anmeldung läuft…
+This sign-in method is not enabled yet.|طريقة تسجيل الدخول هذه غير مفعّلة بعد.|Diese Anmeldemethode ist noch nicht aktiviert.
+This email already has an account. Sign in using your original method.|هذا البريد مسجل بالفعل. سجّل الدخول بالطريقة الأصلية.|Diese E-Mail ist bereits registriert. Nutze deine ursprüngliche Anmeldemethode.
+Allow pop-ups or open the website in your browser.|اسمح بالنوافذ المنبثقة أو افتح الموقع في المتصفح.|Erlaube Pop-ups oder öffne die Website im Browser.
+Sign-in cancelled.|تم إلغاء تسجيل الدخول.|Anmeldung abgebrochen.
+This website is not authorised for sign-in.|هذا الموقع غير مصرح له بتسجيل الدخول.|Diese Website ist nicht zur Anmeldung autorisiert.
+No email address was shared. Use Google or sign in with email.|لم تتم مشاركة البريد الإلكتروني. استخدم Google أو البريد الإلكتروني.|Es wurde keine E-Mail-Adresse freigegeben. Nutze Google oder E-Mail.
+Verify your email address before completing your profile.|أكد بريدك الإلكتروني قبل إكمال ملفك.|Bestätige deine E-Mail, bevor du dein Profil vervollständigst.
+If the account exists, a password reset link has been sent.|إذا كان الحساب موجوداً، تم إرسال رابط استعادة كلمة المرور.|Falls das Konto existiert, wurde ein Link zum Zurücksetzen gesendet.
+Could not send the reset link. Try again later.|تعذر إرسال رابط الاستعادة. حاول لاحقاً.|Der Link konnte nicht gesendet werden. Versuche es später.
+Verification link sent. Check your inbox and spam folder.|تم إرسال رابط التحقق. تحقق من الوارد والبريد غير المرغوب.|Bestätigungslink gesendet. Prüfe Posteingang und Spam.
+Could not send the verification link. Try again later.|تعذر إرسال رابط التحقق. حاول لاحقاً.|Der Bestätigungslink konnte nicht gesendet werden. Versuche es später.
+Your email address is not verified yet.|لم يتم تأكيد بريدك الإلكتروني بعد.|Deine E-Mail-Adresse ist noch nicht bestätigt.
+Email verified. Complete your profile.|تم تأكيد البريد الإلكتروني. أكمل ملفك.|E-Mail bestätigt. Vervollständige dein Profil.
+Could not check verification. Try again.|تعذر فحص التحقق. حاول مجدداً.|Bestätigung konnte nicht geprüft werden. Versuche es erneut.
+Could not sign in. Try again in your browser.|تعذر الدخول. حاول مجدداً في المتصفح.|Anmeldung fehlgeschlagen. Versuche es im Browser erneut.
+Consultant personal code *|الكود الشخصي للمستشار *|Persönlicher Beratercode *
+Prefix|البادئة|Präfix
+Six-digit number|رقم من 6 خانات|Sechsstellige Nummer
+Country code|رمز الدولة|Ländercode
+This consultant code is already in use. Enter another code.|هذا الكود مستخدم مسبقاً، أدخل كوداً آخر.|Dieser Code wird bereits verwendet. Gib einen anderen ein.
+Order saved, but the email notification could not be sent.|تم حفظ الطلب ولكن تعذر إرسال إشعار البريد.|Bestellung gespeichert, E-Mail konnte nicht gesendet werden.
 Verification method|طريقة التحقق|Bestätigungsmethode
 Email|البريد الإلكتروني|E-Mail
 SMS|رسالة نصية|SMS

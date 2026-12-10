@@ -1,8 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
-    getAuth, RecaptchaVerifier, signInWithPhoneNumber, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
+    getAuth, GoogleAuthProvider, FacebookAuthProvider, signInWithPopup, sendPasswordResetEmail, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const app = initializeApp({
     apiKey: "AIzaSyD3yckhrfXDbJGzzimy7ri0iZCsGYAEdWU",
@@ -37,13 +37,18 @@ async function verificationRequest(path, body, user) {
 export const account = {
     get user() { return auth.currentUser; },
     observe: callback => auth.onAuthStateChanged(callback),
-    async sendSms(phone) {
-        const verifier = new RecaptchaVerifier(auth, "phoneRecaptcha", { size: "invisible" });
-        try { return await signInWithPhoneNumber(auth, phone, verifier); }
-        finally { verifier.clear(); document.getElementById("phoneRecaptcha").replaceChildren(); }
+    signInSocial(provider) {
+        if (!["google", "facebook"].includes(provider)) throw new Error("Unsupported provider");
+        const oauth = provider === "google" ? new GoogleAuthProvider() : new FacebookAuthProvider();
+        if (provider === "google") oauth.setCustomParameters({ prompt: "select_account" });
+        else oauth.addScope("email");
+        auth.languageCode = document.documentElement.lang || "en";
+        return signInWithPopup(auth, oauth);
     },
-    sendWhatsApp: (phone, challengeId, login) => verificationRequest("phone/send", { phone, challengeId, login, channel: "whatsapp" }),
-    verifyWhatsApp: (phone, code, challengeId, login) => verificationRequest("phone/verify", { phone, code, challengeId, login, channel: "whatsapp" }),
+    resetPassword(email) {
+        auth.languageCode = document.documentElement.lang || "en";
+        return sendPasswordResetEmail(auth, email);
+    },
     register: (email, password) => createUserWithEmailAndPassword(auth, email, password),
     sendVerification: (email, challengeId, login) => verificationRequest("send", { email, challengeId, login, useExistingAccount: !login }),
     verifyCode: (email, code, challengeId, login) => verificationRequest("verify", { email, code, challengeId, login }),
@@ -73,7 +78,20 @@ export const account = {
     async read(user) {
         return (await getDoc(profileDoc(user))).data() || {};
     },
-    write: (user, profile) => setDoc(profileDoc(user), profile)
+    async write(user, profile) {
+        if (profile.role !== "consultant" || !profile.consultantCode) return setDoc(profileDoc(user), profile);
+        const codeRef = doc(db, "consultantCodes", user.uid);
+        const claim = doc(db, "consultantCodeClaims", profile.consultantCode);
+        return runTransaction(db, async tx => {
+            const [reservation, current] = await Promise.all([tx.get(claim), tx.get(codeRef)]);
+            if ((reservation.exists() && reservation.data().uid !== user.uid) || (current.exists() && current.data().code !== profile.consultantCode)) {
+                throw new Error("Consultant code already in use");
+            }
+            if (!reservation.exists()) tx.set(claim, { uid: user.uid });
+            if (!current.exists()) tx.set(codeRef, { code: profile.consultantCode });
+            tx.set(profileDoc(user), profile);
+        });
+    }
 };
 
 const orders = collection(db, "orders");
@@ -95,7 +113,13 @@ export const storeData = {
     saveOrder: async data => {
         const user = auth.currentUser;
         if (!user) throw new Error("Sign in to save an order.");
-        return verificationRequest("orders", data, user);
+        const result = await verificationRequest("orders", data, user);
+        try {
+            const notice = await verificationRequest("notify-order", { orderId: result.id }, user);
+            return { ...result, notificationSent: notice.sent === true };
+        } catch {
+            return { ...result, notificationSent: false };
+        }
     },
     listOrders: async (start, end) => documents(await getDocsFromServer(query(orders,
         where("createdAt", ">=", start), where("createdAt", "<", end), orderBy("createdAt", "desc")))),
@@ -105,7 +129,7 @@ export const storeData = {
             getDocsFromServer(collection(db, "profiles")), getDocsFromServer(collection(db, "consultantCodes"))
         ]);
         const codeById = new Map(documents(codes).map(item => [item.id, item.code]));
-        return documents(profiles).map(item => ({ ...item, code: codeById.get(item.id) || "" }));
+        return documents(profiles).map(item => ({ ...item, code: item.consultantCode || codeById.get(item.id) || "" }));
     },
     saveCode: (uid, code) => setDoc(doc(db, "consultantCodes", uid), { code })
 };

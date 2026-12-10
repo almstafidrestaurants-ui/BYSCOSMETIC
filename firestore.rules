@@ -57,10 +57,38 @@ service cloud.firestore {
         && validPrice(request.resource.data.prices.get('EG', null));
     }
 
+    function consultantPrefix(type) {
+      return type == 'consultant' ? 'S' : type == 'team-leader' ? 'ST' : type == 'zone-manager' ? 'STZ' : type == 'sales-coordinator' ? 'SC' : type == 'sales-manager' ? 'SM' : 'INVALID';
+    }
+
+    function validConsultantCode(profile) {
+      return profile.consultantCode is string
+        && profile.country is string && profile.country.matches('^[A-Z]{2}$')
+        && profile.consultantCode.matches('^' + consultantPrefix(profile.consultantType) + '[0-9]{6}' + profile.country + '$')
+        && !profile.consultantCode.matches('^' + consultantPrefix(profile.consultantType) + '000000' + profile.country + '$');
+    }
+
+    match /consultantCodeClaims/{code} {
+      allow get: if verified();
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'consultant'
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.consultantCode == code
+        && validConsultantCode(getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data);
+    }
+
     match /consultantCodes/{uid} {
-      allow read: if admin();
+      allow read: if admin() || (verified() && request.auth.uid == uid);
+      allow create: if verified() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['code'])
+        && getAfter(/databases/$(database)/documents/profiles/$(uid)).data.role == 'consultant'
+        && validConsultantCode(getAfter(/databases/$(database)/documents/profiles/$(uid)).data)
+        && request.resource.data.code == getAfter(/databases/$(database)/documents/profiles/$(uid)).data.consultantCode
+        && getAfter(/databases/$(database)/documents/consultantCodeClaims/$(request.resource.data.code)).data.uid == uid;
       allow create, update: if admin()
         && get(/databases/$(database)/documents/profiles/$(uid)).data.role == 'consultant'
+        && !('consultantCode' in get(/databases/$(database)/documents/profiles/$(uid)).data)
         && request.resource.data.keys().hasOnly(['code'])
         && request.resource.data.code is string && request.resource.data.code.size() <= 60;
     }
@@ -86,7 +114,7 @@ service cloud.firestore {
 
       function validRoleFields(profile, common) {
         let customer = ['address', 'occupation', 'location'];
-        let consultant = ['specialization', 'experienceYears', 'previousCompany', 'responsiblePersonCode', 'consultantType'];
+        let consultant = ['specialization', 'experienceYears', 'previousCompany', 'responsiblePersonCode', 'consultantType', 'consultantCode'];
         let wholesale = ['businessName', 'businessAddress', 'businessType'];
         return (profile.role == 'customer'
             && profile.keys().hasOnly(common.concat(customer))
@@ -98,6 +126,7 @@ service cloud.firestore {
             && bounded(profile.specialization, 1, 100)
             && bounded(profile.previousCompany, 1, 100)
             && bounded(profile.responsiblePersonCode, 1, 60)
+            && (('consultantCode' in profile) ? (validConsultantCode(profile) && getAfter(/databases/$(database)/documents/consultantCodeClaims/$(profile.consultantCode)).data.uid == uid && getAfter(/databases/$(database)/documents/consultantCodes/$(uid)).data.code == profile.consultantCode) : (resource != null && !('consultantCode' in resource.data)))
             && profile.experienceYears is string
             && profile.experienceYears.matches('^([0-9]{1,2}|100)$')
             && profile.consultantType in ['consultant', 'team-leader', 'zone-manager', 'sales-coordinator', 'sales-manager'])
@@ -125,9 +154,11 @@ service cloud.firestore {
       allow get: if isOwner() || admin();
       allow list: if admin();
       allow delete: if isOwner();
-      allow create: if isOwner() && validProfile();
+      allow create: if isOwner() && validProfile()
+        && (request.resource.data.role != "consultant" || ("consultantCode" in request.resource.data));
       allow update: if isOwner() && validProfile()
-        && request.resource.data.role == resource.data.role;
+        && request.resource.data.role == resource.data.role
+        && (!('consultantCode' in resource.data) || request.resource.data.consultantCode == resource.data.consultantCode);
     }
   }
 }
