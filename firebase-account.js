@@ -20,9 +20,12 @@ const codeSection = p => p.role === "consultant" ? p.consultantType : p.role;
 const codePrefix = section => { if (!prefixes[section]) throw new Error("Invalid registration section"); return prefixes[section]; };
 
 async function verificationRequest(path, body, user) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    try {
     const response = await fetch("https://almstafid.com/bysauthapi/" + path, {
         method: "POST",
-        signal: AbortSignal.timeout(25000),
+        signal: controller.signal,
         headers: {
             ...(user ? { Authorization: "Bearer " + await user.getIdToken() } : {}),
             "Content-Type": "application/json"
@@ -34,7 +37,8 @@ async function verificationRequest(path, body, user) {
         error.status = response.status;
         throw error;
     }
-    return response.json().catch(() => ({}));
+    return await response.json().catch(() => ({}));
+    } finally { clearTimeout(timer); }
 }
 
 export const account = {

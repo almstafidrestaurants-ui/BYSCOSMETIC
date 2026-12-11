@@ -8,7 +8,7 @@
     <title>BYS Cosmetics | Beauty, Elevated</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
-    <link rel="stylesheet" href="style.css?v=registration4">
+    <link rel="stylesheet" href="style.css?v=registration-social6">
     <link rel="stylesheet" href="admin.css?v=labels5">
 </head>
 <body>
@@ -202,7 +202,7 @@
                 <div class="profile-panel">
                 <p id="adminProductLinkStatus" role="status" hidden>سجّل الدخول إلى حساب الأدمن لتعديل صور المنتجات وأسعارها.</p>
                 <details id="activeProfile" class="active-profile" hidden>
-                    <summary><strong>Registered profile</strong><span><b aria-hidden="true">✓✓</b> Account activated</span></summary>
+                    <summary><strong>Registered profile</strong><span><b aria-hidden="true">✓✓</b> Account activated</span><span id="accountCodeReadOnly" hidden><span>Personal account code</span><strong id="accountCodeReadOnlyValue" dir="ltr"></strong></span></summary>
                     <p id="activeProfileCode" dir="ltr"></p>
                     <button id="showShippingProfile" type="button" hidden>Complete delivery details</button>
                     <button id="signOutAccount" type="button">Sign out</button>
@@ -250,7 +250,7 @@
                             <option value="consultant">Consultant</option><option value="team-leader">Team Leader</option><option value="zone-manager">Zone Manager</option><option value="sales-coordinator">Sales Coordinator</option><option value="sales-manager">Sales Manager</option>
                         </select></label>
                         <div class="bys-consultant-code"><label>Consultant personal code (automatic)</label>
-                          <div class="bys-code-parts" dir="ltr"><label><span>Prefix</span><input id="quickPrefix" readonly></label><label><span>Six-digit number</span><input id="quickNumber" inputmode="numeric" maxlength="6" placeholder="000001"></label><label><span>Country code</span><input id="quickCountry" readonly></label></div>
+                          <div class="bys-code-parts" dir="ltr"><label><span>Prefix</span><input id="quickPrefix" readonly></label><label><span>Six-digit number</span><input id="quickNumber" inputmode="none" maxlength="6" readonly placeholder="Automatic"></label><label><span>Country code</span><input id="quickCountry" readonly></label></div>
                           <p class="small-note" id="quickPreview" dir="ltr"></p>
                         </div>
                     </div>
@@ -320,7 +320,7 @@
                         <label>Consultant personal code (automatic)</label>
                         <div class="bys-code-parts" dir="ltr">
                             <label><span>Prefix</span><input id="consultantPrefix" readonly aria-label="Prefix"></label>
-                            <label><span>Six-digit number</span><input id="consultantNumber" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="Automatic" readonly aria-label="Six-digit number"></label>
+                            <label><span>Six-digit number</span><input id="consultantNumber" inputmode="none" autocomplete="off" maxlength="6" placeholder="Automatic" readonly aria-label="Six-digit number"></label>
                             <label><span>Country code</span><input id="consultantCountry" readonly aria-label="Country code"></label>
                         </div>
                         <input type="hidden" name="consultantCode">
@@ -338,8 +338,9 @@
                 <button class="profile-save" type="submit">Save profile</button>
                 <div id="registrationGoogleOption" class="social-sign-in registration-google" hidden>
                     <p class="social-divider"><span>or verify with</span></p>
-                    <button type="button" class="social-auth google-auth" id="registerWithGoogle"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.5-.1-2.9-.4-4.3H24v8.2h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.3z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.6-4.9l-6.7-5.2c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.7v5.4A20.6 20.6 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.4a12.4 12.4 0 0 1 0-7.8v-5.4H5.7a20 20 0 0 0 0 18.6l6.9-5.4z"/><path fill="#EA4335" d="M24 12.2c3 0 5.7 1 7.8 3l5.9-5.9A19.6 19.6 0 0 0 24 4 20.6 20.6 0 0 0 5.7 14.2l6.9 5.4c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg><span>Confirm registration with Google</span></button>
-                    <p class="small-note">Use the same email as your Google account. No password is needed when confirming with Google.</p>
+                    <button type="button" class="social-auth google-auth" id="registerWithGoogle" data-registration-provider="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.5-.1-2.9-.4-4.3H24v8.2h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.3z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.6-4.9l-6.7-5.2c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.7v5.4A20.6 20.6 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.4a12.4 12.4 0 0 1 0-7.8v-5.4H5.7a20 20 0 0 0 0 18.6l6.9-5.4z"/><path fill="#EA4335" d="M24 12.2c3 0 5.7 1 7.8 3l5.9-5.9A19.6 19.6 0 0 0 24 4 20.6 20.6 0 0 0 5.7 14.2l6.9 5.4c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg><span>Confirm registration with Google</span></button>
+                    <button type="button" class="social-auth facebook-auth" id="registerWithFacebook" data-registration-provider="facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 21v-8h2.8l.5-3H14V8c0-.9.3-1.5 1.7-1.5H17V3.8c-.6-.1-1.5-.2-2.4-.2-2.5 0-4.1 1.5-4.1 4.2V10H8v3h2.5v8z"/></svg><span>Confirm registration with Facebook</span></button>
+                    <p class="small-note">Use the same email as your Google or Facebook account. No password is needed for social registration.</p>
                 </div>
                 </form>
                 </div></section>
@@ -457,9 +458,9 @@
     </script>
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script src="catalog.js?v=spark1"></script>
-    <script src="catalog-products.js?v=registration4"></script>
+    <script src="catalog-products.js?v=registration-social6"></script>
     <script src="sale-pricing.js?v=3"></script>
-    <script src="script.js?v=registration4"></script>
-    <script src="interface-language.js?v=registration4"></script>
+    <script src="script.js?v=registration-social6"></script>
+    <script src="interface-language.js?v=registration-social6"></script>
 </body>
 </html>

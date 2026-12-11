@@ -695,6 +695,28 @@ function finishRequest(signature) {
     }
 }
 
+// Only methods with an active integration and a verified country/currency
+// combination may be listed. The existing manual Whish flow is local to LB.
+function availablePaymentMethods(country, currency) {
+    if (country === "LB" && currency === "USD") return ["Whish"];
+    return [];
+}
+function paymentMethodsMarkup(country, currency) {
+    const methods = availablePaymentMethods(country, currency);
+    if (!methods.length) return '<p class="payment-intro" role="status">No payment method is currently available for this country.</p>';
+    return methods.map(method => method === "Whish"
+        ? '<button class="payment-method" data-payment="Whish" type="button" aria-pressed="false"><span class="payment-mark">W</span><span class="payment-label">Whish<small>Manual transfer</small></span><span class="payment-chevron" aria-hidden="true">›</span></button>'
+        : '').join("");
+}
+function orderPaymentError(error) {
+    if (error?.status === 409) return "Prices or account details have changed. Review your cart before trying again.";
+    if (error?.status === 404 || error?.status === 405) return "The order service is not available. Contact support (HTTP 404/405).";
+    if (error?.status === 401 || error?.status === 403) return "Order authorization failed. Sign in again and verify your email.";
+    if (error?.status === 400) return "The order service rejected the account or product details. Review your account and cart.";
+    if (error?.status >= 500) return "The order server encountered an error. Please contact support.";
+    if (error?.name === "AbortError" || error?.name === "TimeoutError") return "The order service timed out. Try again using the same cart.";
+    return "The order could not be confirmed. Check the connection and try again.";
+}
 function renderCart() {
     const items = PRODUCTS.filter((product) => cart[product.id] > 0);
     const count = items.reduce((sum, product) => sum + cart[product.id], 0);
@@ -722,9 +744,7 @@ function renderCart() {
           <h3>Choose payment method</h3>
           <p class="payment-intro">Select how you would like to pay.</p>
           <div class="payment-method-list" role="group" aria-label="Payment methods">
-            <button class="payment-method" type="button" disabled><span class="payment-mark">VISA</span><span class="payment-label">Visa / Card<small>Temporarily unavailable</small></span><span class="payment-chevron" aria-hidden="true">🔒</span></button>
-            <button class="payment-method" data-payment="Whish" type="button" aria-pressed="false"><span class="payment-mark">W</span><span class="payment-label">Whish<small>Manual transfer</small></span><span class="payment-chevron">›</span></button>
-            <button class="payment-method" type="button" disabled><span class="payment-mark">P</span><span class="payment-label">PayPal<small>Temporarily unavailable</small></span><span class="payment-chevron" aria-hidden="true">🔒</span></button>
+            ${paymentMethodsMarkup(countryCode, pricing.currency)}
           </div>
           <div id="paymentSelection" class="payment-selection" role="status" aria-live="polite" hidden></div>
         </div>` : "";
@@ -791,23 +811,84 @@ function consultantCodeFor(type, serial, country) {
     return prefix && /^[0-9]{6}$/.test(serial) && serial !== "000000" && /^[A-Z]{2}$/.test(country)
         ? prefix + serial + country : "";
 }
+// The next sequence is only a preview. The verified Firestore transaction
+// remains the sole allocator and ignores any code supplied by the browser.
+const consultantPreviewCache = new Map();
+const consultantPreviewPending = new Map();
+function applyConsultantCodePreview(type, numberEl, previewEl, isCurrent) {
+    if (!type || !CONSULTANT_PREFIXES[type]) {
+        numberEl.value = "";
+        previewEl.textContent = "Select your consultant type to view the next number.";
+        return;
+    }
+    const country = countryCode;
+    const cached = consultantPreviewCache.get(type);
+    if (cached && cached.until > Date.now()) {
+        numberEl.value = String(cached.number);
+        previewEl.textContent = "Expected code (confirmed after verification):";
+        const code = document.createElement("span");
+        code.dir = "ltr";
+        code.textContent = " " + consultantCodeFor(type, numberEl.value, country);
+        previewEl.append(code);
+        return;
+    }
+    numberEl.value = "";
+    previewEl.textContent = "Loading the next automatic number…";
+    if (!consultantPreviewPending.has(type)) {
+        const request = fetchConsultantNumber(type).finally(() => consultantPreviewPending.delete(type));
+        consultantPreviewPending.set(type, request);
+    }
+    consultantPreviewPending.get(type).then(number => {
+        if (!isCurrent() || countryCode !== country) return;
+        if (number === null) {
+            numberEl.value = "";
+            previewEl.textContent = "Number will be assigned automatically after verification.";
+            return;
+        }
+        // Reuse the cache to render the preview; no second network request.
+        applyConsultantCodePreview(type, numberEl, previewEl, isCurrent);
+    });
+}
+async function fetchConsultantNumber(type) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+        const response = await fetch("https://almstafid.com/bysauthapi/registration-code-preview", {
+            method: "POST", headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({kind:type}), signal: controller.signal, cache:"no-store"
+        });
+        if (!response.ok) return null;
+        const {number} = await response.json();
+        if (!Number.isInteger(number) || number < 100000 || number > 999999) return null;
+        consultantPreviewCache.set(type,{number,until:Date.now()+15000});
+        return number;
+    } catch { return null; }
+    finally { clearTimeout(timer); }
+}
 function syncConsultantCode() {
     const type = profileForm.elements.consultantType.value;
     const number = $("#consultantNumber");
-    number.value = number.value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/[^0-9]/g, "").slice(0,6);
+    const note = $("#consultantCodePreview");
     $("#consultantPrefix").value = CONSULTANT_PREFIXES[type] || "";
     $("#consultantCountry").value = countryCode;
-    const code = consultantCodeFor(type, number.value, countryCode);
-    profileForm.elements.consultantCode.value = code;
-    number.setCustomValidity(number.value && !code ? "Enter six digits from 000001 to 999999." : "");
-    $("#consultantCodePreview").textContent = code || "Assigned automatically after email verification";
+    const saved = signedInProfile?.role === "consultant" && signedInProfile.consultantType === type && signedInProfile.country === countryCode
+        ? signedInProfile.consultantCode || "" : "";
+    const match = saved.match(/^[A-Z]+([0-9]{6})[A-Z]{2}$/);
+    number.readOnly = true;
+    number.setCustomValidity("");
+    profileForm.elements.consultantCode.value = saved;
+    if (match && consultantCodeFor(type, match[1], countryCode) === saved) {
+        number.value = match[1];
+        note.textContent = saved;
+        return;
+    }
+    applyConsultantCodePreview(type, number, note, () =>
+        profileForm.elements.role.value === "consultant" &&
+        profileForm.elements.consultantType.value === type &&
+        !signedInProfile?.consultantCode);
 }
 profileForm.elements.consultantType.addEventListener("change", syncConsultantCode);
-$("#consultantNumber").addEventListener("input", syncConsultantCode);
 function restoreConsultantCode(profile) {
-    const code = profile?.consultantCode || "";
-    const match = code.match(/^[A-Z]+([0-9]{6})[A-Z]{2}$/);
-    $("#consultantNumber").value = match?.[1] || "";
     syncConsultantCode();
 }
 
@@ -819,15 +900,12 @@ function setEntryStage(stage) {
 function updateQuickCode() {
     const type = $("#quickType").value;
     const n = $("#quickNumber");
-    n.value = n.value.replace(/[٠-٩۰-۹]/g, d=>String(d.charCodeAt(0)&15)).replace(/[^0-9]/g,"").slice(0,6);
+    n.readOnly = true;
     $("#quickPrefix").value = CONSULTANT_PREFIXES[type] || "";
     $("#quickCountry").value = countryCode;
-    const code = consultantCodeFor(type,n.value,countryCode);
-    $("#quickPreview").textContent = code;
-    return code;
+    applyConsultantCodePreview(type, n, $("#quickPreview"), () => $("#quickType").value === type && entryStage === "methods");
 }
 $("#quickType").addEventListener("change",updateQuickCode);
-$("#quickNumber").addEventListener("input",updateQuickCode);
 function chooseQuickRole(role) {
     if (!registrationRoles[role]) return;
     quickRole = role;
@@ -854,7 +932,7 @@ function selectRegistrationRole(role) {
     }
     $("#consultantCodeFields").hidden = quickCheckout;
     profileForm.elements.consultantType.disabled = entryStage === "checkout" && !!signedInProfile.consultantType;
-    $("#consultantNumber").disabled = true;
+    $("#consultantNumber").disabled = false;
     profileForm.elements.consultantCode.disabled = quickCheckout;
     $("#consultantDeliveryAddress").hidden = role !== "consultant";
     profileForm.elements.shippingAddress.disabled = role !== "consultant";
@@ -877,7 +955,6 @@ $("#manualRegistration").addEventListener("click",()=>{
     selectRegistrationRole(quickRole);
     if (quickRole === "consultant") {
         profileForm.elements.consultantType.value = $("#quickType").value;
-        $("#consultantNumber").value = $("#quickNumber").value;
         syncConsultantCode();
     }
     refreshAccountPresentation(firebaseAccount?.user);
@@ -1107,7 +1184,10 @@ function refreshAccountPresentation(user) {
     const checkout = entryStage === "checkout" && !!user && !!signedInProfile.role;
     const verify = !!user && !isVerifiedUser(user);
     $("#activeProfile").hidden = !active || checkout;
-    $("#activeProfileCode").textContent = [user?.email, signedInProfile.accountCode || signedInProfile.consultantCode, signedInProfile.role === "consultant" ? BYS_SALES.discountRate(signedInProfile) + "%" : ""].filter(Boolean).join(" · ");
+    const visibleCode = signedInProfile.accountCode || signedInProfile.consultantCode || "";
+    $("#accountCodeReadOnly").hidden = !visibleCode;
+    $("#accountCodeReadOnlyValue").textContent = visibleCode;
+    $("#activeProfileCode").textContent = [user?.email, signedInProfile.role === "consultant" ? BYS_SALES.discountRate(signedInProfile) + "%" : ""].filter(Boolean).join(" · ");
     $("#showShippingProfile").hidden = !active || canEditCatalog;
     $("#showShippingProfile").textContent = incomplete ? "Complete delivery details" : "Edit profile";
     $("#openDeleteAccount").hidden = !user || !$("#deleteAccountForm [name=confirmation]");
@@ -1122,7 +1202,7 @@ function refreshAccountPresentation(user) {
     $("#manualRegistration").hidden = !!user || quickRole === "consultant" || quickRole === "merchant";
     $("#socialSignIn").hidden = !!user || !!pendingRegistration || !["login","methods"].includes(entryStage);
     $("#registrationGoogleOption").hidden = !!user || !!pendingRegistration || entryStage !== "manual" || active;
-    $("#registerWithGoogle").disabled = socialSignInPending || quickSaveBusy;
+    for (const button of document.querySelectorAll("[data-registration-provider]")) button.disabled = socialSignInPending || quickSaveBusy;
     $("#addressVerificationPanel").hidden = !verify;
     $("#signOutIncomplete").hidden = !user || active;
     $("#toggleEmailSignIn").hidden = true;
@@ -1236,9 +1316,9 @@ function socialError(error) {
 }
 function selectedQuickDraft() {
     if (!registrationRoles[quickRole]) return null;
-    const code = quickRole === "consultant" ? updateQuickCode() : "";
-    if (quickRole === "consultant" && !code) { accountStatus.textContent = "Enter six digits from 000001 to 999999."; return null; }
-    return { role: quickRole, country: countryCode, ...(quickRole === "consultant" ? { consultantType: $("#quickType").value, consultantCode: code } : {}), expires: Date.now()+15*60*1000 };
+    const type = $("#quickType").value;
+    if (quickRole === "consultant" && !CONSULTANT_PREFIXES[type]) { accountStatus.textContent = "Type: select your consultant type."; return null; }
+    return { role: quickRole, country: countryCode, ...(quickRole === "consultant" ? { consultantType: type } : {}), expires: Date.now()+15*60*1000 };
 }
 function quickProfileFor(user, draft) {
     const base = {role:draft.role,registrationMode:"quick",fullName:(user.displayName || "").trim().slice(0,100),email:user.email,phone:"",country:draft.country,governorate:""};
@@ -1247,7 +1327,7 @@ function quickProfileFor(user, draft) {
     return {...base,consultantType:draft.consultantType,consultantCode:draft.consultantCode,specialization:"",experienceYears:"",previousCompany:"",responsiblePersonCode:"",address:""};
 }
 async function finishQuickRegistration(user, draft) {
-    if (draft?.profile) return finishGoogleRegistration(user, draft);
+    if (draft?.profile) return finishSocialRegistration(user, draft);
     if (quickSaveBusy || !user?.emailVerified || !draft || !registrationRoles[draft.role]) return;
     quickRole = draft.role;
     storeSocialIntent(null);
@@ -1259,7 +1339,7 @@ async function finishQuickRegistration(user, draft) {
     accountStatus.textContent = "Complete your profile before registration.";
 
 }
-function restoreGoogleProfile(profile) {
+function restoreSocialProfile(profile) {
     if (!profile || profile.country !== countryCode) return;
     entryStage = "manual";
     quickRole = profile.role;
@@ -1269,30 +1349,42 @@ function restoreGoogleProfile(profile) {
         if (input && !input.readOnly && !input.disabled) input.value = value;
     }
     if (profile.role === "consultant") profileForm.elements.shippingAddress.value = profile.address || "";
+    if (!firebaseAccount?.user || String(firebaseAccount.user.email || "").toLowerCase() === String(profile.email || "").toLowerCase())
+        profileForm.elements.email.value = profile.email || "";
     restoreConsultantCode(profile);
     updateAccountControls(firebaseAccount?.user);
 }
-async function finishGoogleRegistration(user, draft) {
-    if (quickSaveBusy || !user || !draft?.profile || draft.expires <= Date.now()) return;
+async function finishSocialRegistration(user, draft) {
+    if (quickSaveBusy || !user || !draft?.profile) return;
     quickSaveBusy = true;
     const profile = draft.profile;
+    const provider = draft.provider || "google";
+    const providerId = provider === "facebook" ? "facebook.com" : "google.com";
     try {
-        if (String(user.email || "").toLowerCase() !== profile.email.toLowerCase() || !user.providerData?.some(p => p.providerId === "google.com")) {
+        if (String(user.email || "").toLowerCase() !== profile.email.toLowerCase() || !user.providerData?.some(p => p.providerId === providerId)) {
             storeSocialIntent(null);
             await firebaseAccount.signOut();
-            restoreGoogleProfile(profile);
-            $("#profileError").textContent = "Choose the Google account matching your registration email.";
+            restoreSocialProfile(profile);
+            $("#profileError").textContent = provider === "facebook" ? "Choose the Facebook account matching your registration email." : "Choose the Google account matching your registration email.";
             $("#profileError").hidden = false;
             return;
         }
+        if (draft.expires <= Date.now()) {
+            storeSocialIntent(null);
+            restoreSocialProfile(profile);
+            accountStatus.textContent = "Complete your profile before registration.";
+            return;
+        }
         if (!user.emailVerified) {
+            // A social provider does not always attest email ownership.
+            // Preserve the registration draft until Firebase verifies the email.
             updateAccountControls(user);
             accountStatus.textContent = "Verify your email address before completing your profile.";
             return;
         }
         if (profile.country !== countryCode || !profileIsComplete(profile)) {
             storeSocialIntent(null);
-            restoreGoogleProfile(profile);
+            restoreSocialProfile(profile);
             accountStatus.textContent = "Complete your profile before registration.";
             return;
         }
@@ -1308,10 +1400,10 @@ async function finishGoogleRegistration(user, draft) {
         await saveVerifiedProfile(user, profile, true);
         storeSocialIntent(null);
         setEntryStage("menu");
-        showToast("Google registration confirmed.");
+        showToast(provider === "facebook" ? "Facebook registration confirmed." : "Google registration confirmed.");
     } catch (failure) {
         storeSocialIntent(null);
-        restoreGoogleProfile(profile);
+        restoreSocialProfile(profile);
         $("#profileError").textContent = failure.message === "Profile already exists" ? "This email already has an account. Sign in using your original method." : "Your profile could not be saved. Please try again.";
         $("#profileError").hidden = false;
     } finally {
@@ -1320,10 +1412,13 @@ async function finishGoogleRegistration(user, draft) {
     }
 }
 
-$("#registerWithGoogle").addEventListener("click", async event => {
+const registrationSocialButtons = [...document.querySelectorAll("[data-registration-provider]")];
+for (const registrationButton of registrationSocialButtons) registrationButton.addEventListener("click", async event => {
     if (firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending || quickSaveBusy) return;
     const button = event.currentTarget;
-    // Google authenticates the user; no registration password is needed.
+    const provider = button.dataset.registrationProvider;
+    if (!["google","facebook"].includes(provider)) return;
+    // A social provider authenticates the user; no registration password is needed.
     const {profile,password} = readRegistrationProfile(profileForm);
     if (!validateRegistrationForm(profileForm, profile, password, true)) return;
     if (!accountReady || !firebaseAccount) {
@@ -1332,30 +1427,30 @@ $("#registerWithGoogle").addEventListener("click", async event => {
         return;
     }
     if (isEmbeddedAuthBrowser()) {
-        $("#profileError").textContent = "Google confirmation requires the updated BYS app. You can also use the email code.";
+        $("#profileError").textContent = "Social confirmation requires the updated BYS app. You can also use the email code.";
         $("#profileError").hidden = false;
         return;
     }
-    const draft = {profile, role:profile.role, country:profile.country, expires:Date.now()+15*60*1000};
+    const draft = {profile, provider, role:profile.role, country:profile.country, expires:Date.now()+15*60*1000};
     storeSocialIntent(draft);
     socialSignInPending = true;
-    button.disabled = true;
+    registrationSocialButtons.forEach(btn => btn.disabled = true);
     profileForm.querySelector("button[type=submit]").disabled = true;
     $("#profileError").hidden = true;
     accountStatus.textContent = "Signing in…";
     try {
         const result = nativeSocialAvailable()
-            ? await firebaseAccount.signInNative("google", await nativeSocialRequest("google"))
-            : await firebaseAccount.signInSocial("google");
-        if (result?.user) await finishGoogleRegistration(result.user,draft);
+            ? await firebaseAccount.signInNative(provider, await nativeSocialRequest(provider))
+            : await firebaseAccount.signInSocial(provider);
+        if (result?.user) await finishSocialRegistration(result.user,draft);
     } catch (error) {
         storeSocialIntent(null);
-        restoreGoogleProfile(profile);
+        restoreSocialProfile(profile);
         $("#profileError").textContent = socialError(error);
         $("#profileError").hidden = false;
     } finally {
         socialSignInPending = false;
-        button.disabled = false;
+        registrationSocialButtons.forEach(btn => btn.disabled = false);
         profileForm.querySelector("button[type=submit]").disabled = false;
     }
 });
@@ -1473,7 +1568,7 @@ $("#checkAddressLink").addEventListener("click", async event => {
             for (const [field, value] of Object.entries(draft)) {
                 const input = profileForm.elements.namedItem(field);
                 if (input && !input.readOnly) input.value = value;
-                    if (field === "address" && profile.role === "consultant") profileForm.elements.shippingAddress.value = value;
+                    if (field === "address" && draft.role === "consultant") profileForm.elements.shippingAddress.value = value;
             }
             restoreConsultantCode(draft);
             registrationNoticePending = true;
@@ -1648,11 +1743,11 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=registration4"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=registration-social6"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=registration4").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=registration-social6").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1851,6 +1946,7 @@ async function saveVerifiedProfile(user, profile, createOnly = false) {
     Object.assign(savedProfile, await firebaseAccount.write(user, savedProfile, createOnly));
     if (firebaseAccount.user !== user) return;
     signedInProfile = savedProfile;
+    consultantPreviewCache.delete(savedProfile.consultantType);
     pendingRegistration = null;
     updateAccountControls(user);
     fillCustomerProfile();
@@ -2191,6 +2287,10 @@ function openSettingsOption(option) {
     }
     if (button.dataset.payment) {
         if (orderSaving) return;
+        if (!availablePaymentMethods(countryCode, BYS_SALES.currencies[countryCode]).includes(button.dataset.payment)) {
+            showToast("No payment method is currently available for this country.");
+            return;
+        }
         const items = PRODUCTS.filter(product => cart[product.id] > 0);
         if (!catalogAvailable || !profileIsComplete() || !isVerifiedUser(firebaseAccount?.user) ||
             !items.length || items.some(product => priceOf(product) === null)) {
@@ -2210,7 +2310,7 @@ function openSettingsOption(option) {
         panel.innerHTML = `<div class="whish-manual-box">
             <div class="whish-transfer-heading">Whish</div>
             <div class="whish-transfer-amount">${escapeHtml(amount)}</div>
-            <button type="button" class="checkout" id="submitWhishOrder">تثبيت الطلب وعرض بيانات التحويل</button>
+            <button type="button" class="checkout" id="submitWhishOrder">Confirm order and show transfer details</button>
             <p id="whishOrderStatus" role="status"></p>
         </div>`;
         const user = firebaseAccount.user;
@@ -2252,9 +2352,7 @@ function openSettingsOption(option) {
                     showToast("تم حفظ الطلب بانتظار مراجعة التحويل");
                 }
             } catch (error) {
-                status.textContent = error.status === 409
-                    ? "تغيّرت الأسعار أو بيانات الحساب. راجع السلة قبل إعادة الإرسال."
-                    : "تعذّر تأكيد حفظ الطلب. أعد المحاولة.";
+                status.textContent = orderPaymentError(error);
                 if (!status.isConnected && firebaseAccount.user === user) showToast(status.textContent);
             } finally {
                 orderSaving = false;

@@ -122,6 +122,16 @@ Rate us|قيّمنا|Bewerte uns
 Rate the app|قيّم التطبيق|App bewerten
 Share your experience with BYS Cosmetics|شاركنا تجربتك مع BYS Cosmetics|Teile deine Erfahrung mit BYS Cosmetics
 Choose your app store|اختر متجر تطبيقك|Wähle deinen App-Store
+Confirm registration with Facebook|تأكيد التسجيل باستخدام Facebook|Registrierung mit Facebook bestätigen
+Use the same email as your Google or Facebook account. No password is needed for social registration.|استخدم نفس بريد حساب Google أو Facebook. لا تحتاج كلمة مرور عند التسجيل الاجتماعي.|Verwende dieselbe E-Mail-Adresse wie bei Google oder Facebook. Bei sozialer Registrierung ist kein Passwort nötig.
+Choose the Facebook account matching your registration email.|اختر حساب Facebook المطابق لبريد التسجيل.|Wähle das Facebook-Konto mit deiner Registrierungs-E-Mail.
+Facebook registration confirmed.|تم تأكيد التسجيل باستخدام Facebook.|Registrierung mit Facebook bestätigt.
+Social confirmation requires the updated BYS app. You can also use the email code.|يتطلب التسجيل الاجتماعي تحديث تطبيق BYS. يمكنك أيضاً استخدام رمز البريد الإلكتروني.|Die soziale Registrierung erfordert die aktuelle BYS-App. Du kannst auch den E-Mail-Code verwenden.
+Select your consultant type to view the next number.|اختر نوع المستشار لعرض الرقم التالي.|Wähle deinen Beratertyp, um die nächste Nummer zu sehen.
+Loading the next automatic number…|جارٍ تحميل الرقم التلقائي التالي…|Nächste automatische Nummer wird geladen…
+Expected code (confirmed after verification):|الكود المتوقع (يُعتمد بعد التحقق):|Voraussichtlicher Code (nach Überprüfung bestätigt):
+Number will be assigned automatically after verification.|سيُعيّن الرقم تلقائياً بعد التحقق.|Die Nummer wird nach der Überprüfung automatisch zugewiesen.
+Personal account code|كود الحساب الشخصي|Persönlicher Kontocode
 Confirm registration with Google|تأكيد التسجيل باستخدام Google|Registrierung mit Google bestätigen
 or verify with|أو التأكيد بواسطة|oder verifizieren mit
 Use the same email as your Google account. No password is needed when confirming with Google.|استخدم نفس بريد حساب Google. لا تحتاج كلمة مرور عند التأكيد باستخدام Google.|Verwende dieselbe E-Mail-Adresse wie bei Google. Bei Google-Bestätigung ist kein Passwort nötig.
@@ -271,6 +281,15 @@ Email verified and profile saved, but the notice could not be sent. Press Save p
 Email verified. Your profile was not saved; press Save profile to try again.|تم تأكيد البريد. اضغط حفظ الملف للمحاولة مجددًا.|E-Mail bestätigt. Wähle Profil speichern, um es erneut zu versuchen.
 Email verified and profile saved ✓|تم تأكيد البريد وحفظ الملف ✓|E-Mail bestätigt und Profil gespeichert ✓
 Profile saved.|تم حفظ الملف.|Profil gespeichert.
+No payment method is currently available for this country.|لا توجد طريقة دفع متاحة حالياً لهذه الدولة.|Für dieses Land ist derzeit keine Zahlungsmethode verfügbar.
+Prices or account details have changed. Review your cart before trying again.|تغيّرت الأسعار أو بيانات الحساب. راجع السلة قبل إعادة المحاولة.|Preise oder Kontodaten haben sich geändert. Überprüfe deinen Warenkorb.
+The order service is not available. Contact support (HTTP 404/405).|خدمة حفظ الطلبات غير متاحة. تواصل مع الدعم (HTTP 404/405).|Der Bestelldienst ist nicht verfügbar. Kontaktiere den Support (HTTP 404/405).
+Order authorization failed. Sign in again and verify your email.|تعذّر التحقق من صلاحية الطلب. سجّل الدخول مجدداً وأكّد بريدك.|Die Bestellautorisierung ist fehlgeschlagen. Melde dich erneut an und bestätige deine E-Mail.
+The order service rejected the account or product details. Review your account and cart.|رفض الخادم بيانات الحساب أو المنتجات. راجع حسابك وسلة المشتريات.|Der Bestelldienst hat Konto- oder Produktdaten abgelehnt. Überprüfe Konto und Warenkorb.
+The order server encountered an error. Please contact support.|حدث خطأ في خادم الطلبات. يرجى التواصل مع الدعم.|Der Bestellserver ist auf einen Fehler gestoßen. Kontaktiere den Support.
+The order service timed out. Try again using the same cart.|انتهت مهلة الاتصال بخادم الطلبات. أعد المحاولة بالسلة نفسها.|Zeitüberschreitung beim Bestelldienst. Versuche es mit demselben Warenkorb erneut.
+The order could not be confirmed. Check the connection and try again.|تعذّر تأكيد حفظ الطلب. تحقق من الاتصال وأعد المحاولة.|Die Bestellung konnte nicht bestätigt werden. Überprüfe die Verbindung und versuche es erneut.
+Confirm order and show transfer details|تثبيت الطلب وعرض بيانات التحويل|Bestellung bestätigen und Überweisungsdaten anzeigen.
 Please correct the following fields:|يرجى تصحيح الحقول التالية:|Bitte korrigiere die folgenden Felder:
 Select an account type.|يرجى اختيار نوع الحساب.|Bitte wähle einen Kontotyp.
 Full name: enter at least 3 characters.|الاسم الكامل: أدخل 3 أحرف على الأقل.|Vollständiger Name: Mindestens 3 Zeichen eingeben.

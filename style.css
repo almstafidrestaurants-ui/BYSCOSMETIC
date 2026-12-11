@@ -2304,3 +2304,8 @@ body:has(#cartFeedback.visible) #openSupport {
 
 .registration-field-error { color:#b32042; font-size:12px; font-weight:500; }
 #customerProfileForm .profile-phone:has([data-registration-invalid]) { border:2px solid #b32042; }
+
+#accountCodeReadOnly:not([hidden]) { display:grid; gap:6px; margin-top:9px; padding:12px; border:1px solid #ffffff52; border-radius:12px; background:#ffffff16; }
+#accountCodeReadOnlyValue { color:#fff; font-size:18px; letter-spacing:.04em; }
+.registration-google .facebook-auth { min-height:48px; border:1px solid #b7c9e7; color:#1763c6; background:#fff; }
+.bys-code-parts input[readonly] { cursor:default; }
