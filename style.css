@@ -2282,3 +2282,17 @@ body:has(#cartFeedback.visible) #openSupport {
 .bys-consultant-code{display:grid;gap:8px;margin-top:8px;padding:13px;border:1px solid #ecd1df;background:#fff7fb;border-radius:14px}.bys-code-parts{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) minmax(0,.85fr);gap:7px}.bys-code-parts label{font-size:11px;text-align:center}.bys-code-parts input{text-align:center;font-size:14px;padding:10px 4px;font-weight:750;min-width:0}.bys-code-parts input[readonly]{background:#f7e7ee;color:#8e2454}.bys-consultant-code .small-note{margin:0;text-align:center;font-weight:750;color:#a4235f}
 
 .account-mode-choices{display:grid;gap:10px;margin:20px 0}.account-mode-choices button{width:100%;min-height:52px}.account-mode-choices[hidden],#quickRolePanel[hidden],#quickConsultantFields[hidden],#accountBack[hidden],#openStoreBrowser[hidden]{display:none!important}#quickConsultantFields{display:grid;gap:10px}#openStoreBrowser{display:block;text-align:center;text-decoration:none;padding:12px}#quickRolePanel h3{margin:0;color:#8c2153}#activeProfileCode:empty{display:none}
+
+/* Registration confirmation, price comparison and application review */
+.registration-google{margin-block:4px 0;padding-top:5px}
+.registration-google .small-note{text-align:center;line-height:1.55;margin:2px auto;color:#76606c;font-size:12px}
+.registration-google .google-auth{border:1px solid #d9bbc9;min-height:48px;box-shadow:0 3px 12px #7d345a0a}
+.price .old-price,.cart-info .old-price{display:block;color:#8c6674;font-weight:550;font-size:.8em;text-decoration:none;line-height:1.4}
+.old-price>span:last-child{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#a82757}
+.price .current-price,.cart-info .current-price{display:block;font-weight:800;color:var(--rose,#bb285e);line-height:1.4}
+.price-label{font-size:.73em;font-weight:550;display:inline-block;margin-inline-end:3px;text-decoration:none}
+.old-price .price-label{color:#846c76}.current-price .price-label{color:#8d3458}
+.bys-rate-home{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin:22px 0 16px;padding:16px 14px;border:1px solid #ecd0dd;border-radius:20px;background:#fff5fa;color:#9f2455;text-align:center}
+.bys-rate-home strong{font-size:16px}.bys-rate-home>span:last-child{font-size:12px;color:#806370}
+.bys-rating-stars{color:#bf7741;font-size:22px;letter-spacing:4px;direction:ltr}
+#rateAppDialog>a{display:block;text-align:center;margin:8px 0}

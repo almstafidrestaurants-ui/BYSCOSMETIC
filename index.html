@@ -8,7 +8,7 @@
     <title>BYS Cosmetics | Beauty, Elevated</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
-    <link rel="stylesheet" href="style.css?v=registration2">
+    <link rel="stylesheet" href="style.css?v=registration3">
     <link rel="stylesheet" href="admin.css?v=labels5">
 </head>
 <body>
@@ -190,6 +190,7 @@
                 <div class="brand-row" id="homeBrands"></div>
                 <div class="section-heading"><h2>New Arrivals</h2><button data-view="products">View All <span>›</span></button></div>
                 <div class="product-grid home-products" id="newProducts"></div>
+                <button class="bys-rate-home" type="button" data-settings="Rate us"><span class="bys-rating-stars" aria-hidden="true">★★★★★</span><strong>Rate the app</strong><span>Share your experience with BYS Cosmetics</span></button>
             </section>
 
             <section class="view hidden" id="categoriesView"><div class="page-heading"><button data-view="home">‹</button><h1>Categories</h1></div><div class="category-grid category-page" id="allCategories"></div></section>
@@ -336,7 +337,13 @@
                 <label><span class="field-label"><i data-lucide="mail" aria-hidden="true"></i>Email *</span><input name="email" type="email" autocomplete="email" required maxlength="160"></label>
                 <label id="registrationPassword"><span class="field-label"><i data-lucide="lock-keyhole" aria-hidden="true"></i>Password *</span><input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
                 <p id="profileError" class="profile-error" role="alert" hidden></p>
-                <button class="profile-save" type="submit">Save profile</button></form>
+                <button class="profile-save" type="submit">Save profile</button>
+                <div id="registrationGoogleOption" class="social-sign-in registration-google" hidden>
+                    <p class="social-divider"><span>or verify with</span></p>
+                    <button type="button" class="social-auth google-auth" id="registerWithGoogle"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.5-.1-2.9-.4-4.3H24v8.2h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.3z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.6-4.9l-6.7-5.2c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.7v5.4A20.6 20.6 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.4a12.4 12.4 0 0 1 0-7.8v-5.4H5.7a20 20 0 0 0 0 18.6l6.9-5.4z"/><path fill="#EA4335" d="M24 12.2c3 0 5.7 1 7.8 3l5.9-5.9A19.6 19.6 0 0 0 24 4 20.6 20.6 0 0 0 5.7 14.2l6.9 5.4c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg><span>Confirm registration with Google</span></button>
+                    <p class="small-note">Use the same email as your Google account. No password is needed when confirming with Google.</p>
+                </div>
+                </form>
                 </div></section>
                 <section class="view hidden" id="settingsView"><div class="settings-head"><button data-view="home" aria-label="Back">‹</button><h1>Settings</h1></div><div class="settings-content"><button class="settings-login" data-view="account"><i data-lucide="user-round"></i><span>Create account</span><b>›</b></button><div class="settings-links">
                 <button data-settings="Report fraud"><i data-lucide="shield-alert"></i><span>Report fraud</span><b>›</b></button>
@@ -345,7 +352,7 @@
                 <button data-settings="About BYS Cosmetics"><i data-lucide="badge-info"></i><span>About BYS Cosmetics</span><b>›</b></button>
                 <button data-settings="Privacy policy"><i data-lucide="shield-check"></i><span>Privacy policy</span><b>›</b></button>
                 <button data-settings="Terms & Conditions"><i data-lucide="scale"></i><span>Terms &amp; Conditions</span><b>›</b></button>
-                <button data-settings="Rate us"><i data-lucide="star"></i><span>Rate us</span><b>›</b></button>
+                <button data-settings="Rate us"><i data-lucide="star"></i><span>Rate the app</span><b>›</b></button>
                 </div></div></section>
             <section class="view hidden" id="productView"><div class="page-heading"><button data-view="products">‹</button><h1>Product Details</h1></div><div id="productDetail"></div><section id="directProductEditor" class="bys-admin direct-product-editor" hidden></section></section>
         </main>
@@ -409,6 +416,13 @@
             <a class="bys-dialog-primary" href="mailto:cosmetic@bysgroups.com?subject=BYS%20Cosmetics%20-%20Technical%20support">cosmetic@bysgroups.com</a>
             <form method="dialog"><button type="submit">Close</button></form>
         </dialog>
+        <dialog id="rateAppDialog" class="bys-action-dialog" aria-labelledby="rateAppTitle">
+            <h2 id="rateAppTitle">Rate the app</h2>
+            <p>Choose your app store</p>
+            <a class="bys-dialog-primary" href="https://apps.apple.com/lb/app/bys-cosmetic/id6844161602?action=write-review" target="_blank" rel="noopener noreferrer">App Store</a>
+            <a class="bys-dialog-primary" href="https://play.google.com/store/apps/details?id=com.almstafid.BYSCosmetics" target="_blank" rel="noopener noreferrer">Google Play</a>
+            <form method="dialog"><button type="submit">Close</button></form>
+        </dialog>
         <dialog id="deleteAccountDialog" class="bys-action-dialog" aria-labelledby="deleteAccountTitle">
             <form id="deleteAccountForm">
                 <h2 id="deleteAccountTitle">Delete account</h2>
@@ -445,9 +459,9 @@
     </script>
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script src="catalog.js?v=spark1"></script>
-    <script src="catalog-products.js?v=registration2"></script>
+    <script src="catalog-products.js?v=registration3"></script>
     <script src="sale-pricing.js?v=3"></script>
-    <script src="script.js?v=registration2"></script>
-    <script src="interface-language.js?v=registration2"></script>
+    <script src="script.js?v=registration3"></script>
+    <script src="interface-language.js?v=registration3"></script>
 </body>
 </html>

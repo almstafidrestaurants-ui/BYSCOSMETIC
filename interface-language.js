@@ -119,6 +119,18 @@ About BYS Cosmetics|عن BYS Cosmetics|Über BYS Cosmetics
 Privacy policy|سياسة الخصوصية|Datenschutzerklärung
 Terms & Conditions|الشروط والأحكام|Allgemeine Geschäftsbedingungen
 Rate us|قيّمنا|Bewerte uns
+Rate the app|قيّم التطبيق|App bewerten
+Share your experience with BYS Cosmetics|شاركنا تجربتك مع BYS Cosmetics|Teile deine Erfahrung mit BYS Cosmetics
+Choose your app store|اختر متجر تطبيقك|Wähle deinen App-Store
+Confirm registration with Google|تأكيد التسجيل باستخدام Google|Registrierung mit Google bestätigen
+or verify with|أو التأكيد بواسطة|oder verifizieren mit
+Use the same email as your Google account. No password is needed when confirming with Google.|استخدم نفس بريد حساب Google. لا تحتاج كلمة مرور عند التأكيد باستخدام Google.|Verwende dieselbe E-Mail-Adresse wie bei Google. Bei Google-Bestätigung ist kein Passwort nötig.
+Choose the Google account matching your registration email.|اختر حساب Google المطابق لبريد التسجيل.|Wähle das Google-Konto mit deiner Registrierungs-E-Mail.
+Google confirmation requires the updated BYS app or Chrome/Safari. You can also use the email code.|يتطلب تأكيد Google تطبيق BYS المحدّث أو Chrome/Safari. يمكنك أيضاً استخدام رمز البريد.|Google-Bestätigung erfordert die aktuelle BYS-App oder Chrome/Safari. Alternativ nutze den E-Mail-Code.
+Google registration confirmed.|تم تأكيد التسجيل باستخدام Google.|Registrierung mit Google bestätigt.
+Signed in. Your existing account was not changed.|تم تسجيل الدخول دون تغيير حسابك الحالي.|Angemeldet. Dein bestehendes Konto wurde nicht geändert.
+Old price|السعر القديم|Alter Preis
+Current price|السعر الحالي|Aktueller Preis
 Product Details|تفاصيل المنتج|Produktdetails
 Home|الرئيسية|Startseite
 Brands|العلامات التجارية|Marken

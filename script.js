@@ -285,8 +285,8 @@ function oldPriceOf(product) {
 }
 function priceDisplay(product) {
     const old = oldPriceOf(product);
-    return (old === null ? "" : '<del class="old-price">' + escapeHtml(formatPrice(product, old)) + '</del>') +
-        '<span class="current-price">' + escapeHtml(formatPrice(product)) + '</span>';
+    return (old === null ? "" : '<del class="old-price"><span class="price-label">Old price</span> <span>' + escapeHtml(formatPrice(product, old)) + '</span></del>') +
+        '<span class="current-price">' + (old === null ? "" : '<span class="price-label">Current price</span> ') + '<span>' + escapeHtml(formatPrice(product)) + '</span></span>';
 }
 function matchesCatalogCategory(product, name) {
     return categoryOf(product) === name || (name === "Offers" && oldPriceOf(product) !== null);
@@ -1120,11 +1120,13 @@ function refreshAccountPresentation(user) {
     $("#confirmQuickProfile").hidden = !user || verify;
     $("#manualRegistration").hidden = !!user || quickRole === "consultant" || quickRole === "merchant";
     $("#socialSignIn").hidden = !!user || !!pendingRegistration || !["login","methods"].includes(entryStage);
+    $("#registrationGoogleOption").hidden = !!user || !!pendingRegistration || entryStage !== "manual" || active;
+    $("#registerWithGoogle").disabled = socialSignInPending || quickSaveBusy;
     $("#addressVerificationPanel").hidden = !verify;
     $("#signOutIncomplete").hidden = !user || active;
     $("#toggleEmailSignIn").hidden = true;
     $("#registrationNote").hidden = true;
-    $("#externalBrowserNotice").hidden = $("#socialSignIn").hidden || !isEmbeddedAuthBrowser();
+    $("#externalBrowserNotice").hidden = ($("#socialSignIn").hidden && $("#registrationGoogleOption").hidden) || !isEmbeddedAuthBrowser();
     $("#openStoreBrowser").hidden = $("#externalBrowserNotice").hidden;
     $("#openStoreBrowser").href = location.origin + location.pathname;
     $("#accountEntryTitle").textContent = verify ? "Verify your email address" : checkout ? "Delivery details" : entryStage === "choose" || entryStage === "methods" || entryStage === "manual" ? "Account registration" : entryStage === "login" ? "Sign in" : "My Account";
@@ -1247,6 +1249,7 @@ function quickProfileFor(user, draft) {
     return {...base,consultantType:draft.consultantType,consultantCode:draft.consultantCode,specialization:"",experienceYears:"",previousCompany:"",responsiblePersonCode:"",address:""};
 }
 async function finishQuickRegistration(user, draft) {
+    if (draft?.profile) return finishGoogleRegistration(user, draft);
     if (quickSaveBusy || !user?.emailVerified || !draft || !registrationRoles[draft.role]) return;
     quickRole = draft.role;
     storeSocialIntent(null);
@@ -1258,6 +1261,112 @@ async function finishQuickRegistration(user, draft) {
     accountStatus.textContent = "Complete your profile before registration.";
 
 }
+function restoreGoogleProfile(profile) {
+    if (!profile || profile.country !== countryCode) return;
+    entryStage = "manual";
+    quickRole = profile.role;
+    selectRegistrationRole(profile.role);
+    for (const [field, value] of Object.entries(profile)) {
+        const input = profileForm.elements.namedItem(field);
+        if (input && !input.readOnly && !input.disabled) input.value = value;
+    }
+    if (profile.role === "consultant") profileForm.elements.shippingAddress.value = profile.address || "";
+    restoreConsultantCode(profile);
+    updateAccountControls(firebaseAccount?.user);
+}
+async function finishGoogleRegistration(user, draft) {
+    if (quickSaveBusy || !user || !draft?.profile || draft.expires <= Date.now()) return;
+    quickSaveBusy = true;
+    const profile = draft.profile;
+    try {
+        if (String(user.email || "").toLowerCase() !== profile.email.toLowerCase() || !user.providerData?.some(p => p.providerId === "google.com")) {
+            storeSocialIntent(null);
+            await firebaseAccount.signOut();
+            restoreGoogleProfile(profile);
+            $("#profileError").textContent = "Choose the Google account matching your registration email.";
+            $("#profileError").hidden = false;
+            return;
+        }
+        if (!user.emailVerified) {
+            updateAccountControls(user);
+            accountStatus.textContent = "Verify your email address before completing your profile.";
+            return;
+        }
+        if (profile.country !== countryCode || !profileIsComplete(profile)) {
+            storeSocialIntent(null);
+            restoreGoogleProfile(profile);
+            accountStatus.textContent = "Complete your profile before registration.";
+            return;
+        }
+        const existing = await firebaseAccount.read(user);
+        if (existing.role) {
+            signedInProfile = existing;
+            storeSocialIntent(null);
+            setEntryStage("menu");
+            showToast("Signed in. Your existing account was not changed.");
+            return;
+        }
+        registrationNoticePending = true;
+        await saveVerifiedProfile(user, profile, true);
+        storeSocialIntent(null);
+        setEntryStage("menu");
+        showToast("Google registration confirmed.");
+    } catch (failure) {
+        storeSocialIntent(null);
+        restoreGoogleProfile(profile);
+        $("#profileError").textContent = failure.message === "Profile already exists" ? "This email already has an account. Sign in using your original method." : "Your profile could not be saved. Please try again.";
+        $("#profileError").hidden = false;
+    } finally {
+        quickSaveBusy = false;
+        refreshAccountPresentation(firebaseAccount?.user);
+    }
+}
+
+$("#registerWithGoogle").addEventListener("click", async event => {
+    if (!accountReady || firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending || quickSaveBusy) return;
+    const button = event.currentTarget;
+    // Google authenticates the user; password is not part of this method.
+    const password = profileForm.elements.password;
+    const required = password.required, disabled = password.disabled;
+    password.disabled = true;
+    const valid = profileForm.reportValidity();
+    password.disabled = disabled;
+    password.required = required;
+    if (!valid) return;
+    const {profile} = readRegistrationProfile(profileForm);
+    if (!profileIsComplete(profile) || !profile.email) {
+        $("#profileError").textContent = "Please complete all required fields and enter a valid phone number and email.";
+        $("#profileError").hidden = false;
+        return;
+    }
+    if (isEmbeddedAuthBrowser()) {
+        $("#profileError").textContent = "Google confirmation requires the updated BYS app or Chrome/Safari. You can also use the email code.";
+        $("#profileError").hidden = false;
+        return;
+    }
+    const draft = {profile, role:profile.role, country:profile.country, expires:Date.now()+15*60*1000};
+    storeSocialIntent(draft);
+    socialSignInPending = true;
+    button.disabled = true;
+    profileForm.querySelector("button[type=submit]").disabled = true;
+    $("#profileError").hidden = true;
+    accountStatus.textContent = "Signing in…";
+    try {
+        const result = nativeSocialAvailable()
+            ? await firebaseAccount.signInNative("google", await nativeSocialRequest("google"))
+            : await firebaseAccount.signInSocial("google");
+        if (result?.user) await finishGoogleRegistration(result.user,draft);
+    } catch (error) {
+        storeSocialIntent(null);
+        restoreGoogleProfile(profile);
+        $("#profileError").textContent = socialError(error);
+        $("#profileError").hidden = false;
+    } finally {
+        socialSignInPending = false;
+        button.disabled = false;
+        profileForm.querySelector("button[type=submit]").disabled = false;
+    }
+});
 $("#confirmQuickProfile").addEventListener("click",()=>{
     const draft = selectedQuickDraft();
     if(draft && firebaseAccount?.user?.emailVerified) finishQuickRegistration(firebaseAccount.user,draft);
@@ -1549,11 +1658,11 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=registration2"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=registration3"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=registration2").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=registration3").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1604,7 +1713,7 @@ async function connectAccount() {
                 }
                 refreshAccountPresentation(user);
                 if (currentView === "cart") renderCart();
-                if (!pendingRegistration && entryStage === "manual") fillCustomerProfile();
+                if (!pendingRegistration && !socialSignInPending && !socialIntent?.profile && entryStage === "manual") fillCustomerProfile();
                 if (returnToCheckoutAfterProfile && profile.role && !profileIsComplete(profile)) openShippingProfile();
             } catch {
                 if (firebaseAccount.user === user) accountStatus.textContent = "Signed in. Your profile could not be loaded.";
@@ -1664,10 +1773,10 @@ function fillCustomerProfile() {
     document.getElementById("profileError").hidden = true;
 }
 
-async function saveVerifiedProfile(user, profile) {
+async function saveVerifiedProfile(user, profile, createOnly = false) {
     if (user.phoneNumber && !user.emailVerified && internationalPhone(profile.phone, profile.country) !== user.phoneNumber) throw new Error("Verified phone mismatch");
     const savedProfile = { ...profile, email: user.email || "", ...(user.phoneNumber && !user.emailVerified ? { phone: user.phoneNumber } : {}) };
-    Object.assign(savedProfile, await firebaseAccount.write(user, savedProfile));
+    Object.assign(savedProfile, await firebaseAccount.write(user, savedProfile, createOnly));
     if (firebaseAccount.user !== user) return;
     signedInProfile = savedProfile;
     pendingRegistration = null;
@@ -1716,9 +1825,7 @@ function openShippingProfile() {
 }
 $("#showShippingProfile").addEventListener("click",openShippingProfile);
 
-document.getElementById("customerProfileForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    const form = event.currentTarget;
+function readRegistrationProfile(form) {
     syncConsultantCode();
     let profile = Object.fromEntries(new FormData(form).entries());
     if (profile.role === "consultant") { profile.address = profile.shippingAddress || ""; if (entryStage === "checkout" && signedInProfile.consultantType) profile.consultantType = signedInProfile.consultantType; }
@@ -1730,6 +1837,13 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
     for (const field of Object.keys(profile)) if (typeof profile[field] === "string") profile[field] = profile[field].trim();
     profile.phone = normalizeNationalPhone(profile.phone, countryCode);
     profile.country = countryCode;
+    return {profile,password};
+}
+document.getElementById("customerProfileForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (socialSignInPending || quickSaveBusy) return;
+    const form = event.currentTarget;
+    const {profile,password} = readRegistrationProfile(form);
     const error = document.getElementById("profileError");
     if (!profileIsComplete(profile) || (!firebaseAccount?.user?.phoneNumber && !profile.email)) {
         error.textContent = "Please complete all required fields and enter a valid phone number and email.";
@@ -1894,10 +2008,9 @@ const settingsContacts = {
     "About BYS Cosmetics": "https://wa.me/4915510695917"
 };
 
-// Replace these store searches with the published listing URLs when available.
 const appStoreLinks = {
-    apple: "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?media=software&term=BYS%20Cosmetics",
-    android: "https://play.google.com/store/search?q=BYS%20Cosmetics&c=apps"
+    apple: "https://apps.apple.com/lb/app/bys-cosmetic/id6844161602?action=write-review",
+    android: "https://play.google.com/store/apps/details?id=com.almstafid.BYSCosmetics"
 };
 
 function openSettingsOption(option) {
@@ -1911,7 +2024,7 @@ function openSettingsOption(option) {
         const isAndroid = /Android/i.test(navigator.userAgent);
         const storeUrl = isAppleMobile ? appStoreLinks.apple : isAndroid ? appStoreLinks.android : "";
         if (storeUrl) window.location.href = storeUrl;
-        else showToast("The app store rating link is not available yet.");
+        else $("#rateAppDialog").showModal();
         return;
     }
     showToast(option + " page is coming soon");

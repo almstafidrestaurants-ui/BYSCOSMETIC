@@ -93,10 +93,11 @@ export const account = {
         return (await getDoc(profileDoc(user))).data() || {};
     },
     watchProfile: (user, next) => onSnapshot(profileDoc(user), snap => next(snap.data())),
-    async write(user, profile) {
+    async write(user, profile, createOnly = false) {
         return runTransaction(db, async tx => {
             const ref = profileDoc(user);
             const old = (await tx.get(ref)).data();
+            if (createOnly && old?.role) throw new Error("Profile already exists");
             const result = { ...profile };
             delete result.accountCode;
             delete result.consultantCode;
