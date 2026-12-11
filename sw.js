@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-registration-social-v6";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=registration-social6", "./edit-products-language.js?v=registration-social6", "./admin.js?v=registration-social6", "./style.css?v=registration-social6", "./script.js?v=registration-social6", "./interface-language.js?v=registration-social6", "./firebase-account.js?v=registration-social6", "./catalog-products.js?v=registration-social6", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=3", "./admin.css?v=labels5", "./manifest.webmanifest",
+const CACHE_NAME = "bys-discount-tiers-v7";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=discount-tiers7", "./edit-products-language.js?v=discount-tiers7", "./admin.js?v=discount-tiers7", "./style.css?v=discount-tiers7", "./script.js?v=discount-tiers7", "./interface-language.js?v=discount-tiers7", "./firebase-account.js?v=discount-tiers7", "./catalog-products.js?v=discount-tiers7", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=4", "./admin.css?v=labels5", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",

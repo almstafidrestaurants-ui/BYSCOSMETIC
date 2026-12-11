@@ -225,6 +225,9 @@ Hydration|الترطيب|Feuchtigkeitspflege
 Brightening|الإشراق|Strahlender Teint
 Firming|الشد|Straffung
 Your shopping bag is empty.|سلة التسوق فارغة.|Dein Warenkorb ist leer.
+Tier discount|حسم مستوى الفاتورة|Rabatt nach Bestellstufe
+Fixed brand discount|حسم العلامات الثابت|Fester Markenrabatt
+Total discount|إجمالي الحسم|Gesamtrabatt
 Consultant discounts|خصومات المستشار|Beraterrabatte
 Complete your account before checkout.|أكمل بيانات حسابك قبل الدفع.|Vervollständige dein Konto vor dem Bezahlen.
 Continue to payment|متابعة إلى الدفع|Weiter zur Zahlung

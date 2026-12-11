@@ -1,8 +1,22 @@
 const BYS_SALES = (() => {
     const currencies = { LB: "USD", SY: "SYP", JO: "JOD", KW: "KWD", EG: "EGP" };
+    const scales = { USD: 100, SYP: 1, JOD: 1000, KWD: 1000, EGP: 100 };
+    const tierBrands = new Set(["loofah","mega","jomeer","lumera"]);
+    const fixedBrands = new Set(["magicaura","loreve","medicube"]);
+    function brandKey(value) {
+        return String(value || "").normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
     function priceMinor(value, currency) {
-        const units = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
-        return Math.round(value * 10 ** units);
+        const scale = scales[currency];
+        const scaled = value * scale;
+        return Math.round(scaled + Number.EPSILON * Math.max(1, scaled));
+    }
+    function isDiscountConsultant(profile) {
+        return profile?.role === "consultant" && profile.consultantType === "consultant";
+    }
+    function tierRate(subtotal, currency) {
+        // Invoice thresholds are in USD cents, not local currency units.
+        return currency !== "USD" ? 0 : subtotal <= 5000 ? 20 : subtotal <= 7500 ? 25 : 30;
     }
     function calculate(lines, country, profile = {}) {
         const currency = currencies[country];
@@ -11,30 +25,31 @@ const BYS_SALES = (() => {
             const price = product.prices?.[country];
             if (typeof price !== "number" || !Number.isFinite(price) || price < 0) throw new Error("Unavailable price");
             const unitPrice = priceMinor(price, currency);
-            const brand = String(product.brand || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                .toLowerCase().replace(/[^a-z]/g, "");
-            return { id: product.id, name: product.name, quantity, unitPrice, lineTotal: unitPrice * quantity, brand };
+            return { id: product.id, name: product.name, quantity, unitPrice, lineTotal: unitPrice * quantity, brand: product.brand || "" };
         });
         const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
-        const rate = discountRate(profile);
-        const discount = Math.round(subtotal * rate / 100);
-        return {
-            currency, subtotal, rate, discount, total: subtotal - discount,
-            items: items.map(({ brand, ...item }) => item)
-        };
-    }
-    function discountRate(profile) {
-        if (profile?.role !== "consultant") return 0;
-        if (typeof profile.discountRate === "number" && Number.isFinite(profile.discountRate) && profile.discountRate >= 0 && profile.discountRate <= 100) return profile.discountRate;
-        return profile.consultantType === "consultant" ? 5 : 10;
+        const consultant = isDiscountConsultant(profile);
+        const tierSubtotal = items.filter(item => tierBrands.has(brandKey(item.brand))).reduce((sum,item)=>sum+item.lineTotal,0);
+        const fixedSubtotal = items.filter(item => fixedBrands.has(brandKey(item.brand))).reduce((sum,item)=>sum+item.lineTotal,0);
+        const tier = consultant && tierSubtotal > 0 ? tierRate(subtotal,currency) : 0;
+        const fixed = consultant && fixedSubtotal > 0 ? 15 : 0;
+        const tierDiscount = Math.round(tierSubtotal * tier / 100);
+        const fixedDiscount = Math.round(fixedSubtotal * fixed / 100);
+        const discount = tierDiscount + fixedDiscount;
+        const rate = subtotal ? Math.round(discount / subtotal * 1000000) / 10000 : 0;
+        return { currency, subtotal, rate, discount, total: subtotal-discount, consultant,
+            tierRate:tier, fixedRate:fixed, tierSubtotal, fixedSubtotal, tierDiscount, fixedDiscount, items };
     }
     function money(value, currency) {
         const language = typeof document === "undefined" ? "en" : document.documentElement.lang || "en";
+        const scale = scales[currency] || 100;
+        const digits = Math.log10(scale);
         const format = new Intl.NumberFormat(language, {
-            style: "currency", currency, numberingSystem: language === "ar" ? "arab" : "latn"
+            style: "currency", currency, numberingSystem: language === "ar" ? "arab" : "latn",
+            minimumFractionDigits: digits, maximumFractionDigits: digits
         });
-        return format.format(value / 10 ** format.resolvedOptions().maximumFractionDigits);
+        return format.format(value / scale);
     }
-    return { currencies, calculate, money, discountRate };
+    return { currencies, calculate, money, isDiscountConsultant, tierRate };
 })();
 if (typeof module !== "undefined") module.exports = BYS_SALES;

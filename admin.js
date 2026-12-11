@@ -187,8 +187,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             <p id="adminPersonInfo"></p>
             <form id="adminCodeForm" class="admin-fields" hidden>
                 <label>كود الحساب<input name="code" maxlength="60" required dir="ltr"></label>
-                <label id="adminDiscountLabel">نسبة الحسم %<input name="discountRate" type="number" min="0" max="100" step="0.01"></label>
-                <button type="submit" class="admin-primary">حفظ الكود والحسم</button>
+                <button type="submit" class="admin-primary">حفظ الكود</button>
             </form>
             <form id="adminManualForm" hidden>
                 <h3>تسجيل بيع مباشر</h3>
@@ -364,7 +363,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
 
     function updateManualQuote() {
         const result = manualQuote();
-        $("#adminManualTotal").textContent = result ? pricing.money(result.quote.total, result.quote.currency) : "";
+        $("#adminManualTotal").textContent = result ? pricing.money(result.quote.total, result.quote.currency) + (result.quote.discount ? " · " + pricing.money(result.quote.discount, result.quote.currency) + " خصم" : "") : "";
     }
 
     function addManualLine() {
@@ -382,9 +381,6 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         const person = personSelected();
         $("#adminPersonInfo").textContent = person ? [person.email, person.phone, person.country, person.address || person.businessAddress, person.occupation || person.businessType || person.specialization, person.responsiblePersonCode, roleNames[person.role]].filter(Boolean).join(" · ") : "";
         codeForm.hidden = !person;
-        $("#adminDiscountLabel").hidden = person?.role !== "consultant";
-        codeForm.elements.discountRate.disabled = person?.role !== "consultant";
-        codeForm.elements.discountRate.value = person?.role === "consultant" ? pricing.discountRate(person) : "";
         codeForm.elements.code.value = person?.code || "";
         manualForm.hidden = !person || !Object.hasOwn(pricing.currencies, person.country);
         updateManualQuote();
@@ -413,13 +409,11 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         if (!person) return;
         const code = codeForm.elements.code.value.trim();
         withSave(codeForm, peopleStatus, async () => {
-            const rate = person.role === "consultant" ? Number(codeForm.elements.discountRate.value) : 0;
-            if (!Number.isFinite(rate) || rate < 0 || rate > 100) throw new Error("نسبة غير صالحة");
-            await storeData.saveCode(person.id, code, rate);
+            await storeData.saveCode(person.id, code);
             profiles = await storeData.listProfiles();
             renderPeople();
             if (reportLoaded) renderSales();
-        }, "تم حفظ الكود ونسبة الحسم.");
+        }, "تم حفظ الكود.");
     });
     manualForm.addEventListener("submit", event => {
         event.preventDefault();

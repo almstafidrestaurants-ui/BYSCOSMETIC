@@ -146,17 +146,12 @@ service cloud.firestore {
       allow get: if isOwner() || admin();
       allow list: if admin();
       allow delete: if isOwner();
-      allow create: if isOwner() && verified() && full(request.resource.data) && !('discountRate' in request.resource.data) && allocated(request.resource.data,uid);
+      allow create: if isOwner() && verified() && full(request.resource.data) && (request.resource.data.role != 'consultant' || request.resource.data.consultantType == 'consultant') && !('discountRate' in request.resource.data) && allocated(request.resource.data,uid);
       allow update: if (isOwner() && full(request.resource.data) && unchanged(request.resource.data,resource.data)
         && ((('accountCode' in resource.data || 'consultantCode' in resource.data) && sameCode(request.resource.data,resource.data))
            || (!('accountCode' in resource.data) && !('consultantCode' in resource.data) && allocated(request.resource.data,uid))))
-        || (admin() && resource.data.role == 'consultant'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['discountRate'])
-          && request.resource.data.discountRate is number && request.resource.data.discountRate >= 0 && request.resource.data.discountRate <= 100)
-        || (admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountCode','consultantCode','sequenceNumber','discountRate'])
-          && validCode(request.resource.data) && claimMatches(request.resource.data,uid)
-          && (request.resource.data.role != 'consultant' || (request.resource.data.discountRate is number
-            && request.resource.data.discountRate >= 0 && request.resource.data.discountRate <= 100)));
+        || (admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountCode','consultantCode','sequenceNumber'])
+          && validCode(request.resource.data) && claimMatches(request.resource.data,uid));
     }
   }
 }

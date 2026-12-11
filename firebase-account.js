@@ -113,6 +113,8 @@ export const account = {
                 if (old.sequenceNumber !== undefined) result.sequenceNumber = old.sequenceNumber;
                 if (old.discountRate !== undefined) result.discountRate = old.discountRate;
             } else {
+                if (result.role === "consultant" && result.consultantType !== "consultant" && !old?.role)
+                    throw new Error("Only consultant registration is available.");
                 const section = codeSection(result), prefix = codePrefix(section);
                 const counter = doc(db, "registrationSequences", section);
                 const state = (await tx.get(counter)).data();
@@ -171,7 +173,7 @@ export const storeData = {
         const codeById = new Map(documents(codes).map(item => [item.id, item.code]));
         return documents(profiles).map(item => ({ ...item, code: item.accountCode || item.consultantCode || codeById.get(item.id) || "" }));
     },
-    async saveCode(uid, code, rate) {
+    async saveCode(uid, code) {
         return runTransaction(db, async tx => {
             const ref = doc(db, "profiles", uid);
             const profile = (await tx.get(ref)).data();
@@ -180,7 +182,6 @@ export const storeData = {
             code = code.toUpperCase();
             const match = code.match(new RegExp("^" + prefix + "([0-9]{6})" + profile.country + "$"));
             if (profile.role === "consultant" && code === profile.consultantCode && !profile.accountCode && (!match || Number(match[1]) < 100000)) {
-                tx.update(ref, { discountRate: rate });
                 return;
             }
             if (!match || Number(match[1]) < 100000) throw new Error("Use the required prefix, six digits 100000–999999 and registered country.");
@@ -192,7 +193,7 @@ export const storeData = {
             const serial = Number(match[1]);
             if (!reservation) tx.set(claim, { uid });
             if (serial > (state?.last ?? 99999)) tx.set(counter, { last: serial, uid });
-            tx.update(ref, { accountCode: code, sequenceNumber: serial, ...(profile.role === "consultant" ? { consultantCode: code, discountRate: rate } : {}) });
+            tx.update(ref, { accountCode: code, sequenceNumber: serial, ...(profile.role === "consultant" ? { consultantCode: code } : {}) });
             if (profile.role === "consultant") tx.set(doc(db, "consultantCodes", uid), { code });
         });
     }
