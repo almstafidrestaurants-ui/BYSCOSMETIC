@@ -271,6 +271,26 @@ Email verified and profile saved, but the notice could not be sent. Press Save p
 Email verified. Your profile was not saved; press Save profile to try again.|تم تأكيد البريد. اضغط حفظ الملف للمحاولة مجددًا.|E-Mail bestätigt. Wähle Profil speichern, um es erneut zu versuchen.
 Email verified and profile saved ✓|تم تأكيد البريد وحفظ الملف ✓|E-Mail bestätigt und Profil gespeichert ✓
 Profile saved.|تم حفظ الملف.|Profil gespeichert.
+Please correct the following fields:|يرجى تصحيح الحقول التالية:|Bitte korrigiere die folgenden Felder:
+Select an account type.|يرجى اختيار نوع الحساب.|Bitte wähle einen Kontotyp.
+Full name: enter at least 3 characters.|الاسم الكامل: أدخل 3 أحرف على الأقل.|Vollständiger Name: Mindestens 3 Zeichen eingeben.
+Phone number: enter a valid number for the selected country.|رقم الهاتف: أدخل رقماً صالحاً للدولة المحددة.|Telefonnummer: Gib eine gültige Nummer für das ausgewählte Land ein.
+Governorate / State: this field is required.|المحافظة: هذا الحقل مطلوب.|Bundesland / Region: Dieses Feld ist erforderlich.
+Country: select the correct country.|الدولة: اختر الدولة الصحيحة.|Land: Wähle das richtige Land aus.
+Address: enter at least 8 characters, including your area and street.|العنوان: أدخل 8 أحرف على الأقل مع اسم المنطقة والشارع.|Adresse: Gib mindestens 8 Zeichen einschließlich Ort und Straße ein.
+Field of work: this field is required.|مجال العمل: هذا الحقل مطلوب.|Tätigkeitsbereich: Dieses Feld ist erforderlich.
+Specialization: this field is required.|الاختصاص: هذا الحقل مطلوب.|Fachgebiet: Dieses Feld ist erforderlich.
+Years of experience: enter a whole number from 0 to 100.|سنوات الخبرة: أدخل عدداً صحيحاً من 0 إلى 100.|Berufserfahrung: Gib eine ganze Zahl von 0 bis 100 ein.
+Previous company: enter a name or None.|الشركة السابقة: أدخل الاسم أو كلمة لا يوجد.|Früheres Unternehmen: Gib einen Namen oder Keine ein.
+Responsible person code: this field is required.|كود المسؤول: هذا الحقل مطلوب.|Code der verantwortlichen Person: Dieses Feld ist erforderlich.
+Type: select your consultant type.|النوع: اختر نوع المستشار.|Typ: Wähle deinen Beratertyp.
+Consultant code: invalid code. Select your type again.|كود المستشار: غير صالح. اختر النوع مجدداً.|Beratercode: Ungültig. Wähle deinen Typ erneut.
+Business name: this field is required.|اسم النشاط التجاري: هذا الحقل مطلوب.|Firmenname: Dieses Feld ist erforderlich.
+Email: enter a valid email address.|البريد الإلكتروني: أدخل بريداً إلكترونياً صالحاً.|E-Mail: Gib eine gültige E-Mail-Adresse ein.
+Password: enter at least 6 characters.|كلمة المرور: أدخل 6 أحرف على الأقل.|Passwort: Gib mindestens 6 Zeichen ein.
+Please check this field.|يرجى التحقق من هذا الحقل.|Bitte überprüfe dieses Feld.
+Social sign-in requires the updated BYS app. You can use email instead.|يتطلب تسجيل الدخول الاجتماعي تحديث تطبيق BYS. يمكنك استخدام البريد الإلكتروني بدلاً منه.|Die soziale Anmeldung erfordert die aktualisierte BYS-App. Du kannst stattdessen E-Mail verwenden.
+Google confirmation requires the updated BYS app. You can also use the email code.|يتطلب تأكيد Google تحديث تطبيق BYS. يمكنك أيضاً استخدام رمز البريد الإلكتروني.|Die Google-Bestätigung erfordert die aktualisierte BYS-App. Du kannst auch den E-Mail-Code verwenden.
 Please complete all required fields and enter a valid phone number and email.|أكمل الحقول المطلوبة وأدخل هاتفًا وبريدًا صالحين.|Fülle alle Pflichtfelder aus und gib eine gültige Telefonnummer und E-Mail-Adresse ein.
 Your profile could not be saved. Please try again.|تعذّر حفظ الملف. حاول مجددًا.|Das Profil konnte nicht gespeichert werden. Versuche es erneut.
 Please enter a valid phone number.|أدخل رقم هاتف صالحًا.|Gib eine gültige Telefonnummer ein.

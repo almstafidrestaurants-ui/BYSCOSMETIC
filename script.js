@@ -733,9 +733,10 @@ function renderCart() {
 
 // Registration details stay in the browser until the email code is confirmed.
 function normalizeNationalPhone(value, code) {
-    let digits = String(value || "").replace(/\D/g, "");
+    const raw = String(value || "").replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) - (d <= "٩" ? 0x660 : 0x6f0)));
+    let digits = raw.replace(/\D/g, "");
     const dial = (COUNTRIES.find(c => c.code === code)?.dial || "").replace(/\D/g, "");
-    const input = String(value || "").trim();
+    const input = raw.trim();
     if (dial && input.startsWith("+") && digits.startsWith(dial)) digits = digits.slice(dial.length);
     else if (dial && input.startsWith("00") && digits.startsWith("00" + dial)) digits = digits.slice(dial.length + 2);
     return digits;
@@ -1126,9 +1127,6 @@ function refreshAccountPresentation(user) {
     $("#signOutIncomplete").hidden = !user || active;
     $("#toggleEmailSignIn").hidden = true;
     $("#registrationNote").hidden = true;
-    $("#externalBrowserNotice").hidden = ($("#socialSignIn").hidden && $("#registrationGoogleOption").hidden) || !isEmbeddedAuthBrowser();
-    $("#openStoreBrowser").hidden = $("#externalBrowserNotice").hidden;
-    $("#openStoreBrowser").href = location.origin + location.pathname;
     $("#accountEntryTitle").textContent = verify ? "Verify your email address" : checkout ? "Delivery details" : entryStage === "choose" || entryStage === "methods" || entryStage === "manual" ? "Account registration" : entryStage === "login" ? "Sign in" : "My Account";
     profileForm.hidden = verify || !["manual","checkout"].includes(entryStage) || (active && !checkout);
     accountStatus.hidden = active && !checkout;
@@ -1323,24 +1321,18 @@ async function finishGoogleRegistration(user, draft) {
 }
 
 $("#registerWithGoogle").addEventListener("click", async event => {
-    if (!accountReady || firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending || quickSaveBusy) return;
+    if (firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending || quickSaveBusy) return;
     const button = event.currentTarget;
-    // Google authenticates the user; password is not part of this method.
-    const password = profileForm.elements.password;
-    const required = password.required, disabled = password.disabled;
-    password.disabled = true;
-    const valid = profileForm.reportValidity();
-    password.disabled = disabled;
-    password.required = required;
-    if (!valid) return;
-    const {profile} = readRegistrationProfile(profileForm);
-    if (!profileIsComplete(profile) || !profile.email) {
-        $("#profileError").textContent = "Please complete all required fields and enter a valid phone number and email.";
+    // Google authenticates the user; no registration password is needed.
+    const {profile,password} = readRegistrationProfile(profileForm);
+    if (!validateRegistrationForm(profileForm, profile, password, true)) return;
+    if (!accountReady || !firebaseAccount) {
+        $("#profileError").textContent = "Could not connect to Firebase. Check your connection and reload.";
         $("#profileError").hidden = false;
         return;
     }
     if (isEmbeddedAuthBrowser()) {
-        $("#profileError").textContent = "Google confirmation requires the updated BYS app or Chrome/Safari. You can also use the email code.";
+        $("#profileError").textContent = "Google confirmation requires the updated BYS app. You can also use the email code.";
         $("#profileError").hidden = false;
         return;
     }
@@ -1375,8 +1367,7 @@ const socialButtons = [...document.querySelectorAll("[data-social-provider]")];
 for (const button of socialButtons) button.addEventListener("click", async () => {
     if (!accountReady || firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending) return;
     if (isEmbeddedAuthBrowser()) {
-        accountStatus.textContent = "For Google and Facebook, open this store in Chrome or Safari. Sign in there or use email in this app.";
-        $("#externalBrowserNotice").hidden = $("#openStoreBrowser").hidden = false;
+        accountStatus.textContent = "Social sign-in requires the updated BYS app. You can use email instead.";
         return;
     }
     const draft = entryStage === "methods" ? selectedQuickDraft() : null;
@@ -1406,7 +1397,6 @@ for (const button of socialButtons) button.addEventListener("click", async () =>
     } catch (error) {
         storeSocialIntent(null);
         accountStatus.textContent = socialError(error) + (error?.code ? " ("+error.code+")" : "");
-        $("#openStoreBrowser").hidden = nativeSocialAvailable();
     } finally {
         socialSignInPending = false;
         socialButtons.forEach(btn => btn.disabled = false);
@@ -1658,11 +1648,11 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=registration3"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=registration4"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=registration3").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=registration4").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1731,22 +1721,104 @@ async function connectAccount() {
 // Remember when the account form was opened from checkout.
 let returnToCheckoutAfterProfile = false;
 function getCustomerProfile() { return signedInProfile; }
+// Shared rules for the form, checkout and verified profile checks.
+function profileIssues(profile) {
+    const issues = [];
+    const add = (field, message) => issues.push({field, message});
+    const length = field => String(profile[field] ?? "").trim().length;
+    if (!["customer","consultant","merchant"].includes(profile.role)) add("role", "Select an account type.");
+    if (length("fullName") < 3) add("fullName", "Full name: enter at least 3 characters.");
+    if (!isValidPhone(normalizeNationalPhone(profile.phone, countryCode), countryCode)) add("phone", "Phone number: enter a valid number for the selected country.");
+    if (!length("governorate")) add("governorate", "Governorate / State: this field is required.");
+    if (profile.country !== countryCode) add("profileCountryName", "Country: select the correct country.");
+    if (profile.role === "customer") {
+        if (length("address") < 8) add("address", "Address: enter at least 8 characters, including your area and street.");
+        if (!length("occupation")) add("occupation", "Field of work: this field is required.");
+    }
+    if (profile.role === "consultant") {
+        if (length("address") < 8) add("shippingAddress", "Address: enter at least 8 characters, including your area and street.");
+        if (!length("specialization")) add("specialization", "Specialization: this field is required.");
+        if (!/^(?:[0-9]{1,2}|100)$/.test(profile.experienceYears)) add("experienceYears", "Years of experience: enter a whole number from 0 to 100.");
+        if (!length("previousCompany")) add("previousCompany", "Previous company: enter a name or None.");
+        if (!length("responsiblePersonCode")) add("responsiblePersonCode", "Responsible person code: this field is required.");
+        if (!consultantNoticeRoles.has(profile.consultantType)) add("consultantType", "Type: select your consultant type.");
+        else if (profile.consultantCode && consultantCodeFor(profile.consultantType, profile.consultantCode.slice(-8,-2), profile.country) !== profile.consultantCode) add("consultantType", "Consultant code: invalid code. Select your type again.");
+    }
+    if (profile.role === "merchant") {
+        if (!length("businessName")) add("businessName", "Business name: this field is required.");
+        if (length("businessAddress") < 8) add("businessAddress", "Address: enter at least 8 characters, including your area and street.");
+        if (!length("businessType")) add("businessType", "Field of work: this field is required.");
+    }
+    if (profile.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(profile.email).trim())) add("email", "Email: enter a valid email address.");
+    return issues;
+}
 function profileIsComplete(profile = getCustomerProfile()) {
-    const phone = normalizeNationalPhone(profile.phone, countryCode);
-    const hasRoleDetails = {
-        customer: String(profile.address || "").trim().length >= 8 && Boolean(profile.occupation?.trim()),
-        consultant: String(profile.address || "").trim().length >= 8 && Boolean(profile.specialization?.trim() && profile.previousCompany?.trim() && profile.responsiblePersonCode?.trim()) &&
-            /^(?:[0-9]{1,2}|100)$/.test(profile.experienceYears) &&
-            consultantNoticeRoles.has(profile.consultantType) && (!profile.consultantCode || consultantCodeFor(profile.consultantType, profile.consultantCode.slice(-8,-2), profile.country) === profile.consultantCode),
-        merchant: Boolean(profile.businessName?.trim() && profile.businessType?.trim()) &&
-            String(profile.businessAddress || "").trim().length >= 8
+    return profileIssues(profile).length === 0;
+}
+function clearRegistrationErrors(form) {
+    form.querySelectorAll(".registration-field-error").forEach(el => el.remove());
+    for (const el of form.querySelectorAll("[data-registration-invalid]")) {
+        el.removeAttribute("data-registration-invalid");
+        el.removeAttribute("aria-invalid");
+        el.removeAttribute("aria-describedby");
+    }
+    $("#profileError").hidden = true;
+}
+function validateRegistrationForm(form, profile, password, google) {
+    clearRegistrationErrors(form);
+    const issues = profileIssues(profile);
+    const add = (field, message) => {
+        if (!issues.some(issue => issue.field === field)) issues.push({field, message});
     };
-    return Boolean(hasRoleDetails[profile.role]) &&
-      Boolean(profile.governorate?.trim()) &&
-      String(profile.fullName || "").trim().length >= 3 &&
-      isValidPhone(phone, countryCode) &&
-      (!profile.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(profile.email || "").trim())) &&
-      profile.country === countryCode;
+    if (!profile.email && (google || !firebaseAccount?.user?.phoneNumber)) add("email", "Email: enter a valid email address.");
+    if (!google && !form.elements.password.disabled && form.elements.password.required && String(password || "").length < 6) add("password", "Password: enter at least 6 characters.");
+    // Preserve native constraints (including maximum lengths), even with novalidate.
+    for (const el of form.elements) {
+        if (!el.name || !el.willValidate || (google && el.name === "password") || el.validity.valid) continue;
+        if (!issues.some(issue => issue.field === el.name)) {
+            const label = el.closest("label");
+            const fieldName = label?.querySelector(".field-label")?.textContent?.trim() || label?.firstChild?.textContent?.trim() || el.name;
+            issues.push({field:el.name, message:fieldName, detail:"Please check this field."});
+        }
+    }
+    if (!issues.length) return true;
+    const error = $("#profileError");
+    const heading = document.createElement("strong");
+    heading.textContent = "Please correct the following fields:";
+    const list = document.createElement("ul");
+    const fields = [];
+    for (const {field,message,detail} of issues) {
+        const item = document.createElement("li");
+        item.textContent = message;
+        if (detail) {
+            const hint = document.createElement("span");
+            hint.textContent = " " + detail;
+            item.append(hint);
+        }
+        list.append(item);
+        const el = form.elements.namedItem(field) || document.getElementById(field);
+        if (el && el.type !== "hidden" && !el.matches(":disabled")) {
+            el.setAttribute("data-registration-invalid", "");
+            el.setAttribute("aria-invalid", "true");
+            el.setAttribute("aria-describedby", "profileError");
+            fields.push(el);
+            const label = el.closest("label");
+            if (label) {
+                const inline = document.createElement("small");
+                inline.className = "registration-field-error";
+                inline.textContent = detail || message;
+                label.append(inline);
+            }
+        }
+    }
+    error.replaceChildren(heading,list);
+    error.hidden = false;
+    const first = fields.sort((a,b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)[0];
+    if (first) {
+        first.focus({preventScroll:true});
+        first.scrollIntoView({block:"center", behavior:"auto"});
+    } else error.scrollIntoView({block:"center"});
+    return false;
 }
 function fillCustomerProfile() {
     const form = document.getElementById("customerProfileForm");
@@ -1770,7 +1842,7 @@ function fillCustomerProfile() {
         if (firebaseAccount.user.phoneNumber) form.elements.phone.value = normalizeNationalPhone(firebaseAccount.user.phoneNumber, countryCode);
     }
     form.elements.namedItem("password").value = "";
-    document.getElementById("profileError").hidden = true;
+    clearRegistrationErrors(form);
 }
 
 async function saveVerifiedProfile(user, profile, createOnly = false) {
@@ -1839,18 +1911,22 @@ function readRegistrationProfile(form) {
     profile.country = countryCode;
     return {profile,password};
 }
+profileForm.addEventListener("input", event => {
+    const el = event.target;
+    if (el.hasAttribute("data-registration-invalid")) {
+        el.removeAttribute("data-registration-invalid");
+        el.removeAttribute("aria-invalid");
+        el.removeAttribute("aria-describedby");
+        el.closest("label")?.querySelector(".registration-field-error")?.remove();
+    }
+});
 document.getElementById("customerProfileForm").addEventListener("submit", async event => {
     event.preventDefault();
     if (socialSignInPending || quickSaveBusy) return;
     const form = event.currentTarget;
     const {profile,password} = readRegistrationProfile(form);
     const error = document.getElementById("profileError");
-    if (!profileIsComplete(profile) || (!firebaseAccount?.user?.phoneNumber && !profile.email)) {
-        error.textContent = "Please complete all required fields and enter a valid phone number and email.";
-        error.hidden = false;
-        return;
-    }
-    error.hidden = true;
+    if (!validateRegistrationForm(form, profile, password, false)) return;
     const button = form.querySelector("button[type=submit]");
     button.disabled = true;
     const user = firebaseAccount?.user;

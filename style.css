@@ -2296,3 +2296,11 @@ body:has(#cartFeedback.visible) #openSupport {
 .bys-rate-home strong{font-size:16px}.bys-rate-home>span:last-child{font-size:12px;color:#806370}
 .bys-rating-stars{color:#bf7741;font-size:22px;letter-spacing:4px;direction:ltr}
 #rateAppDialog>a{display:block;text-align:center;margin:8px 0}
+
+/* Registration validation: accessible summary and highlighted fields. */
+#profileError:not([hidden]) { border:1px solid #e8b3c5; border-radius:12px; padding:12px; background:#fff2f5; font-size:14px; line-height:1.55; }
+#profileError ul { margin:6px 0 0; padding-inline-start:20px; }
+#customerProfileForm [data-registration-invalid] { outline:2px solid #b32042; outline-offset:2px; }
+
+.registration-field-error { color:#b32042; font-size:12px; font-weight:500; }
+#customerProfileForm .profile-phone:has([data-registration-invalid]) { border:2px solid #b32042; }
