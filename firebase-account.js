@@ -15,6 +15,9 @@ const app = initializeApp({
 const auth = getAuth(app);
 const db = getFirestore(app);
 const profileDoc = user => doc(db, "profiles", user.uid);
+const prefixes = { customer:"C", merchant:"W", consultant:"S", "team-leader":"ST", "zone-manager":"STZ", "sales-coordinator":"SC", "sales-manager":"SM" };
+const codeSection = p => p.role === "consultant" ? p.consultantType : p.role;
+const codePrefix = section => { if (!prefixes[section]) throw new Error("Invalid registration section"); return prefixes[section]; };
 
 async function verificationRequest(path, body, user) {
     const response = await fetch("https://almstafid.com/bysauthapi/" + path, {
@@ -89,18 +92,39 @@ export const account = {
     async read(user) {
         return (await getDoc(profileDoc(user))).data() || {};
     },
+    watchProfile: (user, next) => onSnapshot(profileDoc(user), snap => next(snap.data())),
     async write(user, profile) {
-        if (profile.role !== "consultant" || !profile.consultantCode) return setDoc(profileDoc(user), profile);
-        const codeRef = doc(db, "consultantCodes", user.uid);
-        const claim = doc(db, "consultantCodeClaims", profile.consultantCode);
         return runTransaction(db, async tx => {
-            const [reservation, current] = await Promise.all([tx.get(claim), tx.get(codeRef)]);
-            if ((reservation.exists() && reservation.data().uid !== user.uid) || (current.exists() && current.data().code !== profile.consultantCode)) {
-                throw new Error("Consultant code already in use");
+            const ref = profileDoc(user);
+            const old = (await tx.get(ref)).data();
+            const result = { ...profile };
+            delete result.accountCode;
+            delete result.consultantCode;
+            delete result.discountRate;
+            delete result.sequenceNumber;
+            if (old?.accountCode || old?.consultantCode) {
+                if (old.accountCode) result.accountCode = old.accountCode;
+                if (old.consultantCode) result.consultantCode = old.consultantCode;
+                if (old.sequenceNumber !== undefined) result.sequenceNumber = old.sequenceNumber;
+                if (old.discountRate !== undefined) result.discountRate = old.discountRate;
+            } else {
+                const section = codeSection(result), prefix = codePrefix(section);
+                const counter = doc(db, "registrationSequences", section);
+                const state = (await tx.get(counter)).data();
+                const serial = (state?.last ?? 99999) + 1;
+                if (serial > 999999) throw new Error("Registration codes exhausted");
+                const code = prefix + serial + result.country;
+                const claim = doc(db, "consultantCodeClaims", code);
+                if ((await tx.get(claim)).exists()) throw new Error("Code already reserved; contact administrator.");
+                result.accountCode = code;
+                result.sequenceNumber = serial;
+                if (result.role === "consultant") result.consultantCode = code;
+                tx.set(counter, { last: serial, uid: user.uid });
+                tx.set(claim, { uid: user.uid });
+                if (result.role === "consultant") tx.set(doc(db, "consultantCodes", user.uid), { code });
             }
-            if (!reservation.exists()) tx.set(claim, { uid: user.uid });
-            if (!current.exists()) tx.set(codeRef, { code: profile.consultantCode });
-            tx.set(profileDoc(user), profile);
+            tx.set(ref, result);
+            return result;
         });
     }
 };
@@ -124,7 +148,7 @@ export const storeData = {
     saveOrder: async data => {
         const user = auth.currentUser;
         if (!user) throw new Error("Sign in to save an order.");
-        const result = await verificationRequest("orders", data, user);
+        const result = await verificationRequest("orders-v2", data, user);
         try {
             const notice = await verificationRequest("notify-order", { orderId: result.id }, user);
             return { ...result, notificationSent: notice.sent === true };
@@ -140,7 +164,31 @@ export const storeData = {
             getDocsFromServer(collection(db, "profiles")), getDocsFromServer(collection(db, "consultantCodes"))
         ]);
         const codeById = new Map(documents(codes).map(item => [item.id, item.code]));
-        return documents(profiles).map(item => ({ ...item, code: item.consultantCode || codeById.get(item.id) || "" }));
+        return documents(profiles).map(item => ({ ...item, code: item.accountCode || item.consultantCode || codeById.get(item.id) || "" }));
     },
-    saveCode: (uid, code) => setDoc(doc(db, "consultantCodes", uid), { code })
+    async saveCode(uid, code, rate) {
+        return runTransaction(db, async tx => {
+            const ref = doc(db, "profiles", uid);
+            const profile = (await tx.get(ref)).data();
+            if (!profile) throw new Error("Account not found");
+            const section = codeSection(profile), prefix = codePrefix(section);
+            code = code.toUpperCase();
+            const match = code.match(new RegExp("^" + prefix + "([0-9]{6})" + profile.country + "$"));
+            if (profile.role === "consultant" && code === profile.consultantCode && !profile.accountCode && (!match || Number(match[1]) < 100000)) {
+                tx.update(ref, { discountRate: rate });
+                return;
+            }
+            if (!match || Number(match[1]) < 100000) throw new Error("Use the required prefix, six digits 100000–999999 and registered country.");
+            const claim = doc(db, "consultantCodeClaims", code);
+            const reservation = (await tx.get(claim)).data();
+            if (reservation && reservation.uid !== uid) throw new Error("Code already in use");
+            const counter = doc(db, "registrationSequences", section);
+            const state = (await tx.get(counter)).data();
+            const serial = Number(match[1]);
+            if (!reservation) tx.set(claim, { uid });
+            if (serial > (state?.last ?? 99999)) tx.set(counter, { last: serial, uid });
+            tx.update(ref, { accountCode: code, sequenceNumber: serial, ...(profile.role === "consultant" ? { consultantCode: code, discountRate: rate } : {}) });
+            if (profile.role === "consultant") tx.set(doc(db, "consultantCodes", uid), { code });
+        });
+    }
 };

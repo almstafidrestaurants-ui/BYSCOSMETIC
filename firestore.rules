@@ -57,40 +57,52 @@ service cloud.firestore {
         && validPrice(request.resource.data.prices.get('EG', null));
     }
 
-    function consultantPrefix(type) {
-      return type == 'consultant' ? 'S' : type == 'team-leader' ? 'ST' : type == 'zone-manager' ? 'STZ' : type == 'sales-coordinator' ? 'SC' : type == 'sales-manager' ? 'SM' : 'INVALID';
+    function section(p) { return p.role == 'consultant' ? p.consultantType : p.role; }
+    function prefix(t) {
+      return t == 'customer' ? 'C' : t == 'merchant' ? 'W' : t == 'consultant' ? 'S' : t == 'team-leader' ? 'ST' : t == 'zone-manager' ? 'STZ' : t == 'sales-coordinator' ? 'SC' : t == 'sales-manager' ? 'SM' : 'INVALID';
     }
-
-    function validConsultantCode(profile) {
-      return profile.consultantCode is string
-        && profile.country is string && profile.country.matches('^[A-Z]{2}$')
-        && profile.consultantCode.matches('^' + consultantPrefix(profile.consultantType) + '[0-9]{6}' + profile.country + '$')
-        && !profile.consultantCode.matches('^' + consultantPrefix(profile.consultantType) + '000000' + profile.country + '$');
+    function validCode(p) {
+      return p.sequenceNumber is int && p.sequenceNumber >= 100000 && p.sequenceNumber <= 999999
+        && p.accountCode == prefix(section(p)) + string(p.sequenceNumber) + p.country
+        && (p.role != 'consultant' || p.consultantCode == p.accountCode);
     }
-
+    function claimMatches(p, uid) {
+      return getAfter(/databases/$(database)/documents/consultantCodeClaims/$(p.accountCode)).data.uid == uid
+        && (p.role != 'consultant' || getAfter(/databases/$(database)/documents/consultantCodes/$(uid)).data.code == p.accountCode);
+    }
+    function allocated(p, uid) {
+      let c = getAfter(/databases/$(database)/documents/registrationSequences/$(section(p))).data;
+      return validCode(p) && claimMatches(p, uid) && c.uid == uid && c.last == p.sequenceNumber
+        && (!exists(/databases/$(database)/documents/registrationSequences/$(section(p))) ||
+          get(/databases/$(database)/documents/registrationSequences/$(section(p))).data.last + 1 == c.last);
+    }
+    match /registrationSequences/{kind} {
+      function linked() {
+        let p = getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data;
+        return request.resource.data.keys().hasOnly(['last','uid'])
+          && request.resource.data.uid == request.auth.uid && section(p) == kind
+          && p.sequenceNumber == request.resource.data.last && validCode(p)
+          && (!exists(/databases/$(database)/documents/profiles/$(request.auth.uid)) ||
+             (!('accountCode' in get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data) &&
+              !('consultantCode' in get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data)));
+      }
+      allow get: if verified();
+      allow create: if admin() || (verified() && linked() && request.resource.data.last == 100000);
+      allow update: if admin() || (verified() && linked() && request.resource.data.last == resource.data.last + 1);
+    }
     match /consultantCodeClaims/{code} {
       allow get: if verified();
-      allow create: if verified()
-        && request.resource.data.keys().hasOnly(['uid'])
-        && request.resource.data.uid == request.auth.uid
-        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'consultant'
-        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.consultantCode == code
-        && validConsultantCode(getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data);
+      allow create: if request.resource.data.keys().hasOnly(['uid']) &&
+        (admin() || (verified() && request.resource.data.uid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.accountCode == code
+          && validCode(getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data)));
     }
-
     match /consultantCodes/{uid} {
       allow read: if admin() || (verified() && request.auth.uid == uid);
-      allow create: if verified() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['code'])
-        && getAfter(/databases/$(database)/documents/profiles/$(uid)).data.role == 'consultant'
-        && validConsultantCode(getAfter(/databases/$(database)/documents/profiles/$(uid)).data)
-        && request.resource.data.code == getAfter(/databases/$(database)/documents/profiles/$(uid)).data.consultantCode
-        && getAfter(/databases/$(database)/documents/consultantCodeClaims/$(request.resource.data.code)).data.uid == uid;
-      allow create, update: if admin()
-        && get(/databases/$(database)/documents/profiles/$(uid)).data.role == 'consultant'
-        && !('consultantCode' in get(/databases/$(database)/documents/profiles/$(uid)).data)
-        && request.resource.data.keys().hasOnly(['code'])
-        && request.resource.data.code is string && request.resource.data.code.size() <= 60;
+      allow create, update: if request.resource.data.keys().hasOnly(['code'])
+        && (admin() || (verified() && request.auth.uid == uid &&
+          getAfter(/databases/$(database)/documents/profiles/$(uid)).data.consultantCode == request.resource.data.code
+          && validCode(getAfter(/databases/$(database)/documents/profiles/$(uid)).data)));
     }
 
     match /orders/{orderId} {
@@ -104,84 +116,47 @@ service cloud.firestore {
     }
 
     match /profiles/{uid} {
-      function isOwner() {
-        return request.auth != null && request.auth.uid == uid;
+      function isOwner() { return request.auth != null && request.auth.uid == uid; }
+      function bounded(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+      function full(p) {
+        let common = ['role','fullName','email','phone','country','governorate','accountCode','sequenceNumber','discountRate','registrationMode'];
+        return ((verified() && p.email == request.auth.token.email) ||
+          (request.auth.token.get('phone_number','') != '' && p.email == '' && p.phone == request.auth.token.phone_number))
+          && bounded(p.fullName,3,100) && p.phone is string && p.phone.matches('^[+]?[0-9]{4,20}$')
+          && p.country is string && p.country.matches('^[A-Z]{2}$') && bounded(p.governorate,1,100)
+          && ((p.role == 'customer' && p.keys().hasOnly(common.concat(['address','occupation','location'])) &&
+               bounded(p.address,8,300) && bounded(p.occupation,1,100) && bounded(p.location,0,250))
+           || (p.role == 'merchant' && p.keys().hasOnly(common.concat(['businessName','businessAddress','businessType'])) &&
+               bounded(p.businessName,1,100) && bounded(p.businessAddress,8,300) && bounded(p.businessType,1,100))
+           || (p.role == 'consultant' && p.keys().hasOnly(common.concat(['consultantType','consultantCode','address','specialization','experienceYears','previousCompany','responsiblePersonCode'])) &&
+               p.consultantType in ['consultant','team-leader','zone-manager','sales-coordinator','sales-manager']
+               && bounded(p.address,8,300) && bounded(p.specialization,1,100) && bounded(p.previousCompany,1,100)
+               && bounded(p.responsiblePersonCode,1,60) && p.experienceYears is string && p.experienceYears.matches('^([0-9]{1,2}|100)$')));
       }
-
-      function bounded(value, min, max) {
-        return value is string && value.size() >= min && value.size() <= max;
+      function unchanged(p, old) {
+        return p.role == old.role && p.country == old.country
+          && p.get('consultantType','') == old.get('consultantType','')
+          && p.get('discountRate',-1) == old.get('discountRate',-1);
       }
-
-      function validRoleFields(profile, common) {
-        let customer = ['address', 'occupation', 'location'];
-        let consultant = ['specialization', 'experienceYears', 'previousCompany', 'responsiblePersonCode', 'consultantType', 'consultantCode'];
-        let wholesale = ['businessName', 'businessAddress', 'businessType'];
-        return (profile.role == 'customer'
-            && profile.keys().hasOnly(common.concat(customer))
-            && bounded(profile.address, 8, 300)
-            && bounded(profile.occupation, 1, 100)
-            && bounded(profile.location, 0, 250))
-          || (profile.role == 'consultant'
-            && profile.keys().hasOnly(common.concat(consultant))
-            && bounded(profile.specialization, 1, 100)
-            && bounded(profile.previousCompany, 1, 100)
-            && bounded(profile.responsiblePersonCode, 1, 60)
-            && (('consultantCode' in profile) ? (validConsultantCode(profile) && getAfter(/databases/$(database)/documents/consultantCodeClaims/$(profile.consultantCode)).data.uid == uid && getAfter(/databases/$(database)/documents/consultantCodes/$(uid)).data.code == profile.consultantCode) : (resource != null && !('consultantCode' in resource.data)))
-            && profile.experienceYears is string
-            && profile.experienceYears.matches('^([0-9]{1,2}|100)$')
-            && profile.consultantType in ['consultant', 'team-leader', 'zone-manager', 'sales-coordinator', 'sales-manager'])
-          || (profile.role == 'merchant'
-            && profile.keys().hasOnly(common.concat(wholesale))
-            && bounded(profile.businessName, 1, 100)
-            && bounded(profile.businessAddress, 8, 300)
-            && bounded(profile.businessType, 1, 100));
+      function sameCode(p, old) {
+        return p.get('accountCode','') == old.get('accountCode','')
+          && p.get('consultantCode','') == old.get('consultantCode','')
+          && p.get('sequenceNumber',0) == old.get('sequenceNumber',0);
       }
-
-      function validQuickRole(profile, common) {
-        let customer = ['address', 'occupation', 'location'];
-        let consultant = ['specialization', 'experienceYears', 'previousCompany', 'responsiblePersonCode', 'consultantType', 'consultantCode', 'address'];
-        let wholesale = ['businessName', 'businessAddress', 'businessType'];
-        return (profile.role == 'customer'
-            && profile.keys().hasOnly(common.concat(customer)) && profile.keys().hasAll(customer)
-            && bounded(profile.address, 0, 300) && bounded(profile.occupation, 0, 100) && bounded(profile.location, 0, 250))
-          || (profile.role == 'consultant'
-            && profile.keys().hasOnly(common.concat(consultant)) && profile.keys().hasAll(consultant)
-            && bounded(profile.address, 0, 300) && bounded(profile.specialization, 0, 100)
-            && bounded(profile.experienceYears, 0, 3) && bounded(profile.previousCompany, 0, 100)
-            && bounded(profile.responsiblePersonCode, 0, 60)
-            && profile.consultantType in ['consultant', 'team-leader', 'zone-manager', 'sales-coordinator', 'sales-manager']
-            && validConsultantCode(profile)
-            && getAfter(/databases/$(database)/documents/consultantCodeClaims/$(profile.consultantCode)).data.uid == uid
-            && getAfter(/databases/$(database)/documents/consultantCodes/$(uid)).data.code == profile.consultantCode)
-          || (profile.role == 'merchant'
-            && profile.keys().hasOnly(common.concat(wholesale)) && profile.keys().hasAll(wholesale)
-            && bounded(profile.businessName, 0, 100) && bounded(profile.businessAddress, 0, 300) && bounded(profile.businessType, 0, 100));
-      }
-
-      function validProfile() {
-        let profile = request.resource.data;
-        let common = ['role', 'fullName', 'email', 'phone', 'country', 'governorate'];
-        let quick = profile.get('registrationMode', '') == 'quick';
-        return ((request.auth.token.get('email_verified', false) == true && profile.email == request.auth.token.email)
-            || (request.auth.token.get('phone_number', '') != '' && profile.email == ''
-             && request.auth.token.phone_number == profile.phone))
-          && profile.keys().hasAll(common)
-          && bounded(profile.fullName, quick ? 0 : 3, 100)
-          && profile.phone is string && ((quick && profile.phone == '') || profile.phone.matches('^[+]?[0-9]{4,20}$'))
-          && profile.country is string && profile.country.matches('^[A-Z]{2}$')
-          && bounded(profile.governorate, quick ? 0 : 1, 100)
-          && (quick ? (verified() && validQuickRole(profile, common.concat(['registrationMode']))) : validRoleFields(profile, common));
-      }
-
       allow get: if isOwner() || admin();
       allow list: if admin();
       allow delete: if isOwner();
-      allow create: if isOwner() && validProfile()
-        && (request.resource.data.role != "consultant" || ("consultantCode" in request.resource.data));
-      allow update: if isOwner() && validProfile()
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.get('registrationMode', '') == resource.data.get('registrationMode', '')
-        && (!('consultantCode' in resource.data) || request.resource.data.consultantCode == resource.data.consultantCode);
+      allow create: if isOwner() && verified() && full(request.resource.data) && !('discountRate' in request.resource.data) && allocated(request.resource.data,uid);
+      allow update: if (isOwner() && full(request.resource.data) && unchanged(request.resource.data,resource.data)
+        && ((('accountCode' in resource.data || 'consultantCode' in resource.data) && sameCode(request.resource.data,resource.data))
+           || (!('accountCode' in resource.data) && !('consultantCode' in resource.data) && allocated(request.resource.data,uid))))
+        || (admin() && resource.data.role == 'consultant'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['discountRate'])
+          && request.resource.data.discountRate is number && request.resource.data.discountRate >= 0 && request.resource.data.discountRate <= 100)
+        || (admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountCode','consultantCode','sequenceNumber','discountRate'])
+          && validCode(request.resource.data) && claimMatches(request.resource.data,uid)
+          && (request.resource.data.role != 'consultant' || (request.resource.data.discountRate is number
+            && request.resource.data.discountRate >= 0 && request.resource.data.discountRate <= 100)));
     }
   }
 }

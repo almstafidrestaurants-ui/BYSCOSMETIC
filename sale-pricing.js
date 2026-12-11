@@ -4,7 +4,7 @@ const BYS_SALES = (() => {
         const units = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
         return Math.round(value * 10 ** units);
     }
-    function calculate(lines, country, role) {
+    function calculate(lines, country, profile = {}) {
         const currency = currencies[country];
         if (!currency) throw new Error("Unsupported country");
         const items = lines.map(({ product, quantity }) => {
@@ -16,16 +16,17 @@ const BYS_SALES = (() => {
             return { id: product.id, name: product.name, quantity, unitPrice, lineTotal: unitPrice * quantity, brand };
         });
         const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
-        const tier = subtotal >= 7500 ? 30 : subtotal >= 5000 ? 25 : 20;
-        const consultant = role === "consultant" && country === "LB";
-        const discount = consultant ? Math.round(items.reduce((sum, item) => {
-            const rate = ["magicaura", "loreve"].includes(item.brand) ? 15 : tier;
-            return sum + item.lineTotal * rate;
-        }, 0) / 100) : 0;
+        const rate = discountRate(profile);
+        const discount = Math.round(subtotal * rate / 100);
         return {
-            currency, subtotal, discount, total: subtotal - discount,
+            currency, subtotal, rate, discount, total: subtotal - discount,
             items: items.map(({ brand, ...item }) => item)
         };
+    }
+    function discountRate(profile) {
+        if (profile?.role !== "consultant") return 0;
+        if (typeof profile.discountRate === "number" && Number.isFinite(profile.discountRate) && profile.discountRate >= 0 && profile.discountRate <= 100) return profile.discountRate;
+        return profile.consultantType === "consultant" ? 5 : 10;
     }
     function money(value, currency) {
         const language = typeof document === "undefined" ? "en" : document.documentElement.lang || "en";
@@ -34,6 +35,6 @@ const BYS_SALES = (() => {
         });
         return format.format(value / 10 ** format.resolvedOptions().maximumFractionDigits);
     }
-    return { currencies, calculate, money };
+    return { currencies, calculate, money, discountRate };
 })();
 if (typeof module !== "undefined") module.exports = BYS_SALES;

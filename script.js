@@ -423,7 +423,7 @@ function selectCountry(code) {
     const selected = COUNTRIES.find((country) => country.code === code);
     $("#changeCountry").textContent = `${selected.flag} ${selected.name} ▾`;
     renderAll();
-    if (userRole === "customer" || userRole === "consultant") {
+    if (["customer","consultant","merchant"].includes(userRole)) {
         showView("home");
     } else {
         showRoleScreen();
@@ -665,8 +665,8 @@ function consultantCartPricing(items) {
     const country = Object.hasOwn(BYS_SALES.currencies, countryCode) ? countryCode : "LB";
     const lines = items.filter(product => priceOf(product) !== null)
         .map(product => ({ product, quantity: cart[product.id] }));
-    const role = getCustomerProfile().role;
-    return { ...BYS_SALES.calculate(lines, country, role), consultant: role === "consultant" && country === "LB" && countryCode === "LB" };
+    const profile = getCustomerProfile();
+    return { ...BYS_SALES.calculate(lines, country, profile.country === countryCode ? profile : {}), consultant: profile.role === "consultant" && profile.country === countryCode };
 }
 
 // Reuse the same request key if a response is lost.
@@ -712,7 +712,7 @@ function renderCart() {
     const pricing = consultantCartPricing(items);
     const money = amount => BYS_SALES.money(amount, pricing.currency);
     const discountDetails = pricing.consultant ? `
-        <div class="consultant-discount-line"><span>Consultant discounts</span><strong>−${money(pricing.discount)}</strong></div>
+        <div class="consultant-discount-line"><span><span>Consultant discounts</span> (${pricing.rate}%)</span><strong>−${money(pricing.discount)}</strong></div>
         <div class="consultant-total-line"><span>Total</span><strong>${money(pricing.total)}</strong></div>` :
         `<div class="consultant-total-line"><strong>Total</strong><strong>${money(pricing.total)}</strong></div>`;
     $("#cartSummary").innerHTML = items.length ? `<div><span>Subtotal</span><span>${money(pricing.subtotal)}</span></div>${discountDetails}
@@ -799,7 +799,7 @@ function syncConsultantCode() {
     const code = consultantCodeFor(type, number.value, countryCode);
     profileForm.elements.consultantCode.value = code;
     number.setCustomValidity(number.value && !code ? "Enter six digits from 000001 to 999999." : "");
-    $("#consultantCodePreview").textContent = code || "";
+    $("#consultantCodePreview").textContent = code || "Assigned automatically after email verification";
 }
 profileForm.elements.consultantType.addEventListener("change", syncConsultantCode);
 $("#consultantNumber").addEventListener("input", syncConsultantCode);
@@ -840,11 +840,11 @@ function chooseQuickRole(role) {
 function selectRegistrationRole(role) {
     profileForm.elements.role.value = role;
     $("#registrationTitle").textContent = entryStage === "checkout" ? "Delivery details" : role ? registrationRoles[role] + " registration" : "";
-    $("#registrationNameLabel").textContent = role === "merchant" ? "Contact Person *" : "Full Name *";
+    $("#registrationNameLabel").textContent = "Full Name *";
     for (const fields of profileForm.querySelectorAll("[data-profile-role]")) {
         fields.disabled = fields.hidden = fields.dataset.profileRole !== role;
     }
-    const quickCheckout = entryStage === "checkout" && signedInProfile.registrationMode === "quick";
+    const quickCheckout = false;
     for (const name of ["specialization","experienceYears","previousCompany","responsiblePersonCode","consultantType","occupation","businessName","businessType"]) {
         const field = profileForm.elements[name];
         // Fieldset handles inactive roles; only hide non-delivery fields for quick checkout.
@@ -852,17 +852,18 @@ function selectRegistrationRole(role) {
         field.closest("label").hidden = quickCheckout;
     }
     $("#consultantCodeFields").hidden = quickCheckout;
-    $("#consultantNumber").disabled = quickCheckout;
+    profileForm.elements.consultantType.disabled = entryStage === "checkout" && !!signedInProfile.consultantType;
+    $("#consultantNumber").disabled = true;
     profileForm.elements.consultantCode.disabled = quickCheckout;
-    $("#consultantDeliveryAddress").hidden = !quickCheckout || role !== "consultant";
-    profileForm.elements.shippingAddress.disabled = !quickCheckout || role !== "consultant";
-    profileForm.elements.shippingAddress.required = quickCheckout && role === "consultant";
+    $("#consultantDeliveryAddress").hidden = role !== "consultant";
+    profileForm.elements.shippingAddress.disabled = role !== "consultant";
+    profileForm.elements.shippingAddress.required = role === "consultant";
     syncConsultantCode();
     refreshAccountPresentation(firebaseAccount?.user);
 }
 registrationChoices.addEventListener("click", event => {
     const role = event.target.closest("[data-register-role]")?.dataset.registerRole;
-    if (role) chooseQuickRole(role);
+    if (role) { quickRole = role; setEntryStage("manual"); selectRegistrationRole(role); fillCustomerProfile(); updateAccountControls(firebaseAccount?.user); }
 });
 $("#chooseLogin").addEventListener("click",()=>setEntryStage("login"));
 $("#chooseCreate").addEventListener("click",()=>setEntryStage("choose"));
@@ -1052,10 +1053,11 @@ $("#checkVerification").addEventListener("click", async event => {
                 for (const [field, value] of Object.entries(profile)) {
                     const input = profileForm.elements.namedItem(field);
                     if (input && !input.readOnly) input.value = value;
+                    if (field === "address" && profile.role === "consultant") profileForm.elements.shippingAddress.value = value;
                 }
                 restoreConsultantCode(profile);
-                accountStatus.textContent = failure.message === "Consultant code already in use"
-                    ? "This consultant code is already in use. Enter another code."
+                accountStatus.textContent = failure.message === "Code already reserved; contact administrator."
+                    ? "Code already reserved. Please contact the administrator."
                     : "Email verified. Your profile was not saved; press Save profile to try again.";
             }
         } else {
@@ -1104,8 +1106,9 @@ function refreshAccountPresentation(user) {
     const checkout = entryStage === "checkout" && !!user && !!signedInProfile.role;
     const verify = !!user && !isVerifiedUser(user);
     $("#activeProfile").hidden = !active || checkout;
-    $("#activeProfileCode").textContent = [user?.email, signedInProfile.consultantCode].filter(Boolean).join(" · ");
-    $("#showShippingProfile").hidden = !incomplete || canEditCatalog;
+    $("#activeProfileCode").textContent = [user?.email, signedInProfile.accountCode || signedInProfile.consultantCode, signedInProfile.role === "consultant" ? BYS_SALES.discountRate(signedInProfile) + "%" : ""].filter(Boolean).join(" · ");
+    $("#showShippingProfile").hidden = !active || canEditCatalog;
+    $("#showShippingProfile").textContent = incomplete ? "Complete delivery details" : "Edit profile";
     $("#openDeleteAccount").hidden = !user || !$("#deleteAccountForm [name=confirmation]");
     $(".settings-login span").textContent = user ? "My Account" : "Create account";
     $("#accountEntry").hidden = active && !checkout;
@@ -1245,24 +1248,15 @@ function quickProfileFor(user, draft) {
 }
 async function finishQuickRegistration(user, draft) {
     if (quickSaveBusy || !user?.emailVerified || !draft || !registrationRoles[draft.role]) return;
-    if (draft.role === "consultant" && consultantCodeFor(draft.consultantType, draft.consultantCode?.slice(-8,-2), draft.country) !== draft.consultantCode) throw new Error("Invalid consultant code");
-    quickSaveBusy = true;
-    try {
-        const existing = await firebaseAccount.read(user);
-        if (firebaseAccount.user !== user) return;
-        if (existing.role) { signedInProfile = existing; storeSocialIntent(null); setEntryStage("menu"); return; }
-        registrationNoticePending = true;
-        await saveVerifiedProfile(user,quickProfileFor(user,draft));
-        storeSocialIntent(null);
-        if (entryStage !== "checkout") setEntryStage("menu");
-    } catch (error) {
-        storeSocialIntent(null);
-        chooseQuickRole(draft.role);
-        $("#quickType").value = draft.consultantType || "";
-        $("#quickNumber").value = draft.consultantCode?.slice(-8,-2) || "";
-        updateQuickCode();
-        accountStatus.textContent = error.message === "Consultant code already in use" ? "This consultant code is already in use. Enter another code." : "Your profile could not be saved. Please try again.";
-    } finally { quickSaveBusy = false; }
+    quickRole = draft.role;
+    storeSocialIntent(null);
+    setEntryStage("manual");
+    selectRegistrationRole(draft.role);
+    fillCustomerProfile();
+    if (draft.consultantType) profileForm.elements.consultantType.value = draft.consultantType;
+    syncConsultantCode();
+    accountStatus.textContent = "Complete your profile before registration.";
+
 }
 $("#confirmQuickProfile").addEventListener("click",()=>{
     const draft = selectedQuickDraft();
@@ -1380,6 +1374,7 @@ $("#checkAddressLink").addEventListener("click", async event => {
             for (const [field, value] of Object.entries(draft)) {
                 const input = profileForm.elements.namedItem(field);
                 if (input && !input.readOnly) input.value = value;
+                    if (field === "address" && profile.role === "consultant") profileForm.elements.shippingAddress.value = value;
             }
             restoreConsultantCode(draft);
             registrationNoticePending = true;
@@ -1551,13 +1546,14 @@ document.addEventListener("click", event => {
     if (edit) openDirectProductEditor(edit.dataset.adminEdit);
 });
 
+let stopProfileWatch;
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=native-auth1"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=registration2"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=native-auth1").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=registration2").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1574,6 +1570,7 @@ async function connectAccount() {
             });
         }).catch(error => console.error("Could not load the BYS administration module", error));
         firebaseAccount.observe(async user => {
+            stopProfileWatch?.();
             const emptyProfile = {};
             signedInProfile = emptyProfile;
             profileLoaded = false;
@@ -1590,6 +1587,12 @@ async function connectAccount() {
                 const profile = await firebaseAccount.read(user);
                 if (firebaseAccount.user !== user || signedInProfile !== emptyProfile) return;
                 signedInProfile = profile;
+                stopProfileWatch = firebaseAccount.watchProfile(user, updated => {
+                    if (firebaseAccount.user !== user || !updated?.role) return;
+                    signedInProfile = updated;
+                    refreshAccountPresentation(user);
+                    if (currentView === "cart" && !orderSaving) renderCart();
+                });
                 profileLoaded = true;
                 if (profile.role) {
                     storeSocialIntent(null);
@@ -1621,11 +1624,9 @@ let returnToCheckoutAfterProfile = false;
 function getCustomerProfile() { return signedInProfile; }
 function profileIsComplete(profile = getCustomerProfile()) {
     const phone = normalizeNationalPhone(profile.phone, countryCode);
-    if(profile.registrationMode === "quick") return !!registrationRoles[profile.role] && String(profile.fullName || "").trim().length >= 3 && isValidPhone(phone,countryCode) &&
-        !!profile.governorate?.trim() && String(profile.role === "merchant" ? profile.businessAddress || "" : profile.address || "").trim().length >= 8 && profile.country === countryCode;
     const hasRoleDetails = {
         customer: String(profile.address || "").trim().length >= 8 && Boolean(profile.occupation?.trim()),
-        consultant: Boolean(profile.specialization?.trim() && profile.previousCompany?.trim() && profile.responsiblePersonCode?.trim()) &&
+        consultant: String(profile.address || "").trim().length >= 8 && Boolean(profile.specialization?.trim() && profile.previousCompany?.trim() && profile.responsiblePersonCode?.trim()) &&
             /^(?:[0-9]{1,2}|100)$/.test(profile.experienceYears) &&
             consultantNoticeRoles.has(profile.consultantType) && (!profile.consultantCode || consultantCodeFor(profile.consultantType, profile.consultantCode.slice(-8,-2), profile.country) === profile.consultantCode),
         merchant: Boolean(profile.businessName?.trim() && profile.businessType?.trim()) &&
@@ -1652,7 +1653,7 @@ function fillCustomerProfile() {
     for (const input of form.querySelectorAll("[name]:not([name=role]):not([name=password])")) {
         input.value = profile[input.name] ?? "";
     }
-    if (entryStage === "checkout") form.elements.shippingAddress.value = profile.address || "";
+    form.elements.shippingAddress.value = profile.address || "";
     restoreConsultantCode(profile);
     if (firebaseAccount?.user) {
         if (!form.elements.fullName.value) form.elements.fullName.value = firebaseAccount.user.displayName || "";
@@ -1666,7 +1667,7 @@ function fillCustomerProfile() {
 async function saveVerifiedProfile(user, profile) {
     if (user.phoneNumber && !user.emailVerified && internationalPhone(profile.phone, profile.country) !== user.phoneNumber) throw new Error("Verified phone mismatch");
     const savedProfile = { ...profile, email: user.email || "", ...(user.phoneNumber && !user.emailVerified ? { phone: user.phoneNumber } : {}) };
-    await firebaseAccount.write(user, savedProfile);
+    Object.assign(savedProfile, await firebaseAccount.write(user, savedProfile));
     if (firebaseAccount.user !== user) return;
     signedInProfile = savedProfile;
     pendingRegistration = null;
@@ -1720,18 +1721,17 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
     const form = event.currentTarget;
     syncConsultantCode();
     let profile = Object.fromEntries(new FormData(form).entries());
-    if (entryStage === "checkout" && signedInProfile.registrationMode === "quick") {
-        const shipping = profile.shippingAddress; delete profile.shippingAddress;
-        profile = {...signedInProfile,...profile};
-        if (signedInProfile.role === "consultant") profile.address = shipping || "";
-    } else delete profile.shippingAddress;
+    if (profile.role === "consultant") { profile.address = profile.shippingAddress || ""; if (entryStage === "checkout" && signedInProfile.consultantType) profile.consultantType = signedInProfile.consultantType; }
+    if (profile.role === "merchant" && !profile.businessName?.trim()) profile.businessName = profile.fullName;
+    delete profile.shippingAddress;
+    if (entryStage === "checkout" && signedInProfile.registrationMode) profile.registrationMode = signedInProfile.registrationMode;
     const password = profile.password;
     delete profile.password;
-    for (const field of Object.keys(profile)) profile[field] = profile[field].trim();
+    for (const field of Object.keys(profile)) if (typeof profile[field] === "string") profile[field] = profile[field].trim();
     profile.phone = normalizeNationalPhone(profile.phone, countryCode);
     profile.country = countryCode;
     const error = document.getElementById("profileError");
-    if ((profile.role === "consultant" && !profile.consultantCode && !signedInProfile.role) || !profileIsComplete(profile) || (!firebaseAccount?.user?.phoneNumber && !profile.email)) {
+    if (!profileIsComplete(profile) || (!firebaseAccount?.user?.phoneNumber && !profile.email)) {
         error.textContent = "Please complete all required fields and enter a valid phone number and email.";
         error.hidden = false;
         return;
@@ -1754,11 +1754,12 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
     } catch (failure) {
         for (const [field, value] of Object.entries(profile)) {
             const input = form.elements.namedItem(field);
+            if (field === "address" && profile.role === "consultant") form.elements.shippingAddress.value = value;
             if (input && !input.readOnly) {
                 input.value = value;
             }
         }
-        error.textContent = failure.message === "Consultant code already in use" ? "This consultant code is already in use. Enter another code." : "Your profile could not be saved. Please try again.";
+        error.textContent = failure.message === "Code already reserved; contact administrator." ? "Code already reserved. Please contact the administrator." : "Your profile could not be saved. Please try again.";
         error.hidden = false;
         return;
     } finally {

@@ -59,6 +59,7 @@ Confirm code and save profile|تأكيد الرمز وحفظ الملف|Code bes
 Resend code|إعادة إرسال الرمز|Code erneut senden
 Return to registration|العودة إلى التسجيل|Zurück zur Registrierung
 Change account type|تغيير نوع الحساب|Kontotyp ändern
+Edit profile|تعديل بيانات الحساب|Profil bearbeiten
 Full Name *|الاسم الكامل *|Vollständiger Name *
 Contact Person *|اسم جهة الاتصال *|Kontaktperson *
 Phone number *|رقم الهاتف *|Telefonnummer *
@@ -155,6 +156,10 @@ Your email address is not verified yet.|لم يتم تأكيد بريدك الإ
 Email verified. Complete your profile.|تم تأكيد البريد الإلكتروني. أكمل ملفك.|E-Mail bestätigt. Vervollständige dein Profil.
 Could not check verification. Try again.|تعذر فحص التحقق. حاول مجدداً.|Bestätigung konnte nicht geprüft werden. Versuche es erneut.
 Could not sign in. Try again in your browser.|تعذر الدخول. حاول مجدداً في المتصفح.|Anmeldung fehlgeschlagen. Versuche es im Browser erneut.
+Consultant personal code (automatic)|الكود الشخصي للمستشار (تلقائي)|Persönlicher Beratercode (automatisch)
+Assigned automatically after email verification|يُنشأ تلقائياً بعد تأكيد البريد|Wird nach E-Mail-Bestätigung automatisch vergeben
+Automatic|تلقائي|Automatisch
+Business Name (optional)|اسم النشاط التجاري (اختياري)|Unternehmensname (optional)
 Consultant personal code *|الكود الشخصي للمستشار *|Persönlicher Beratercode *
 Prefix|البادئة|Präfix
 Six-digit number|رقم من 6 خانات|Sechsstellige Nummer

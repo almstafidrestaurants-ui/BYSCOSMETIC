@@ -1,5 +1,5 @@
-import { account, storeData } from "./firebase-account.js?v=native-auth1";
-import { bindProductEditor } from "./admin.js?v=native-auth1";
+import { account, storeData } from "./firebase-account.js?v=registration2";
+import { bindProductEditor } from "./admin.js?v=registration2";
 
 const locale = window.bysEditorLocale;
 const login = document.getElementById("editorLogin");
