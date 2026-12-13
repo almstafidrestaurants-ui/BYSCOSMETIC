@@ -8,7 +8,7 @@
     <title>BYS Cosmetics | Beauty, Elevated</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
-    <link rel="stylesheet" href="style.css?v=world12">
+    <link rel="stylesheet" href="style.css?v=direct13">
     <link rel="stylesheet" href="admin.css?v=labels5">
 </head>
 <body>
@@ -67,9 +67,9 @@
 <dialog id="countryPicker" aria-labelledby="countryPickerTitle">
         <div class="country-picker-heading">
             <h2 id="countryPickerTitle">Select your country</h2>
-            <button type="button" id="closeCountryPicker" aria-label="Close">×</button>
+            <button type="button" id="closeCountryPicker" autofocus aria-label="Close">×</button>
         </div>
-        <input id="countrySearch" type="search" aria-label="Search countries" placeholder="Name, country code or +961" autocomplete="off" autofocus>
+        <input id="countrySearch" type="search" aria-label="Search countries" placeholder="Name, country code or +961" autocomplete="off">
         <div id="countryResults"></div>
     </dialog>
 
@@ -178,7 +178,7 @@
 
             <div class="location-line">
                 <span class="miniBrand">BYS COSMETICS</span>
-                <button id="changeCountry">🇱🇧 Lebanon ▾</button>
+                <button type="button" id="changeCountry" aria-haspopup="dialog">🇱🇧 Lebanon ▾</button>
             </div>
         <div id="rateNote" role="status" hidden><span></span> <a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">ExchangeRate-API</a></div></header>
         <main>
@@ -478,10 +478,10 @@
         })();
     </script>
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-    <script src="catalog.js?v=world12"></script>
-    <script src="catalog-products.js?v=world12"></script>
-    <script src="sale-pricing.js?v=world12"></script>
-    <script src="script.js?v=world12"></script>
-    <script src="interface-language.js?v=world12"></script>
+    <script src="catalog.js?v=direct13"></script>
+    <script src="catalog-products.js?v=direct13"></script>
+    <script src="sale-pricing.js?v=direct13"></script>
+    <script src="script.js?v=direct13"></script>
+    <script src="interface-language.js?v=direct13"></script>
 </body>
 </html>

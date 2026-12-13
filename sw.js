@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-world-v12";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=world12", "./edit-products-language.js?v=world12", "./admin.js?v=world12", "./style.css?v=world12", "./script.js?v=world12", "./interface-language.js?v=world12", "./firebase-account.js?v=world12", "./catalog-products.js?v=world12", "./images/ui/all-categories.svg", "./catalog.js?v=world12", "./sale-pricing.js?v=world12", "./admin.css?v=labels5", "./manifest.webmanifest",
+const CACHE_NAME = "bys-direct-v13";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=direct13", "./edit-products-language.js?v=direct13", "./admin.js?v=direct13", "./style.css?v=direct13", "./script.js?v=direct13", "./interface-language.js?v=direct13", "./firebase-account.js?v=direct13", "./catalog-products.js?v=direct13", "./images/ui/all-categories.svg", "./catalog.js?v=direct13", "./sale-pricing.js?v=direct13", "./admin.css?v=labels5", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",

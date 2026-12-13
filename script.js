@@ -427,10 +427,11 @@ function updateWelcomeCountry(code) {
 
 // شاشة الدخول تظهر أول زيارة، أو عند طلب تغيير البلد من المتجر
 function showCountryScreen() {
-    $("#app").classList.add("hidden");
-    $("#countryScreen").classList.remove("hidden");
-    $("#roleScreen").classList.add("hidden");
-    updateWelcomeCountry(countryCode || "LB");
+    if(orderSaving || pendingRegistration || socialSignInPending) return;
+    pickingRegistration=false;
+    countrySearch.value="";
+    renderCountryResults();
+    countryPicker.showModal();
 }
 
 // حفظ اختيار المستخدم محلياً على نفس الجهاز
@@ -515,7 +516,7 @@ function renderCountryResults() {
     );
     matches.sort((a,b)=>localizedCountryName(a).localeCompare(localizedCountryName(b),document.documentElement.lang||"en"));
     countryResults.innerHTML = matches.map(country => `
-        <button type="button" data-pick-country="${country.code}" aria-pressed="${country.code===(pickingRegistration?countryCode:$("#welcomeCountry").value)}">
+        <button type="button" data-pick-country="${country.code}" aria-pressed="${country.code===(countryCode)}">
             <span>${country.flag} ${escapeHtml(localizedCountryName(country))}</span><small>${country.code} · ${country.dial}${country.currency ? " · " + country.currency : ""}</small>
         </button>`).join("") || '<p role="status">No countries found.</p>';
     countryResults.scrollTop = 0;
@@ -551,24 +552,24 @@ countrySearch.addEventListener("input", renderCountryResults);
 countryResults.addEventListener("click", event => {
     const option = event.target.closest("[data-pick-country]");
     if (!option) return;
-    if(pickingRegistration){
-        countryPicker.close();
-        pickingRegistration=false;
-        if(signedInProfile?.role || pendingRegistration || socialSignInPending) return;
-        countryCode=option.dataset.pickCountry;
-        try{save("bys-country",countryCode)}catch{}
-        if(!loadSaved("bys-display-market",null)) priceMarket=currencyOf(countryCode)?countryCode:"LB";
-        $("#changeCountry").textContent=countryHeader(COUNTRIES.find(c=>c.code===countryCode));
-        updateWelcomeCountry(countryCode);
+    const registration=pickingRegistration;
+    pickingRegistration=false;
+    countryPicker.close();
+    if(orderSaving || pendingRegistration || socialSignInPending || (registration && signedInProfile?.role)) return;
+    const country=COUNTRIES.find(c=>c.code===option.dataset.pickCountry);
+    if(!country) return;
+    countryCode=country.code;
+    try{save("bys-country",countryCode)}catch{}
+    if(!loadSaved("bys-display-market",null)) priceMarket=currencyOf(countryCode)?countryCode:"LB";
+    $("#changeCountry").textContent=countryHeader(country);
+    updateWelcomeCountry(countryCode);
+    if(!signedInProfile?.role){
         showProfileCountry();
         if(entryStage==="methods") updateQuickCode();
         syncConsultantCode();
-        clearRegistrationErrors(profileForm);
-        renderAll();
-        return;
+        if(registration) clearRegistrationErrors(profileForm);
     }
-    updateWelcomeCountry(option.dataset.pickCountry);
-    countryPicker.close();
+    refreshMoney();
 });
 
 // استرجاع رقم الهاتف المحفوظ
@@ -1909,11 +1910,11 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount(retryCount=0) {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=world12"+(retryCount?"&retry="+retryCount:"")));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=direct13"+(retryCount?"&retry="+retryCount:"")));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=world12").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=direct13").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
