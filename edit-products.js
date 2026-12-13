@@ -1,5 +1,5 @@
-import { account, storeData } from "./firebase-account.js?v=euro-de9";
-import { bindProductEditor } from "./admin.js?v=euro-de9";
+import { account, storeData } from "./firebase-account.js?v=money10";
+import { bindProductEditor } from "./admin.js?v=money10";
 
 const locale = window.bysEditorLocale;
 const login = document.getElementById("editorLogin");

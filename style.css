@@ -2315,3 +2315,14 @@ body:has(#cartFeedback.visible) #openSupport {
 .entry-languages button { min-height:30px; padding-inline:8px; }
 .active-language-code { font-size:9px; line-height:1; font-weight:700; }
 .interface-language-picker summary { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; }
+
+.location-line{flex-wrap:wrap;gap:5px}
+.money-picker{display:flex;align-items:center;gap:6px;font-weight:700;color:#852445;font-size:12px}
+#moneyChoice{background:#fff;color:#98254f;border:1px solid #edabc6;border-radius:18px;padding:6px 7px;font:700 14px system-ui;min-height:36px}
+#rateNote{font-size:11px;color:#69223e;margin-top:4px}
+#rateNote a{color:inherit}
+.sale-badge{display:inline-block;background:#ab174e;color:white;border-radius:10px;padding:2px 7px;font:700 12px system-ui;vertical-align:middle}
+.product-bottom{flex-wrap:wrap}
+.price .old-price,.cart-info .old-price{display:inline-block;margin-inline-end:5px;font-size:14px;color:#704459}
+.price .old-price>span,.cart-info .old-price>span{text-decoration:line-through 2px #ae1b4d}
+.price .current-price{overflow-wrap:anywhere}

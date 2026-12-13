@@ -650,6 +650,11 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
         const prices = Object.fromEntries(Object.keys(pricing.currencies).map(code =>
             [code, values[code].trim() === "" ? null : readNumber(values[code])]));
         const oldPrices = Object.fromEntries(Object.keys(pricing.currencies).map(code => [code, values["old_" + code].trim() === "" ? null : readNumber(values["old_" + code])]));
+        for(const code of Object.keys(prices)){
+            const previous=product?.prices?.[code];
+            if(Number.isFinite(previous) && prices[code]!==null && prices[code]<previous &&
+               oldPrices[code]===null && product.oldPrices?.[code]==null) oldPrices[code]=previous;
+        }
         if (Object.keys(oldPrices).some(code => oldPrices[code] !== null && (!Number.isFinite(oldPrices[code]) || oldPrices[code] > 100000000 || prices[code] === null || oldPrices[code] <= prices[code]))) {
             setProductStatus("invalidOldPrice", "السعر القديم يجب أن يكون أكبر من السعر الحالي."); return;
         }

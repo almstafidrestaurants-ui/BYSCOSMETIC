@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-euro-de-v9";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=euro-de9", "./edit-products-language.js?v=euro-de9", "./admin.js?v=euro-de9", "./style.css?v=euro-de9", "./script.js?v=euro-de9", "./interface-language.js?v=euro-de9", "./firebase-account.js?v=euro-de9", "./catalog-products.js?v=euro-de9", "./images/ui/all-categories.svg", "./catalog.js?v=euro-de9", "./sale-pricing.js?v=euro-de9", "./admin.css?v=labels5", "./manifest.webmanifest",
+const CACHE_NAME = "bys-money-v10";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=money10", "./edit-products-language.js?v=money10", "./admin.js?v=money10", "./style.css?v=money10", "./script.js?v=money10", "./interface-language.js?v=money10", "./firebase-account.js?v=money10", "./catalog-products.js?v=money10", "./images/ui/all-categories.svg", "./catalog.js?v=money10", "./sale-pricing.js?v=money10", "./admin.css?v=labels5", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",

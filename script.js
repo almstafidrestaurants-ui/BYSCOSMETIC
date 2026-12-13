@@ -265,30 +265,83 @@ function escapeHtml(value) {
     })[character]);
 }
 
-// سعر المنتج حسب الدولة المختارة، بدون أي تحويل للعملة
-function priceOf(product) {
-    const value = product.prices?.[countryCode];
-    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
-}
+// سعر العرض مستقل عن بلد الحساب
 
-function formatPrice(product, price = priceOf(product)) {
-    if (price === null) return countryCode === "DE" ? "Price coming soon (EUR)" : "Price coming soon";
-    const currency = COUNTRIES.find((c) => c.code === countryCode)?.currency || "USD";
-    return new Intl.NumberFormat(document.documentElement.lang || "en", {
-        numberingSystem: document.documentElement.lang === "ar" ? "arab" : "latn",
-        style: "currency", currency: currency, maximumFractionDigits: ["KWD", "JOD"].includes(currency) ? 3 : 2
-    }).format(price);
+const moneyChoice = $("#moneyChoice");
+const symbols = {USD:"$",EUR:"€",SYP:"ل.س",KWD:"د.ك",JOD:"د.أ",EGP:"ج.م"};
+let priceMarket = loadSaved("bys-display-market",countryCode);
+if (!STORE_COUNTRIES.some(c=>c.code===priceMarket)) priceMarket="LB";
+const currencyOf = code => BYS_SALES.currencies[code];
+const localText = (en,ar,de) => ({ar,de})[document.documentElement.lang] || en;
+let fx = loadSaved("bys-fx-v1",null), fetchingRates=false, rateError=false;
+function rateFor(code) {
+    if(code==="LB") return 1;
+    const value=fx?.rates?.[currencyOf(code)];
+    return fx?.time > Date.now()-48*3600000 && Number.isFinite(value) && value>0 ? value : null;
 }
-
-function oldPriceOf(product) {
-    const old = product.oldPrices?.[countryCode], current = priceOf(product);
-    return Number.isFinite(old) && current !== null && old > current ? old : null;
+function quote(product) {
+    const direct=product.prices?.[priceMarket];
+    const source=Number.isFinite(direct) ? priceMarket : "LB";
+    const factor=source===priceMarket ? 1 : rateFor(priceMarket);
+    const digits=({KWD:3,JOD:3,SYP:0})[currencyOf(priceMarket)] ?? 2;
+    const convert=value=>Number.isFinite(value)&&value>=0&&factor ? Math.round((value*factor+Number.EPSILON)*10**digits)/10**digits : null;
+    const current=convert(product.prices?.[source]), old=convert(product.oldPrices?.[source]);
+    return {current,old:current!==null && old>current ? old:null, estimated:source!==priceMarket && current!==null};
 }
-function priceDisplay(product) {
-    const old = oldPriceOf(product);
-    return (old === null ? "" : '<del class="old-price"><span class="price-label">Old price</span> <span>' + escapeHtml(formatPrice(product, old)) + '</span></del>') +
-        '<span class="current-price">' + (old === null ? "" : '<span class="price-label">Current price</span> ') + '<span>' + escapeHtml(formatPrice(product)) + '</span></span>';
+function priceOf(product){return quote(product).current}
+function oldPriceOf(product){return quote(product).old}
+function priceDisplay(product){
+    const {current,old,estimated}=quote(product);
+    if(current===null) return "Price coming soon";
+    const currency=currencyOf(priceMarket);
+    const format=value=>escapeHtml(new Intl.NumberFormat(document.documentElement.lang||"en",{
+        style:"currency",currency,...(currency==="SYP"?{maximumFractionDigits:0,minimumFractionDigits:0}:{})
+    }).format(value));
+    const percent=old===null?0:Math.min(current>0?99.9:100,Math.round((old-current)*1000/old)/10);
+    return (old===null?"":'<del class="old-price"><span>'+format(old)+'</span></del>' +
+        (percent>0?'<b class="sale-badge" dir="ltr">−'+percent+'%</b>':""))+
+        '<span class="current-price"><bdi>'+(estimated?"≈ ":"")+format(current)+'</bdi></span>';
 }
+function refreshMoney(){
+    renderAll();
+    if(currentView==="product" && currentProductId) showProduct(currentProductId);
+}
+async function getRates(){
+    fetchingRates=true;
+    const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),9000);
+    try{
+        const response=await fetch("https://open.er-api.com/v6/latest/USD",{signal:ctl.signal,credentials:"omit"});
+        const data=await response.json();
+        if(!response.ok || data.result!=="success" || data.base_code!=="USD" || !data.rates) throw Error("rates");
+        fx={rates:data.rates,time:data.time_last_update_unix*1000};
+        try{ save("bys-fx-v1",fx); }catch{}
+    }catch{rateError=true}
+    finally{clearTimeout(timer);fetchingRates=false;rateError=!rateFor(priceMarket);if(priceMarket!=="LB") refreshMoney()}
+}
+function updateMoneyPicker(){
+    $("#moneyLabel").textContent=localText("Currency","العملة","Währung");
+    moneyChoice.value=priceMarket;
+    const note=$("#rateNote");
+    note.hidden=priceMarket==="LB" || !PRODUCTS.some(p=>!Number.isFinite(p.prices?.[priceMarket])&&Number.isFinite(p.prices?.LB));
+    if(note.hidden)return;
+    if(!rateFor(priceMarket)&&!fetchingRates&&!rateError) getRates();
+    note.querySelector("span").textContent=rateFor(priceMarket)
+      ?localText("≈ Estimated prices","≈ أسعار تقريبية","≈ Geschätzte Preise")
+      :fetchingRates?localText("Updating rates…","جارٍ تحديث الصرف…","Kurse werden geladen…")
+      :localText("Rates unavailable","تعذّر تحميل أسعار الصرف","Kurse nicht verfügbar");
+}
+for(const code of Object.keys(symbols)){
+    moneyChoice.add(new Option(code+" "+symbols[code],COUNTRIES.find(c=>c.currency===code).code));
+}
+function chooseMoney(code){
+    if(orderSaving){moneyChoice.value=priceMarket;return}
+    priceMarket=code;
+    rateError=false;
+    try{save("bys-display-market",code)}catch{}
+    refreshMoney();
+}
+moneyChoice.onchange=()=>chooseMoney(moneyChoice.value);
+window.addEventListener("online",()=>{if(rateError&&!rateFor(priceMarket)){rateError=false;updateMoneyPicker()}});
 function matchesCatalogCategory(product, name) {
     return categoryOf(product) === name || (name === "Offers" && oldPriceOf(product) !== null);
 }
@@ -361,7 +414,7 @@ function localizedCountryName(country) {
     return new Intl.DisplayNames([document.documentElement.lang || "en"], {type: "region"}).of(country.code);
 }
 function countryHeader(country) {
-    return `${country.flag} ${localizedCountryName(country)}${country.currency ? ` · ${country.currency === "EUR" ? "EUR €" : country.currency}` : ""} ▾`;
+    return `${country.flag} ${localizedCountryName(country)} ▾`;
 }
 // تحديث علم البلد ورمز الاتصال فور تغيير القائمة
 function updateWelcomeCountry(code) {
@@ -419,6 +472,7 @@ function selectCountry(code) {
     if (!COUNTRIES.some((country) => country.code === code)) return;
     const changed = countryCode && countryCode !== code;
     countryCode = code;
+    if(!loadSaved("bys-display-market",null)) priceMarket=Object.hasOwn(BYS_SALES.currencies,code)?code:"LB";
     save("bys-country", code);
     // تفريغ السلة عند تغيير البلد لأن الأسعار تختلف
     if (changed) {
@@ -672,11 +726,11 @@ function applyStoreProducts(overrides) {
 }
 
 function consultantCartPricing(items) {
-    const country = Object.hasOwn(BYS_SALES.currencies, countryCode) ? countryCode : "LB";
+    const country = priceMarket;
     const lines = items.filter(product => priceOf(product) !== null)
-        .map(product => ({ product, quantity: cart[product.id] }));
+        .map(product => ({ product:{...product,prices:{[country]:priceOf(product)}}, quantity: cart[product.id] }));
     const profile = getCustomerProfile();
-    return BYS_SALES.calculate(lines, country, profile.country === countryCode ? profile : {});
+    return BYS_SALES.calculate(lines, country, country===countryCode && profile.country === countryCode ? profile : {});
 }
 
 // Reuse the same request key if a response is lost.
@@ -741,6 +795,16 @@ function renderCart() {
                     <span>${cart[product.id]}</span><button data-qty="${escapeHtml(product.id)}" data-delta="1">+</button></div>
             </div>
         </div>`).join("") : `<p class="empty">Your shopping bag is empty.</p>`;
+    const missing=items.some(p=>priceOf(p)===null);
+    const preview=priceMarket!==countryCode || items.some(p=>quote(p).estimated);
+    if(items.length && (missing || preview)){
+        const sum=missing?"":BYS_SALES.money(consultantCartPricing(items).subtotal,currencyOf(priceMarket));
+        const label=missing?localText("Some prices are unavailable","بعض الأسعار غير متاحة","Einige Preise fehlen"):localText("Display subtotal","المجموع بعملة العرض","Anzeigesumme");
+        const action=localText("Review before payment in","مراجعة الطلب قبل الدفع بعملة","Bestellung prüfen in");
+        $("#cartSummary").innerHTML='<div><span>'+label+'</span><strong>'+escapeHtml(sum)+'</strong></div>'+
+          (!currencyOf(countryCode)?localText("Checkout unavailable for this country","الدفع غير متاح لهذا البلد","Zahlung für dieses Land nicht verfügbar"):priceMarket!==countryCode?'<button class="checkout" id="reviewMarket">'+action+' '+currencyOf(countryCode)+'</button>':'<p>'+localText("Local price required for checkout","يلزم توفر سعر البلد لإتمام الطلب","Landespreis für Zahlung erforderlich")+'</p>');
+        return;
+    }
     const pricing = consultantCartPricing(items);
     const money = amount => BYS_SALES.money(amount, pricing.currency);
     const discountDetails = pricing.consultant ? `
@@ -1770,11 +1834,11 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=euro-de9"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=money10"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=euro-de9").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=money10").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -2101,6 +2165,7 @@ document.getElementById("useCurrentLocation").addEventListener("click", () => {
 });
 
 function renderAll() {
+    updateMoneyPicker();
     renderHome();
     renderProducts();
     renderFavorites();
@@ -2287,6 +2352,7 @@ function openSettingsOption(option) {
         renderProducts();
         return;
     }
+    if(button.id==="reviewMarket") return chooseMoney(countryCode);
     if (button.id === "checkoutButton") {
         if (canEditCatalog) return;
         if (!profileIsComplete()) {
@@ -2313,6 +2379,7 @@ function openSettingsOption(option) {
         return;
     }
     if (button.dataset.payment) {
+        if(priceMarket!==countryCode) return;
         if (orderSaving) return;
         if (!availablePaymentMethods(countryCode, BYS_SALES.currencies[countryCode]).includes(button.dataset.payment)) {
             showToast("No payment method is currently available for this country.");
