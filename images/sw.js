@@ -1,57 +1,8 @@
-// Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-account-access-v8";
-const STATIC_FILES = ["./", "./index.html", "./style.css?v=accountdesign20", "./script.js?v=accountaccess8", "./interface-language.js?v=5", "./firebase-account.js?v=9", "./images/ui/all-categories.svg", "./catalog.js?v=prices9", "./manifest.webmanifest",
-  "./opening.js?v=3",
-  "./images/banners/bys-home.webp",
-  "./images/bys-logo.jpeg",
-  "./images/opening/opening-01.webp",
-  "./images/opening/opening-02.webp",
-  "./images/opening/opening-03.webp",
-  "./images/opening/opening-04.webp",
-  "./images/opening/opening-05.webp",
-  "./images/opening/opening-06.webp",
-  "./images/opening/opening-07.webp",
-  "./images/opening/opening-08.webp",
-  "./images/opening/opening-09.webp",
-  "./images/opening/opening-10.webp",
-  "./images/categories/glow-skin.png",
-  "./images/categories/bbl-weight-gain.png",
-  "./images/categories/hair-nails.png",
-  "./images/categories/mens-performance.png",
-  "./images/categories/feminine-care-libido.png",
-  "./images/categories/flat-tummy-weight-loss-detox.png",
-  "./images/categories/vitamins-wellness.png",
-  "./images/categories/gym-fitness.png"
-];
-self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_FILES)));
-  self.skipWaiting();
-});
+// Retire the old nested storefront service worker and its cache.
+self.addEventListener("install", event => { self.skipWaiting(); });
 self.addEventListener("activate", event => {
-  event.waitUntil(Promise.all([
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))),
-    self.clients.claim()
-  ]));
+  event.waitUntil((async () => { await caches.delete("bys-account-access-v8"); await self.clients.claim(); await self.registration.unregister(); })());
 });
 self.addEventListener("fetch", event => {
-  const request = event.request;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-  const url = new URL(request.url);
-  if (url.pathname.includes("/images/")) {
-    event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
-      if (response.ok) {
-        const copy = response.clone();
-        event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, copy)));
-      }
-      return response;
-    })));
-    return;
-  }
-  event.respondWith(fetch(request).then(response => {
-    if (response.ok) {
-      const copy = response.clone();
-      event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, copy)));
-    }
-    return response;
-  }).catch(() => caches.match(request)));
+  if (event.request.mode === "navigate") event.respondWith(fetch(event.request));
 });

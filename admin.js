@@ -550,7 +550,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
     if (addButton) {
         fields.category.replaceChildren(new Option("", ""), ...CATEGORIES.map(category => new Option(category.name, category.name)));
     }
-    const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر" };
+    const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر", DE: "ألمانيا" };
     $("#adminPriceFields").innerHTML = Object.entries(pricing.currencies).map(([code, currency]) =>
         `<label><span data-price-region="${code}" data-currency="${currency}">${countryLabels[code]} (${currency})</span><small data-text="currentPrice">${locale?.t("currentPrice") ?? "السعر الحالي"}</small><input name="${code}" type="text" inputmode="decimal" data-localized-number dir="ltr"><small data-text="oldPrice">${locale?.t("oldPrice") ?? "السعر القديم (اختياري)"}</small><input name="old_${code}" type="text" inputmode="decimal" data-localized-number dir="ltr"></label>`).join("");
 

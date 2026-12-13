@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-consultant-roles-v8";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=consultant-roles8", "./edit-products-language.js?v=consultant-roles8", "./admin.js?v=consultant-roles8", "./style.css?v=consultant-roles8", "./script.js?v=consultant-roles8", "./interface-language.js?v=consultant-roles8", "./firebase-account.js?v=consultant-roles8", "./catalog-products.js?v=consultant-roles8", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=4", "./admin.css?v=labels5", "./manifest.webmanifest",
+const CACHE_NAME = "bys-euro-de-v9";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=euro-de9", "./edit-products-language.js?v=euro-de9", "./admin.js?v=euro-de9", "./style.css?v=euro-de9", "./script.js?v=euro-de9", "./interface-language.js?v=euro-de9", "./firebase-account.js?v=euro-de9", "./catalog-products.js?v=euro-de9", "./images/ui/all-categories.svg", "./catalog.js?v=euro-de9", "./sale-pricing.js?v=euro-de9", "./admin.css?v=labels5", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",
@@ -31,7 +31,7 @@ self.addEventListener("install", event => {
 });
 self.addEventListener("activate", event => {
   event.waitUntil(Promise.all([
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))),
+    caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith("bys-") && key !== CACHE_NAME).map(key => caches.delete(key)))),
     self.clients.claim()
   ]));
 });
@@ -39,7 +39,7 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
   const url = new URL(request.url);
-  if (url.pathname.includes("/images/")) {
+  if (request.destination === "image" || /\.(?:png|jpe?g|webp|svg|gif|ico|avif)$/i.test(url.pathname)) {
     event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
       if (response.ok) {
         const copy = response.clone();

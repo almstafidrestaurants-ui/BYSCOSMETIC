@@ -3,6 +3,12 @@
 Welcome to BYS Cosmetics|أهلًا بك في BYS Cosmetics|Willkommen bei BYS Cosmetics
 Your beauty destination, wherever you are.|وجهتك للجمال أينما كنت.|Dein Ziel für Schönheit, wo immer du bist.
 Select your country|اختر بلدك|Land auswählen
+Price coming soon|السعر قريباً|Preis folgt
+Price coming soon (EUR)|السعر باليورو قريباً (EUR)|Preis in Euro folgt (EUR)
+Old price|السعر القديم|Alter Preis
+Current price|السعر الحالي|Aktueller Preis
+Search countries|البحث عن البلدان|Länder suchen
+Name, country code or +961|الاسم أو رمز البلد أو +961|Name, Ländercode oder +961
 Phone number|رقم الهاتف|Telefonnummer
 Continue|متابعة|Weiter
 Continue ›|متابعة ›|Weiter ›
@@ -457,9 +463,9 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
         if (!key || productNames.has(key)) return value;
         const digits = text => language === "ar" ? text.replace(/[0-9]/g, digit => "٠١٢٣٤٥٦٧٨٩"[digit]) : text;
         let replacement = labels.get(key)?.[language] ?? arabicLabels.get(key)?.[language];
-        const market = /^(لبنان|سوريا|الأردن|الكويت|مصر) \((USD|SYP|JOD|KWD|EGP)\)$/.exec(key);
+        const market = /^(لبنان|سوريا|الأردن|الكويت|مصر|ألمانيا) \((USD|SYP|JOD|KWD|EGP|EUR)\)$/.exec(key);
         if (market) {
-            const regions = { USD: "LB", SYP: "SY", JOD: "JO", KWD: "KW", EGP: "EG" };
+            const regions = { USD: "LB", SYP: "SY", JOD: "JO", KWD: "KW", EGP: "EG", EUR: "DE" };
             replacement = new Intl.DisplayNames([language], { type: "region" }).of(regions[market[2]]) + " (" + market[2] + ")";
         }
         if (/^[+−-]?\d[\d:+% \u00a0.-]*$/.test(key)) replacement = digits(key);
@@ -526,6 +532,7 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
         document.documentElement.lang = language;
         document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
         buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.interfaceLanguage === language)));
+        document.querySelectorAll(".active-language-code").forEach(node => node.textContent = language.toUpperCase());
         try { if (remember) localStorage.setItem("bys-interface-language", language); } catch {}
         walk(document.body);
         document.dispatchEvent(new Event("bys-language-change"));
@@ -534,8 +541,10 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
     const picker = document.querySelector(".interface-language-picker");
     buttons.forEach(button => button.addEventListener("click", () => {
         select(button.dataset.interfaceLanguage);
-        picker.open = false;
-        picker.querySelector("summary").focus();
+        if (button.closest(".interface-language-picker")) {
+            picker.open = false;
+            picker.querySelector("summary").focus();
+        }
     }));
     document.addEventListener("click", event => {
         if (picker.open && !picker.contains(event.target)) picker.open = false;

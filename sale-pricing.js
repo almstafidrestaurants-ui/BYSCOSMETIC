@@ -1,6 +1,6 @@
 const BYS_SALES = (() => {
-    const currencies = { LB: "USD", SY: "SYP", JO: "JOD", KW: "KWD", EG: "EGP" };
-    const scales = { USD: 100, SYP: 1, JOD: 1000, KWD: 1000, EGP: 100 };
+    const currencies = { LB: "USD", SY: "SYP", JO: "JOD", KW: "KWD", EG: "EGP", DE: "EUR" };
+    const scales = { USD: 100, SYP: 1, JOD: 1000, KWD: 1000, EGP: 100, EUR: 100 };
     const tierBrands = new Set(["loofah","mega","jomeer","lumera"]);
     const fixedBrands = new Set(["magicaura","loreve","medicube"]);
     function brandKey(value) {

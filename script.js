@@ -4,7 +4,8 @@ const STORE_COUNTRIES = [
     { code: "SY", name: "Syria", flag: "🇸🇾", currency: "SYP", dial: "+963" },
     { code: "JO", name: "Jordan", flag: "🇯🇴", currency: "JOD", dial: "+962" },
     { code: "KW", name: "Kuwait", flag: "🇰🇼", currency: "KWD", dial: "+965" },
-    { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", dial: "+20" }
+    { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", dial: "+20" },
+    { code: "DE", name: "Germany", flag: "🇩🇪", currency: "EUR", dial: "+49" }
 ];
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
@@ -271,11 +272,11 @@ function priceOf(product) {
 }
 
 function formatPrice(product, price = priceOf(product)) {
-    if (price === null) return "Price coming soon";
+    if (price === null) return countryCode === "DE" ? "Price coming soon (EUR)" : "Price coming soon";
     const currency = COUNTRIES.find((c) => c.code === countryCode)?.currency || "USD";
     return new Intl.NumberFormat(document.documentElement.lang || "en", {
         numberingSystem: document.documentElement.lang === "ar" ? "arab" : "latn",
-        style: "currency", currency: currency, maximumFractionDigits: currency === "KWD" ? 3 : 2
+        style: "currency", currency: currency, maximumFractionDigits: ["KWD", "JOD"].includes(currency) ? 3 : 2
     }).format(price);
 }
 
@@ -355,13 +356,20 @@ function renderWelcomeShowcase() {
     });
 }
 
+function localizedCountryName(country) {
+    if (!country) return "";
+    return new Intl.DisplayNames([document.documentElement.lang || "en"], {type: "region"}).of(country.code);
+}
+function countryHeader(country) {
+    return `${country.flag} ${localizedCountryName(country)}${country.currency ? ` · ${country.currency === "EUR" ? "EUR €" : country.currency}` : ""} ▾`;
+}
 // تحديث علم البلد ورمز الاتصال فور تغيير القائمة
 function updateWelcomeCountry(code) {
     const selected = COUNTRIES.find((country) => country.code === code) || STORE_COUNTRIES[0];
     $("#welcomeFlag").textContent = selected.flag;
     $("#welcomeDial").textContent = selected.dial;
     $("#welcomeCountry").value = selected.code;
-    $("#welcomeCountryName").textContent = selected.name;
+    $("#welcomeCountryName").textContent = localizedCountryName(selected) + (selected.currency === "EUR" ? " · EUR €" : "");
 }
 
 // شاشة الدخول تظهر أول زيارة، أو عند طلب تغيير البلد من المتجر
@@ -421,7 +429,7 @@ function selectCountry(code) {
     $("#roleScreen").classList.add("hidden");
     $("#app").classList.remove("hidden");
     const selected = COUNTRIES.find((country) => country.code === code);
-    $("#changeCountry").textContent = `${selected.flag} ${selected.name} ▾`;
+    $("#changeCountry").textContent = countryHeader(selected);
     renderAll();
     if (["customer","consultant","merchant"].includes(userRole)) {
         showView("home");
@@ -437,6 +445,7 @@ const countryPicker = $("#countryPicker");
 const countrySearch = $("#countrySearch");
 const countryResults = $("#countryResults");
 const arabicCountryNames = new Intl.DisplayNames(["ar"], { type: "region" });
+const germanCountryNames = new Intl.DisplayNames(["de"], { type: "region" });
 
 function renderCountryResults() {
     const query = countrySearch.value.trim().toLowerCase()
@@ -446,12 +455,13 @@ function renderCountryResults() {
     const matches = COUNTRIES.filter(country =>
         country.name.toLowerCase().includes(query) ||
         arabicCountryNames.of(country.code).includes(query) ||
+        germanCountryNames.of(country.code).toLowerCase().includes(query) ||
         country.code.toLowerCase().includes(query) ||
         country.dial.startsWith(dialQuery.startsWith("+") ? dialQuery : "+" + dialQuery)
     );
     countryResults.innerHTML = matches.map(country => `
         <button type="button" data-pick-country="${country.code}">
-            <span>${country.flag} ${escapeHtml(country.name)}</span><small>${country.code} · ${country.dial}</small>
+            <span>${country.flag} ${escapeHtml(localizedCountryName(country))}</span><small>${country.code} · ${country.dial}${country.currency ? " · " + country.currency : ""}</small>
         </button>`).join("") || '<p role="status">No countries found.</p>';
     countryResults.scrollTop = 0;
 }
@@ -763,7 +773,7 @@ function normalizeNationalPhone(value, code) {
     else if (dial && input.startsWith("00") && digits.startsWith("00" + dial)) digits = digits.slice(dial.length + 2);
     return digits;
 }
-const PHONE_HINTS = {LB:"03 123 456 or 71 123 456", SY:"9XXXXXXXX", JO:"7XXXXXXXX", KW:"5XXXXXXX", EG:"1XXXXXXXXX"};
+const PHONE_HINTS = {LB:"03 123 456 or 71 123 456", SY:"9XXXXXXXX", JO:"7XXXXXXXX", KW:"5XXXXXXX", EG:"1XXXXXXXXX", DE:"15XXXXXXXXX"};
 let firebaseAccount;
 let accountReady = false;
 let signedInProfile = {};
@@ -1712,6 +1722,11 @@ if (typeof ResizeObserver !== "undefined") {
     }).observe(announcementTrack);
 }
 document.addEventListener("bys-language-change", () => {
+    const market = COUNTRIES.find(c => c.code === countryCode);
+    $("#changeCountry").textContent = countryHeader(market);
+    updateWelcomeCountry($("#welcomeCountry").value || countryCode);
+    $("#profileCountryName").value = localizedCountryName(market);
+    if (countryPicker.open) renderCountryResults();
     renderAll();
     if (currentView === "product" && currentProductId) showProduct(currentProductId);
 });
@@ -1755,11 +1770,11 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=consultant-roles8"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=euro-de9"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=consultant-roles8").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=euro-de9").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1932,7 +1947,7 @@ function fillCustomerProfile() {
     const profile = getCustomerProfile();
     const country = COUNTRIES.find(c => c.code === countryCode);
     document.getElementById("profileDial").textContent = country?.dial || "+961";
-    document.getElementById("profileCountryName").value = country?.name || countryCode;
+    document.getElementById("profileCountryName").value = localizedCountryName(country) || countryCode;
     if (isVerifiedUser(firebaseAccount?.user) && profile.role && entryStage !== "checkout") {
         refreshAccountPresentation(firebaseAccount.user);
         return;
@@ -2420,7 +2435,7 @@ document.addEventListener("error", (event) => {
 
 // بدء التطبيق
 const initialCountry = COUNTRIES.find(country => country.code === countryCode);
-$("#changeCountry").textContent = `${initialCountry.flag} ${initialCountry.name} ▾`;
+$("#changeCountry").textContent = countryHeader(initialCountry);
 $("#app").classList.remove("hidden");
 renderAll();
 if (adminProductLink) $("#adminProductLinkStatus").hidden = false;
