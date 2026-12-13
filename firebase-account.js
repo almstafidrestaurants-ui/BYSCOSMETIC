@@ -17,7 +17,7 @@ const db = getFirestore(app);
 const profileDoc = user => doc(db, "profiles", user.uid);
 const prefixes = { customer:"C", merchant:"W", consultant:"S", "team-leader":"ST", "zone-manager":"STZ", "sales-coordinator":"SC", "sales-manager":"SM" };
 const codeSection = p => p.role === "consultant" ? p.consultantType : p.role;
-const codePrefix = section => { if (!prefixes[section]) throw new Error("Invalid registration section"); return prefixes[section]; };
+const codePrefix = section => { if (!Object.hasOwn(prefixes, section)) throw new Error("Invalid registration section"); return prefixes[section]; };
 
 async function verificationRequest(path, body, user) {
     const controller = new AbortController();
@@ -113,8 +113,6 @@ export const account = {
                 if (old.sequenceNumber !== undefined) result.sequenceNumber = old.sequenceNumber;
                 if (old.discountRate !== undefined) result.discountRate = old.discountRate;
             } else {
-                if (result.role === "consultant" && result.consultantType !== "consultant" && !old?.role)
-                    throw new Error("Only consultant registration is available.");
                 const section = codeSection(result), prefix = codePrefix(section);
                 const counter = doc(db, "registrationSequences", section);
                 const state = (await tx.get(counter)).data();

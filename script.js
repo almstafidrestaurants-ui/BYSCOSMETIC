@@ -940,13 +940,10 @@ function selectRegistrationRole(role) {
     }
     $("#consultantCodeFields").hidden = quickCheckout;
     const typeField = profileForm.elements.consultantType;
-    for (const option of [...typeField.options]) if (option.value !== "consultant") option.remove();
+    // Every consultant type is available at registration; existing profiles keep their assigned type and code.
     const savedType = role === "consultant" && signedInProfile?.role === "consultant" ? signedInProfile.consultantType : "";
-    if (savedType && savedType !== "consultant" && consultantNoticeRoles.has(savedType)) {
-        typeField.add(new Option(consultantNoticeRoles.get(savedType), savedType));
-    }
-    typeField.value = savedType || "consultant";
-    typeField.disabled = entryStage === "checkout" && !!savedType;
+    typeField.value = consultantNoticeRoles.has(savedType) ? savedType : "consultant";
+    typeField.disabled = !!savedType;
     $("#consultantNumber").disabled = false;
     profileForm.elements.consultantCode.disabled = quickCheckout;
     $("#consultantDeliveryAddress").hidden = role !== "consultant";
@@ -1332,7 +1329,7 @@ function socialError(error) {
 function selectedQuickDraft() {
     if (!registrationRoles[quickRole]) return null;
     const type = $("#quickType").value;
-    if (quickRole === "consultant" && type !== "consultant") { accountStatus.textContent = "Type: select your consultant type."; return null; }
+    if (quickRole === "consultant" && !consultantNoticeRoles.has(type)) { accountStatus.textContent = "Type: select your consultant type."; return null; }
     return { role: quickRole, country: countryCode, ...(quickRole === "consultant" ? { consultantType: type } : {}), expires: Date.now()+15*60*1000 };
 }
 function quickProfileFor(user, draft) {
@@ -1758,11 +1755,11 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=discount-tiers7"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=consultant-roles8"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=discount-tiers7").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=consultant-roles8").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1851,7 +1848,7 @@ function profileIssues(profile) {
         if (!/^(?:[0-9]{1,2}|100)$/.test(profile.experienceYears)) add("experienceYears", "Years of experience: enter a whole number from 0 to 100.");
         if (!length("previousCompany")) add("previousCompany", "Previous company: enter a name or None.");
         if (!length("responsiblePersonCode")) add("responsiblePersonCode", "Responsible person code: this field is required.");
-        if ((!signedInProfile?.role && profile.consultantType !== "consultant") || !consultantNoticeRoles.has(profile.consultantType)) add("consultantType", "Type: select your consultant type.");
+        if (!consultantNoticeRoles.has(profile.consultantType)) add("consultantType", "Type: select your consultant type.");
         else if (profile.consultantCode && consultantCodeFor(profile.consultantType, profile.consultantCode.slice(-8,-2), profile.country) !== profile.consultantCode) add("consultantType", "Consultant code: invalid code. Select your type again.");
     }
     if (profile.role === "merchant") {

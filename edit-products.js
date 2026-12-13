@@ -1,5 +1,5 @@
-import { account, storeData } from "./firebase-account.js?v=discount-tiers7";
-import { bindProductEditor } from "./admin.js?v=discount-tiers7";
+import { account, storeData } from "./firebase-account.js?v=consultant-roles8";
+import { bindProductEditor } from "./admin.js?v=consultant-roles8";
 
 const locale = window.bysEditorLocale;
 const login = document.getElementById("editorLogin");
