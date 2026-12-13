@@ -8,7 +8,7 @@
     <title>BYS Cosmetics | Beauty, Elevated</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
-    <link rel="stylesheet" href="style.css?v=money10">
+    <link rel="stylesheet" href="style.css?v=world12">
     <link rel="stylesheet" href="admin.css?v=labels5">
 </head>
 <body>
@@ -58,7 +58,13 @@
             </form>
         </div>
     </section>
-    <dialog id="countryPicker" aria-labelledby="countryPickerTitle">
+    <dialog id="browserHelp">
+<h3 id="browserProvider"></h3><p id="browserMessage"></p>
+<a id="browserOpen" target="_blank" rel="noopener noreferrer"></a>
+<input id="browserURL" readonly dir="ltr" aria-label="URL">
+<button type="button" id="browserCopy" class="profile-country"></button>
+<form method="dialog"><button class="profile-save" aria-label="Close">×</button></form></dialog>
+<dialog id="countryPicker" aria-labelledby="countryPickerTitle">
         <div class="country-picker-heading">
             <h2 id="countryPickerTitle">Select your country</h2>
             <button type="button" id="closeCountryPicker" aria-label="Close">×</button>
@@ -142,6 +148,7 @@
                         <span class="count" id="cartBadge">0</span>
                     </button>
 
+                    <label class="money-picker"><span id="moneyLabel">Currency</span><select id="moneyChoice" dir="ltr"></select></label>
                     <details class="interface-language-picker">
                         <summary class="icon-button" aria-label="Language" title="Language"><i data-lucide="languages" aria-hidden="true"></i><span class="active-language-code" aria-hidden="true">EN</span></summary>
                         <div class="interface-languages" role="group" aria-label="Language">
@@ -170,7 +177,7 @@
             </div>
 
             <div class="location-line">
-                <label class="money-picker"><span id="moneyLabel">Currency</span><select id="moneyChoice" dir="ltr"></select></label>
+                <span class="miniBrand">BYS COSMETICS</span>
                 <button id="changeCountry">🇱🇧 Lebanon ▾</button>
             </div>
         <div id="rateNote" role="status" hidden><span></span> <a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">ExchangeRate-API</a></div></header>
@@ -264,7 +271,7 @@
                             <option value="zone-manager">Zone Manager</option>
                         </select></label>
                         <div class="bys-consultant-code"><label>Consultant personal code (automatic)</label>
-                          <div class="bys-code-parts" dir="ltr"><label><span>Prefix</span><input id="quickPrefix" readonly></label><label><span>Six-digit number</span><input id="quickNumber" inputmode="none" maxlength="6" readonly placeholder="Automatic"></label><label><span>Country code</span><input id="quickCountry" readonly></label></div>
+                          <div class="bys-code-parts" dir="ltr"><label><span>Prefix</span><input id="quickPrefix" readonly></label><label><span>Six-digit number</span><input id="quickNumber" inputmode="none" maxlength="6" readonly placeholder="Automatic"></label><label><span>Country code</span><button id="quickCountry" class="iso-choice" type="button" aria-haspopup="dialog" dir="ltr">LB ▾</button></label></div>
                           <p class="small-note" id="quickPreview" dir="ltr"></p>
                         </div>
                     </div>
@@ -308,8 +315,8 @@
                 <h3 id="registrationTitle"></h3>
                 <button class="profile-country" id="changeRegistrationRole" type="button">Cancel registration</button>
                 <label><span class="field-label"><i data-lucide="user-round" aria-hidden="true"></i><span id="registrationNameLabel">Full Name *</span></span><input name="fullName" autocomplete="name" required minlength="3" maxlength="100"></label>
-                <label><span class="field-label"><i data-lucide="phone" aria-hidden="true"></i>Phone number *</span><div class="profile-phone"><span id="profileDial">+961</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="Enter your phone number" required maxlength="20" aria-label="National phone number"></div></label>
-                <label>Country<input id="profileCountryName" autocomplete="country-name" readonly></label>
+                <div class="phone-wrap"><label for="registrationPhone" class="field-label"><i data-lucide="phone" aria-hidden="true"></i>Phone number *</label><div class="profile-phone" dir="ltr"><button type="button" id="profileDial" dir="ltr" aria-haspopup="dialog">+961 ▾</button><input id="registrationPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="Enter your phone number" required maxlength="20" aria-label="National phone number"></div></div>
+                <label><span>Country</span><button id="profileCountryName" type="button" aria-haspopup="dialog" class="profile-country"></button></label>
                 <label><span class="field-label"><i data-lucide="map" aria-hidden="true"></i>Governorate / State *</span><input name="governorate" autocomplete="address-level1" required maxlength="100"></label>
                 <fieldset class="registration-fields" data-profile-role="customer" hidden disabled>
                 <label><span class="field-label"><i data-lucide="map-pin" aria-hidden="true"></i>Address *</span><textarea name="address" autocomplete="street-address" required minlength="8" maxlength="300" rows="3"></textarea></label>
@@ -334,7 +341,7 @@
                         <div class="bys-code-parts" dir="ltr">
                             <label><span>Prefix</span><input id="consultantPrefix" readonly aria-label="Prefix"></label>
                             <label><span>Six-digit number</span><input id="consultantNumber" inputmode="none" autocomplete="off" maxlength="6" placeholder="Automatic" readonly aria-label="Six-digit number"></label>
-                            <label><span>Country code</span><input id="consultantCountry" readonly aria-label="Country code"></label>
+                            <label><span>Country code</span><button id="consultantCountry" class="iso-choice" type="button" aria-haspopup="dialog" dir="ltr">LB ▾</button></label>
                         </div>
                         <input type="hidden" name="consultantCode">
                         <p class="small-note" id="consultantCodePreview" dir="ltr"></p>
@@ -349,6 +356,7 @@
                 <label id="registrationPassword"><span class="field-label"><i data-lucide="lock-keyhole" aria-hidden="true"></i>Password *</span><input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
                 <div id="profileError" class="profile-error" role="alert" hidden></div>
                 <button class="profile-save" type="submit">Save profile</button>
+                <button type="submit" class="profile-country" id="directLink">Send verification link</button>
                 <div id="registrationGoogleOption" class="social-sign-in registration-google" hidden>
                     <p class="social-divider"><span>or verify with</span></p>
                     <button type="button" class="social-auth google-auth" id="registerWithGoogle" data-registration-provider="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.5-.1-2.9-.4-4.3H24v8.2h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.3z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.6-4.9l-6.7-5.2c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.7v5.4A20.6 20.6 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.4a12.4 12.4 0 0 1 0-7.8v-5.4H5.7a20 20 0 0 0 0 18.6l6.9-5.4z"/><path fill="#EA4335" d="M24 12.2c3 0 5.7 1 7.8 3l5.9-5.9A19.6 19.6 0 0 0 24 4 20.6 20.6 0 0 0 5.7 14.2l6.9 5.4c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg><span>Confirm registration with Google</span></button>
@@ -464,16 +472,16 @@
             const timeout = setTimeout(() => {
                 status.textContent = "Could not connect to Firebase. Check your connection and reload.";
                 retry.hidden = false;
-            }, 15000);
+            }, 30000);
             document.addEventListener("bys-account-ready", () => clearTimeout(timeout), { once: true });
             retry.addEventListener("click", () => location.reload());
         })();
     </script>
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-    <script src="catalog.js?v=money10"></script>
-    <script src="catalog-products.js?v=money10"></script>
-    <script src="sale-pricing.js?v=money10"></script>
-    <script src="script.js?v=money10"></script>
-    <script src="interface-language.js?v=money10"></script>
+    <script src="catalog.js?v=world12"></script>
+    <script src="catalog-products.js?v=world12"></script>
+    <script src="sale-pricing.js?v=world12"></script>
+    <script src="script.js?v=world12"></script>
+    <script src="interface-language.js?v=world12"></script>
 </body>
 </html>

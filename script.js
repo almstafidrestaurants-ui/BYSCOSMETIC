@@ -513,14 +513,35 @@ function renderCountryResults() {
         country.code.toLowerCase().includes(query) ||
         country.dial.startsWith(dialQuery.startsWith("+") ? dialQuery : "+" + dialQuery)
     );
+    matches.sort((a,b)=>localizedCountryName(a).localeCompare(localizedCountryName(b),document.documentElement.lang||"en"));
     countryResults.innerHTML = matches.map(country => `
-        <button type="button" data-pick-country="${country.code}">
+        <button type="button" data-pick-country="${country.code}" aria-pressed="${country.code===(pickingRegistration?countryCode:$("#welcomeCountry").value)}">
             <span>${country.flag} ${escapeHtml(localizedCountryName(country))}</span><small>${country.code} · ${country.dial}${country.currency ? " · " + country.currency : ""}</small>
         </button>`).join("") || '<p role="status">No countries found.</p>';
     countryResults.scrollTop = 0;
 }
 
+let pickingRegistration=false;
+function showProfileCountry(){
+    const c=COUNTRIES.find(item=>item.code===countryCode);
+    $("#profileCountryName").textContent=c.flag+" "+localizedCountryName(c)+" · "+c.dial+" ▾";
+    $("#profileDial").textContent=c.dial+" ▾";
+    for(const id of ["#consultantCountry","#quickCountry"]) $(id).textContent=c.code+" ▾";
+    for(const id of ["#consultantCountry","#quickCountry","#profileDial"]){
+        $(id).setAttribute("aria-label",localText("Select country","اختر الدولة","Land auswählen")+" · "+localizedCountryName(c)+" "+c.code+" "+c.dial);
+        $(id).disabled=Boolean(signedInProfile?.role || pendingRegistration);
+    }
+    $("#profileCountryName").disabled=Boolean(signedInProfile?.role || pendingRegistration || socialSignInPending);
+}
+for(const id of ["#profileCountryName","#profileDial","#consultantCountry","#quickCountry"]) $(id).addEventListener("click",()=>{
+    if(signedInProfile?.role || pendingRegistration || socialSignInPending) return;
+    pickingRegistration=true;
+    countrySearch.value="";
+    renderCountryResults();
+    countryPicker.showModal();
+});
 $("#openCountryPicker").addEventListener("click", () => {
+    pickingRegistration=false;
     countrySearch.value = "";
     renderCountryResults();
     countryPicker.showModal();
@@ -530,6 +551,22 @@ countrySearch.addEventListener("input", renderCountryResults);
 countryResults.addEventListener("click", event => {
     const option = event.target.closest("[data-pick-country]");
     if (!option) return;
+    if(pickingRegistration){
+        countryPicker.close();
+        pickingRegistration=false;
+        if(signedInProfile?.role || pendingRegistration || socialSignInPending) return;
+        countryCode=option.dataset.pickCountry;
+        try{save("bys-country",countryCode)}catch{}
+        if(!loadSaved("bys-display-market",null)) priceMarket=currencyOf(countryCode)?countryCode:"LB";
+        $("#changeCountry").textContent=countryHeader(COUNTRIES.find(c=>c.code===countryCode));
+        updateWelcomeCountry(countryCode);
+        showProfileCountry();
+        if(entryStage==="methods") updateQuickCode();
+        syncConsultantCode();
+        clearRegistrationErrors(profileForm);
+        renderAll();
+        return;
+    }
     updateWelcomeCountry(option.dataset.pickCountry);
     countryPicker.close();
 });
@@ -952,7 +989,7 @@ function syncConsultantCode() {
         return;
     }
     $("#consultantPrefix").value = CONSULTANT_PREFIXES[type] || "";
-    $("#consultantCountry").value = countryCode;
+    showProfileCountry();
     const saved = signedInProfile?.role === "consultant" && signedInProfile.consultantType === type && signedInProfile.country === countryCode
         ? signedInProfile.consultantCode || "" : "";
     const match = saved.match(/^[A-Z]+([0-9]{6})[A-Z]{2}$/);
@@ -984,7 +1021,7 @@ function updateQuickCode() {
     const n = $("#quickNumber");
     n.readOnly = true;
     $("#quickPrefix").value = CONSULTANT_PREFIXES[type] || "";
-    $("#quickCountry").value = countryCode;
+    showProfileCountry();
     applyConsultantCodePreview(type, n, $("#quickPreview"), () => $("#quickType").value === type && entryStage === "methods");
 }
 $("#quickType").addEventListener("change",updateQuickCode);
@@ -1091,7 +1128,12 @@ function updateVerificationTime() {
 }
 document.addEventListener("visibilitychange", updateVerificationTime);
 
+function codeFields(visible){
+    for(const el of document.querySelectorAll('#verificationCode,#checkVerification,label[for="verificationCode"]')) el.hidden=!visible;
+}
 async function sendVerification(attempt) {
+    codeFields(true);
+    setVerificationPurpose(attempt.login);
     const button = $("#resendVerification");
     button.disabled = true;
     $("#closeVerification").disabled = true;
@@ -1101,6 +1143,7 @@ async function sendVerification(attempt) {
     try {
         const result = await firebaseAccount.sendVerification(attempt.email, attempt.challengeId, attempt.login === true);
         if (pendingRegistration !== attempt) return;
+        if(!result?.challengeId || !Number.isFinite(Date.parse(result.expiresAt))) throw Object.assign(new Error("Invalid API response"),{status:502});
         if (result.existingAccount === true && !attempt.login) {
             attempt.login = attempt.existingAccount = true;
             $("#useNativeEmailLink").hidden = true;
@@ -1126,10 +1169,16 @@ async function sendVerification(attempt) {
         $("#verificationStatus").textContent = attempt.existingAccount
             ? "This email is already registered. We sent a code to sign in to your existing account."
             : status;
+        attempt.sent=true;
         $("#verificationCode").focus();
     } catch (failure) {
         if (pendingRegistration === attempt) {
-            $("#verificationStatus").textContent = "Could not send the code. Check your email address or try again in one minute.";
+            if(!attempt.sent) codeFields(false);
+            $("#verificationInstructions").textContent=attempt.login
+              ? localText("Cancel and sign in with your password, or retry.","ألغِ العملية وسجّل الدخول بكلمة المرور أو أعد المحاولة.","Abbrechen und mit Passwort anmelden oder erneut versuchen.")
+              : localText("Try the verification link below or resend the code.","اختر رابط التحقق أدناه أو أعد إرسال الرمز.","Bestätigungslink unten verwenden oder Code erneut senden.");
+            $("#verificationStatus").textContent=localText("Code delivery could not be confirmed.","تعذّر تأكيد إرسال الرمز.","Codeversand nicht bestätigt.");
+            if(!attempt.login && attempt.password) $("#useNativeEmailLink").focus();
             const diagnostic = $("#verificationDiagnostic");
             diagnostic.textContent = Number.isInteger(failure.status) ? "SEND " + failure.status : (/^auth\/[a-z0-9-]+$/.test(failure.code || "") ? failure.code : "SEND CONNECTION");
             diagnostic.hidden = false;
@@ -1265,6 +1314,8 @@ $("#checkVerification").addEventListener("click", async event => {
 });
 
 function refreshAccountPresentation(user) {
+    showProfileCountry();
+    $("#directLink").hidden=Boolean(user || pendingRegistration);
     const active = Boolean(isVerifiedUser(user) && (signedInProfile.role || canEditCatalog));
     const incomplete = isVerifiedUser(user) && active && !profileIsComplete(signedInProfile);
     const checkout = entryStage === "checkout" && !!user && !!signedInProfile.role;
@@ -1343,7 +1394,7 @@ function setVerificationPurpose(login) {
     $("#checkVerification").textContent = login ? "Confirm code and sign in" : "Confirm code and save profile";
 }
 
-function beginVerification(attempt) {
+function beginVerification(attempt,direct=false) {
     pendingRegistration = {
         ...attempt,
         deadline: Date.now() + VERIFICATION_WINDOW_MS,
@@ -1356,6 +1407,13 @@ function beginVerification(attempt) {
     clearInterval(verificationTimer);
     verificationTimer = setInterval(updateVerificationTime, 250);
     updateVerificationTime();
+    if(direct){
+        codeFields(false);
+        $("#verificationInstructions").textContent="";
+        $("#verificationDiagnostic").hidden=true;
+        $("#verificationStatus").textContent=localText("Sending link…","جارٍ إرسال الرابط…","Link wird gesendet…");
+        return useAddressLink();
+    }
     return sendVerification(pendingRegistration);
 }
 
@@ -1498,22 +1556,37 @@ async function finishSocialRegistration(user, draft) {
     }
 }
 
+function offerBrowser(provider){
+    const providerName=provider==="google"?"Google":"Facebook";
+    $("#browserProvider").textContent=providerName;
+    $("#browserMessage").textContent=localText("Open this link in Chrome or Safari and choose "+providerName+". Re-enter your details there. You stay signed in only in the browser.","افتح الرابط في Chrome أو Safari واختر "+providerName+" ثم أدخل بياناتك هناك. تبقى جلسة الدخول في المتصفح فقط. للتسجيل داخل التطبيق استخدم رابط البريد.","Link in Chrome oder Safari öffnen und "+providerName+" wählen. Daten dort erneut eingeben. Die Anmeldung gilt nur im Browser.");
+    const url=new URL(location.pathname,location.origin);
+    url.searchParams.set("account","1");
+    url.searchParams.set("region",countryCode);
+    const open=$("#browserOpen");
+    open.href=url.href;
+    open.textContent=localText("Open website","فتح الموقع","Website öffnen");
+    $("#browserURL").value=url.href;
+    const copy=$("#browserCopy");
+    copy.textContent=localText("Copy link","نسخ الرابط","Link kopieren");
+    copy.onclick=async()=>{
+        try{await navigator.clipboard.writeText(url.href);copy.textContent="✓"}
+        catch{$("#browserURL").select();if(document.execCommand("copy")) copy.textContent="✓"}
+    };
+    $("#browserHelp").showModal();
+}
 const registrationSocialButtons = [...document.querySelectorAll("[data-registration-provider]")];
 for (const registrationButton of registrationSocialButtons) registrationButton.addEventListener("click", async event => {
     if (firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending || quickSaveBusy) return;
     const button = event.currentTarget;
     const provider = button.dataset.registrationProvider;
     if (!["google","facebook"].includes(provider)) return;
+    if(isEmbeddedAuthBrowser()) return offerBrowser(provider);
     // A social provider authenticates the user; no registration password is needed.
     const {profile,password} = readRegistrationProfile(profileForm);
     if (!validateRegistrationForm(profileForm, profile, password, true)) return;
     if (!accountReady || !firebaseAccount) {
         $("#profileError").textContent = "Could not connect to Firebase. Check your connection and reload.";
-        $("#profileError").hidden = false;
-        return;
-    }
-    if (isEmbeddedAuthBrowser()) {
-        $("#profileError").textContent = "Social confirmation requires the updated BYS app. You can also use the email code.";
         $("#profileError").hidden = false;
         return;
     }
@@ -1548,7 +1621,7 @@ const socialButtons = [...document.querySelectorAll("[data-social-provider]")];
 for (const button of socialButtons) button.addEventListener("click", async () => {
     if (!accountReady || firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending) return;
     if (isEmbeddedAuthBrowser()) {
-        accountStatus.textContent = "Social sign-in requires the updated BYS app. You can use email instead.";
+        offerBrowser(button.dataset.socialProvider);
         return;
     }
     const draft = entryStage === "methods" ? selectedQuickDraft() : null;
@@ -1610,10 +1683,11 @@ $("#sendAddressLink").addEventListener("click", async event => {
     finally { addressVerificationBusy = false; $("#sendAddressLink").disabled = false; }
 });
 let nativeRegistrationDraft = null;
-$("#useNativeEmailLink").addEventListener("click", async event => {
+$("#useNativeEmailLink").addEventListener("click",useAddressLink);
+async function useAddressLink(){
     const attempt = pendingRegistration;
     if (!attempt || attempt.login || !attempt.password || $("#resendVerification").disabled || $("#checkVerification").disabled) return;
-    const button = event.currentTarget;
+    const button = $("#useNativeEmailLink");
     clearInterval(verificationTimer);
     button.disabled = $("#resendVerification").disabled = $("#checkVerification").disabled = $("#closeVerification").disabled = true;
     try {
@@ -1631,7 +1705,7 @@ $("#useNativeEmailLink").addEventListener("click", async event => {
     } finally {
         button.disabled = $("#resendVerification").disabled = $("#checkVerification").disabled = $("#closeVerification").disabled = false;
     }
-});
+}
 $("#checkAddressLink").addEventListener("click", async event => {
     const user = firebaseAccount?.user;
     if (!user || addressVerificationBusy) return;
@@ -1658,6 +1732,7 @@ $("#checkAddressLink").addEventListener("click", async event => {
             }
             restoreConsultantCode(draft);
             registrationNoticePending = true;
+            updateAccountControls(user);
         } else if (!signedInProfile.role) setEntryStage("choose");
         else setEntryStage("menu");
         accountStatus.textContent = "Email verified.";
@@ -1789,7 +1864,7 @@ document.addEventListener("bys-language-change", () => {
     const market = COUNTRIES.find(c => c.code === countryCode);
     $("#changeCountry").textContent = countryHeader(market);
     updateWelcomeCountry($("#welcomeCountry").value || countryCode);
-    $("#profileCountryName").value = localizedCountryName(market);
+    showProfileCountry();
     if (countryPicker.open) renderCountryResults();
     renderAll();
     if (currentView === "product" && currentProductId) showProduct(currentProductId);
@@ -1832,13 +1907,13 @@ document.addEventListener("click", event => {
 });
 
 let stopProfileWatch;
-async function connectAccount() {
+async function connectAccount(retryCount=0) {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=money10"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=world12"+(retryCount?"&retry="+retryCount:"")));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=money10").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=world12").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1896,6 +1971,10 @@ async function connectAccount() {
             }
         });
     } catch (error) {
+        if(!firebaseAccount && retryCount<2){
+            setTimeout(()=>connectAccount(retryCount+1),1200*(retryCount+1));
+            return;
+        }
         console.error("Firebase account initialization failed:", error);
         document.dispatchEvent(new Event("bys-account-ready"));
         accountStatus.textContent = "Could not connect to Firebase. Check your connection and reload.";
@@ -1962,7 +2041,7 @@ function validateRegistrationForm(form, profile, password, google) {
     for (const el of form.elements) {
         if (!el.name || !el.willValidate || (google && el.name === "password") || el.validity.valid) continue;
         if (!issues.some(issue => issue.field === el.name)) {
-            const label = el.closest("label");
+            const label = el.closest("label,.phone-wrap");
             const fieldName = label?.querySelector(".field-label")?.textContent?.trim() || label?.firstChild?.textContent?.trim() || el.name;
             issues.push({field:el.name, message:fieldName, detail:"Please check this field."});
         }
@@ -1988,7 +2067,7 @@ function validateRegistrationForm(form, profile, password, google) {
             el.setAttribute("aria-invalid", "true");
             el.setAttribute("aria-describedby", "profileError");
             fields.push(el);
-            const label = el.closest("label");
+            const label = el.closest("label,.phone-wrap");
             if (label) {
                 const inline = document.createElement("small");
                 inline.className = "registration-field-error";
@@ -2010,8 +2089,8 @@ function fillCustomerProfile() {
     const form = document.getElementById("customerProfileForm");
     const profile = getCustomerProfile();
     const country = COUNTRIES.find(c => c.code === countryCode);
-    document.getElementById("profileDial").textContent = country?.dial || "+961";
-    document.getElementById("profileCountryName").value = localizedCountryName(country) || countryCode;
+    
+    showProfileCountry();
     if (isVerifiedUser(firebaseAccount?.user) && profile.role && entryStage !== "checkout") {
         refreshAccountPresentation(firebaseAccount.user);
         return;
@@ -2104,12 +2183,12 @@ profileForm.addEventListener("input", event => {
         el.removeAttribute("data-registration-invalid");
         el.removeAttribute("aria-invalid");
         el.removeAttribute("aria-describedby");
-        el.closest("label")?.querySelector(".registration-field-error")?.remove();
+        el.closest("label,.phone-wrap")?.querySelector(".registration-field-error")?.remove();
     }
 });
 document.getElementById("customerProfileForm").addEventListener("submit", async event => {
     event.preventDefault();
-    if (socialSignInPending || quickSaveBusy) return;
+    if (pendingRegistration || socialSignInPending || quickSaveBusy) return;
     const form = event.currentTarget;
     const {profile,password} = readRegistrationProfile(form);
     const error = document.getElementById("profileError");
@@ -2121,7 +2200,7 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
         if (!firebaseAccount || !accountReady) throw new Error("Firebase is not ready");
         if (!isVerifiedUser(user)) {
             form.elements.namedItem("password").value = "";
-            await beginVerification({ email: profile.email, password: user ? null : password, profile });
+            await beginVerification({ email: profile.email, password: user ? null : password, profile }, !user && event.submitter?.id==="directLink");
             return;
         }
 
@@ -2177,7 +2256,13 @@ function renderAll() {
 const BYS_HISTORY_KEY = "bysShopView";
 const applicationPreview = new URLSearchParams(location.search).get("view") === "application";
 const adminProductLink = new URLSearchParams(location.search).get("admin") === "products";
-const initialView = adminProductLink ? "account" : "home";
+const externalAccount=new URLSearchParams(location.search).get("account")==="1";
+const initialView = adminProductLink || externalAccount ? "account" : "home";
+if(externalAccount){
+    const region=new URLSearchParams(location.search).get("region");
+    if(!savedCountry && COUNTRIES.some(c=>c.code===region)) countryCode=region;
+    setEntryStage("login");
+}
 try { history.replaceState({ ...(history.state || {}), [BYS_HISTORY_KEY]: initialView }, "", location.href); } catch (_) {}
 window.addEventListener("popstate", (event) => {
     const destination = event.state && event.state[BYS_HISTORY_KEY];
@@ -2345,7 +2430,10 @@ function openSettingsOption(option) {
         $("#productsTitle").textContent = "Beauty Goals";
         return showView("products");
     }
-    if (button.id === "changeCountry") return showCountryScreen();
+    if (button.id === "changeCountry") {
+        if(currentView==="account" && !profileForm.hidden && !signedInProfile?.role) return $("#profileCountryName").click();
+        return showCountryScreen();
+    }
     if (button.id === "clearSearch") {
         $("#searchInput").value = "";
         searchTerm = "";

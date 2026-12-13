@@ -2326,3 +2326,42 @@ body:has(#cartFeedback.visible) #openSupport {
 .price .old-price,.cart-info .old-price{display:inline-block;margin-inline-end:5px;font-size:14px;color:#704459}
 .price .old-price>span,.cart-info .old-price>span{text-decoration:line-through 2px #ae1b4d}
 .price .current-price{overflow-wrap:anywhere}
+#profileCountryName,#directLink{display:block;width:100%;border:1px solid #e7b8cb;border-radius:14px;background:#fff4f8;color:#952351;font-weight:700;padding:13px;font-size:15px;cursor:pointer}
+#profileCountryName{text-align:start}
+#browserHelp{width:min(90vw,390px);border:0;border-radius:24px;padding:22px;line-height:1.6;color:#38172a}
+#browserHelp::backdrop{background:#30132799}
+#browserHelp a,#browserHelp button,#browserURL{display:block;width:100%;padding:11px;text-align:center;margin:10px auto;border-radius:14px;border:1px solid #e9bfd1;box-sizing:border-box}
+#browserHelp a{background:#ac205c;color:white;text-decoration:none}
+#useNativeEmailLink:focus{outline:2px solid #b21a59}
+#profileCountryName[hidden],#directLink[hidden],#verificationCode[hidden],#checkVerification[hidden],label[for=verificationCode][hidden]{display:none!important}
+
+/* World 12 */
+.header-actions .money-picker{flex:none;display:grid;gap:0;justify-items:center}
+.header-actions #moneyChoice{width:86px;max-width:100%;padding:3px 4px;min-height:34px;font-size:13px;cursor:pointer}
+.header-actions #moneyLabel{font-size:10px;line-height:1.25}
+.miniBrand{font-weight:700;color:#67203d;letter-spacing:.04em}
+.location-line{justify-content:flex-end}
+.miniBrand{display:none}
+#profileDial,.iso-choice{border:1px solid #e7b3ca;background:#fff0f6;color:#992355;font-weight:750;font-size:15px;min-height:46px;padding:6px 10px;cursor:pointer;white-space:nowrap;border-radius:12px}
+#profileDial{border:0;border-right:1px solid #e7b3ca;border-radius:0;align-self:stretch;min-width:80px}
+.phone-wrap{display:grid;gap:7px}
+.profile-phone input{min-width:0;text-align:left}
+.iso-choice{width:100%;padding-inline:3px}
+#countryResults button[aria-pressed=true]{background:#ffe6f0;color:#931449;box-shadow:inset 0 0 0 1px #d33b76}
+#countryResults button{min-height:48px;gap:7px}
+#countryResults small{direction:ltr}
+#countryResults button span{overflow-wrap:anywhere;text-align:start}
+@media(max-width:540px){
+.header-top .header-brand-text{display:none}
+.location-line{justify-content:space-between}
+.miniBrand{display:inline}
+.header-actions{gap:clamp(2px,1.3vw,7px)}
+.header-actions #moneyChoice{width:78px;font-size:12px}
+.header-actions .icon-button{width:clamp(30px,8.5vw,39px);padding:4px}
+.header-actions #moneyLabel{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+}
+@media(max-width:350px){
+.header-actions{gap:1px}
+.header-actions #moneyChoice{width:72px}
+.header-top{flex-wrap:wrap}
+}
