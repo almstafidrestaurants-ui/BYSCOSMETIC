@@ -18,13 +18,14 @@ service cloud.firestore {
       return old == null || (validPrice(old) && current is number && old > current);
     }
     function validOldPrices(old, current) {
-      return old is map && old.keys().hasOnly(['LB','SY','JO','KW','EG','DE'])
+      return old is map && old.keys().hasOnly(['LB','SY','JO','KW','EG','DE','AE'])
         && validOldPrice(old.get('LB',null),current.get('LB',null))
         && validOldPrice(old.get('SY',null),current.get('SY',null))
         && validOldPrice(old.get('JO',null),current.get('JO',null))
         && validOldPrice(old.get('KW',null),current.get('KW',null))
         && validOldPrice(old.get('EG',null),current.get('EG',null))
-        && validOldPrice(old.get('DE',null),current.get('DE',null));
+        && validOldPrice(old.get('DE',null),current.get('DE',null))
+        && validOldPrice(old.get('AE',null),current.get('AE',null));
     }
     match /admins/{uid} {
       allow get: if verified() && request.auth.uid == uid;
@@ -50,13 +51,14 @@ service cloud.firestore {
         && request.resource.data.image is string && request.resource.data.image.size() <= 185000
         && (request.resource.data.image == '' || request.resource.data.image.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'))
         && request.resource.data.prices is map
-        && request.resource.data.prices.keys().hasOnly(['LB', 'SY', 'JO', 'KW', 'EG', 'DE'])
+        && request.resource.data.prices.keys().hasOnly(['LB', 'SY', 'JO', 'KW', 'EG', 'DE', 'AE'])
         && validPrice(request.resource.data.prices.get('LB', null))
         && validPrice(request.resource.data.prices.get('SY', null))
         && validPrice(request.resource.data.prices.get('JO', null))
         && validPrice(request.resource.data.prices.get('KW', null))
         && validPrice(request.resource.data.prices.get('EG', null))
-        && validPrice(request.resource.data.prices.get('DE', null));
+        && validPrice(request.resource.data.prices.get('DE', null))
+        && validPrice(request.resource.data.prices.get('AE', null));
     }
 
     function section(p) { return p.role == 'consultant' ? p.consultantType : p.role; }

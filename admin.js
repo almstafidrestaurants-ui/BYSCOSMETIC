@@ -550,7 +550,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
     if (addButton) {
         fields.category.replaceChildren(new Option("", ""), ...CATEGORIES.map(category => new Option(category.name, category.name)));
     }
-    const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر", DE: "ألمانيا" };
+    const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر", DE: "ألمانيا", AE: "الإمارات العربية المتحدة" };
     $("#adminPriceFields").innerHTML = Object.entries(pricing.currencies).map(([code, currency]) =>
         `<label><span data-price-region="${code}" data-currency="${currency}">${countryLabels[code]} (${currency})</span><small data-text="currentPrice">${locale?.t("currentPrice") ?? "السعر الحالي"}</small><input name="${code}" type="text" inputmode="decimal" data-localized-number dir="ltr"><small data-text="oldPrice">${locale?.t("oldPrice") ?? "السعر القديم (اختياري)"}</small><input name="old_${code}" type="text" inputmode="decimal" data-localized-number dir="ltr"></label>`).join("");
 
@@ -672,6 +672,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
             if (values.resetPhoto) image = "";
             if (values.photo.size) image = await productPhoto(values.photo);
             const description = values.description.trim();
+            if(prices.AE===null && product?.prices?.AE==null && product?.oldPrices?.AE==null){delete prices.AE; delete oldPrices.AE;}
             await storeData.saveProduct(id, { ...details, image, description, prices, oldPrices }, !product);
             const saved = { ...details, id, image: image || originalProducts.get(id)?.image, description, prices, oldPrices };
             const existing = products.find(item => item.id === id);

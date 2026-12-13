@@ -5,7 +5,8 @@ const STORE_COUNTRIES = [
     { code: "JO", name: "Jordan", flag: "🇯🇴", currency: "JOD", dial: "+962" },
     { code: "KW", name: "Kuwait", flag: "🇰🇼", currency: "KWD", dial: "+965" },
     { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", dial: "+20" },
-    { code: "DE", name: "Germany", flag: "🇩🇪", currency: "EUR", dial: "+49" }
+    { code: "DE", name: "Germany", flag: "🇩🇪", currency: "EUR", dial: "+49" },
+    { code: "AE", name: "United Arab Emirates", flag: "🇦🇪", currency: "AED", dial: "+971" }
 ];
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
@@ -268,7 +269,7 @@ function escapeHtml(value) {
 // سعر العرض مستقل عن بلد الحساب
 
 const moneyChoice = $("#moneyChoice");
-const symbols = {USD:"$",EUR:"€",SYP:"ل.س",KWD:"د.ك",JOD:"د.أ",EGP:"ج.م"};
+const symbols = {USD:"$",EUR:"€",AED:"د.إ",SYP:"ل.س",KWD:"د.ك",JOD:"د.أ",EGP:"ج.م"};
 let priceMarket = loadSaved("bys-display-market",countryCode);
 if (!STORE_COUNTRIES.some(c=>c.code===priceMarket)) priceMarket="LB";
 const currencyOf = code => BYS_SALES.currencies[code];
@@ -422,7 +423,7 @@ function updateWelcomeCountry(code) {
     $("#welcomeFlag").textContent = selected.flag;
     $("#welcomeDial").textContent = selected.dial;
     $("#welcomeCountry").value = selected.code;
-    $("#welcomeCountryName").textContent = localizedCountryName(selected) + (selected.currency === "EUR" ? " · EUR €" : "");
+    $("#welcomeCountryName").textContent = localizedCountryName(selected) + (selected.currency === "EUR" ? " · EUR €" : selected.code==="AE" ? " · AED د.إ" : "");
 }
 
 // شاشة الدخول تظهر أول زيارة، أو عند طلب تغيير البلد من المتجر
@@ -1910,11 +1911,11 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount(retryCount=0) {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=direct13"+(retryCount?"&retry="+retryCount:"")));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=aed14"+(retryCount?"&retry="+retryCount:"")));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=direct13").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=aed14").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,

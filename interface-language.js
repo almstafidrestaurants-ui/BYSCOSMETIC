@@ -463,9 +463,9 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
         if (!key || productNames.has(key)) return value;
         const digits = text => language === "ar" ? text.replace(/[0-9]/g, digit => "٠١٢٣٤٥٦٧٨٩"[digit]) : text;
         let replacement = labels.get(key)?.[language] ?? arabicLabels.get(key)?.[language];
-        const market = /^(لبنان|سوريا|الأردن|الكويت|مصر|ألمانيا) \((USD|SYP|JOD|KWD|EGP|EUR)\)$/.exec(key);
+        const market = /^(لبنان|سوريا|الأردن|الكويت|مصر|ألمانيا|الإمارات العربية المتحدة) \((USD|SYP|JOD|KWD|EGP|EUR|AED)\)$/.exec(key);
         if (market) {
-            const regions = { USD: "LB", SYP: "SY", JOD: "JO", KWD: "KW", EGP: "EG", EUR: "DE" };
+            const regions = { USD: "LB", SYP: "SY", JOD: "JO", KWD: "KW", EGP: "EG", EUR: "DE", AED: "AE" };
             replacement = new Intl.DisplayNames([language], { type: "region" }).of(regions[market[2]]) + " (" + market[2] + ")";
         }
         if (/^[+−-]?\d[\d:+% \u00a0.-]*$/.test(key)) replacement = digits(key);
