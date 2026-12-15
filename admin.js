@@ -1,5 +1,5 @@
 const roleNames = { customer: "زبائن", consultant: "مستشارات", merchant: "جملة" };
-const accountSections = {customer:"Customer",consultant:"Consultant","team-leader":"Team Leader","sales-manager":"Sales Manager","sales-coordinator":"Sales Coordinator","zone-manager":"Zone Manager",merchant:"Wholesale",other:"Other accounts"};
+const accountSections = {"executive-director":"Executive Director","zone-manager":"Zone Manager","sales-manager":"Sales Manager","sales-coordinator":"Sales Coordinator","team-leader":"Team Leader","consultant":"Consultant",customer:"Customer",merchant:"Wholesale",other:"Other accounts"};
 const sectionOf = p => { const k=p.role === "consultant" ? p.consultantType : p.role; return Object.hasOwn(accountSections,k)?k:"other"; };
 const registrationTime = p => { const d=p.registeredAt?.toDate?.(); return d instanceof Date && Number.isFinite(d.getTime()) ? d : null; };
 const statusNames = { pending: "قيد المراجعة", confirmed: "مؤكّد", cancelled: "ملغى" };
@@ -168,6 +168,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             <button type="button" data-tab="new-people" aria-pressed="false">New registrations</button>
             <button type="button" data-tab="offer" aria-pressed="false">Extra offer</button>
             <button type="button" data-tab="discounts" aria-pressed="false">Edit discounts</button>
+            <button type="button" data-tab="payments" aria-pressed="false">Online payments</button>
             <button type="button" data-tab="add-product" aria-pressed="false">إضافة منتج</button>
             <button type="button" data-tab="prices" aria-pressed="false">Edit prices</button>
             <button type="button" data-tab="products" aria-pressed="false">Edit product details</button>
@@ -223,13 +224,19 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         </section>
         <section data-panel="offer" hidden>
             <form id="adminWeekendForm" class="admin-weekend">
-                <fieldset disabled><legend>Extra offer on all products</legend>
+                <fieldset disabled><legend>Extra offer / Black Friday</legend>
                 <label class="admin-checkbox"><input type="checkbox" name="enabled">Schedule extra offer</label>
                 <div class="admin-fields">
                 <label>Extra discount (%)<input name="percent" type="number" min="0" max="100" step="1" required value="0"></label>
                 <label>Offer start date<input name="start" type="date" min="2000-01-01" max="2099-12-31"></label>
                 <label>Offer end date<input name="end" type="date" min="2000-01-01" max="2099-12-31"></label></div>
-                <p class="admin-note">Extra discount is calculated after existing discounts. All products and account types. Dates include both days in Beirut time.</p>
+                <label>Offer scope<select name="scope"><option value="all">All products</option><option value="selected">Selected products</option></select></label>
+                <div id="offerProductPicker" hidden>
+                    <label>Search products<input id="offerProductSearch" type="search" autocomplete="off"></label>
+                    <div class="admin-offer-actions"><button type="button" id="offerSelectVisible">Select visible products</button><button type="button" id="offerClear">Clear selection</button><span id="offerSelectedCount" aria-live="polite"></span></div>
+                    <div id="offerProductList" class="admin-offer-list"></div>
+                </div>
+                <p class="admin-note">Extra discount applies after existing discounts, only to eligible products. Active offer products appear in Black Friday. Dates use Beirut time.</p>
                 <p id="adminWeekendPreview" dir="ltr" aria-live="polite"></p>
                 <button class="admin-primary" type="submit">Save offer</button></fieldset>
                 <p class="admin-note">Requires the updated order server.</p>
@@ -248,6 +255,17 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
                 <button type="submit" class="admin-primary">Save discounts</button></fieldset>
                 <p class="admin-note">Requires the updated order server.</p>
                 <p id="adminDiscountStatus" role="status"></p>
+            </form>
+        </section>
+        <section data-panel="payments" hidden>
+            <form id="adminPaymentForm" class="admin-weekend">
+                <fieldset disabled><legend>Online payments</legend>
+                    <label class="admin-checkbox"><input type="checkbox" name="cardEnabled">Enable Visa / Mastercard (Revolut)</label>
+                    <label class="admin-checkbox"><input type="checkbox" name="paypalEnabled">Enable PayPal</label>
+                    <p class="admin-note">These switches request activation only. The payment server must also be ready for the country and currency.</p>
+                    <button type="submit" class="admin-primary">Save payment settings</button>
+                </fieldset>
+                <p id="adminPaymentStatus" role="status"></p>
             </form>
         </section>
         <section data-panel="add-product" hidden><h3>إضافة منتج</h3></section>
@@ -563,19 +581,47 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
 
     const weekendForm=$("#adminWeekendForm"), weekendFields=weekendForm.querySelector("fieldset"), weekendStatus=$("#adminWeekendStatus");
     let weekendBusy=false,weekendReady=false;
-    const weekendInput=()=>{const f=weekendForm.elements;return pricing.validateOffer({version:1,enabled:f.enabled.checked,percent:Number(f.percent.value),startDate:Number(f.start.value.replaceAll("-","")),endDate:Number(f.end.value.replaceAll("-",""))});};
+    const selectedOfferIds=new Set();
+    const offerSearch=$("#offerProductSearch"),offerList=$("#offerProductList");
+    const matchingOfferProducts=()=>products.filter(p=>normalize(`${p.name} ${p.brand} ${p.id}`).includes(normalize(offerSearch.value)));
+    function updateOfferCount(){ $("#offerSelectedCount").textContent=translate("Selected products")+": "+displayNumber(selectedOfferIds.size); }
+    function renderOfferPicker(){
+        $("#offerProductPicker").hidden=weekendForm.elements.scope.value!=="selected";
+        offerList.innerHTML=matchingOfferProducts().map(p=>`<label class="admin-checkbox"><input type="checkbox" data-offer-id="${html(p.id)}" ${selectedOfferIds.has(p.id)?"checked":""}><span data-no-translate>${html(p.name)} — ${html(p.brand)}</span></label>`).join("");
+        updateOfferCount();
+    }
+    weekendForm.elements.scope.addEventListener("change",renderOfferPicker);
+    offerSearch.addEventListener("input",renderOfferPicker);
+    offerList.addEventListener("change",e=>{const id=e.target.dataset.offerId;if(!id)return;if(e.target.checked)selectedOfferIds.add(id);else selectedOfferIds.delete(id);updateOfferCount();previewWeekend();});
+    $("#offerSelectVisible").addEventListener("click",()=>{matchingOfferProducts().forEach(p=>selectedOfferIds.add(p.id));renderOfferPicker();previewWeekend();});
+    $("#offerClear").addEventListener("click",()=>{selectedOfferIds.clear();renderOfferPicker();previewWeekend();});
+    const weekendInput=()=>{const f=weekendForm.elements;const base={version:1,enabled:f.enabled.checked,percent:Number(f.percent.value),startDate:Number(f.start.value.replaceAll("-","")),endDate:Number(f.end.value.replaceAll("-",""))};return pricing.validateOffer(f.scope.value==="selected"?{...base,version:2,scope:"selected",productIds:[...selectedOfferIds]}:base);};
     function previewWeekend(){
         try{const p=weekendInput(); const after=pricing.extraDiscount(8000,p.enabled?p.percent:0);$("#adminWeekendPreview").textContent=`$100 − 20% = $80; $80 − ${p.enabled?p.percent:0}% = ${pricing.money(8000-after,"USD")}`;}
-        catch{$("#adminWeekendPreview").textContent=translate("Enter valid offer dates and percentage.");}
+        catch{$("#adminWeekendPreview").textContent=translate("Enter valid offer dates, percentage and product selection.");}
     }
     async function loadWeekend(){
         if(weekendBusy)return; weekendBusy=true;weekendReady=false;weekendFields.disabled=true;
         weekendStatus.textContent=translate("Loading offer draft…");
-        try{const p=pricing.validateOffer(await storeData.readOfferDraft()||{version:1,enabled:false,percent:0,startDate:0,endDate:0});const f=weekendForm.elements;const iso=n=>n?String(n).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3"):"";f.enabled.checked=p.enabled;f.percent.value=p.percent;f.start.value=iso(p.startDate);f.end.value=iso(p.endDate);weekendReady=true;weekendFields.disabled=false;weekendStatus.textContent="";previewWeekend();}
+        try{const p=pricing.validateOffer(await storeData.readOfferDraft()||{version:1,enabled:false,percent:0,startDate:0,endDate:0});const f=weekendForm.elements;const iso=n=>n?String(n).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3"):"";f.enabled.checked=p.enabled;f.scope.value=p.scope||"all";selectedOfferIds.clear();(p.productIds||[]).forEach(id=>selectedOfferIds.add(id));offerSearch.value="";renderOfferPicker();f.percent.value=p.percent;f.start.value=iso(p.startDate);f.end.value=iso(p.endDate);weekendReady=true;weekendFields.disabled=false;weekendStatus.textContent="";previewWeekend();}
         catch{weekendStatus.textContent=translate("Could not load offer draft.");}finally{weekendBusy=false;}
     }
     weekendForm.addEventListener("input",previewWeekend);
-    weekendForm.addEventListener("submit",async e=>{e.preventDefault();if(!weekendReady||weekendBusy)return;let p;try{p=weekendInput();}catch{weekendStatus.textContent=translate("Enter valid offer dates and percentage.");return;}weekendBusy=true;weekendFields.disabled=true;try{await storeData.saveOfferDraft(p);pricing.setPolicies(undefined,p);weekendStatus.textContent=translate("Offer saved.");}catch{weekendStatus.textContent=translate("Could not save offer draft.");}finally{weekendFields.disabled=false;weekendBusy=false;}});
+    weekendForm.addEventListener("submit",async e=>{e.preventDefault();if(!weekendReady||weekendBusy)return;let p;try{p=weekendInput();}catch{weekendStatus.textContent=translate("Enter valid offer dates, percentage and product selection.");return;}weekendBusy=true;weekendFields.disabled=true;try{await storeData.saveOfferDraft(p);pricing.setPolicies(undefined,p);weekendStatus.textContent=translate("Offer saved.");}catch{weekendStatus.textContent=translate("Could not save offer draft.");}finally{weekendFields.disabled=false;weekendBusy=false;}});
+    const paymentForm=$("#adminPaymentForm"),paymentFields=paymentForm.querySelector("fieldset"),paymentStatus=$("#adminPaymentStatus");
+    let paymentBusy=false,paymentReady=false;
+    async function loadPaymentSettings(){
+        if(paymentBusy)return;paymentBusy=true;paymentReady=false;paymentFields.disabled=true;
+        paymentStatus.textContent="Loading payment settings…";
+        try{const p=await storeData.readPaymentSettings();paymentForm.elements.cardEnabled.checked=p?.cardEnabled===true;paymentForm.elements.paypalEnabled.checked=p?.paypalEnabled===true;paymentReady=true;paymentFields.disabled=false;paymentStatus.textContent="";}
+        catch{paymentStatus.textContent="Could not load payment settings.";}finally{paymentBusy=false;}
+    }
+    paymentForm.addEventListener("submit",async e=>{
+        e.preventDefault();if(paymentBusy||!paymentReady)return;paymentBusy=true;paymentFields.disabled=true;
+        const p={version:1,cardEnabled:paymentForm.elements.cardEnabled.checked,paypalEnabled:paymentForm.elements.paypalEnabled.checked};
+        try{await storeData.savePaymentSettings(p);paymentStatus.textContent="Payment settings saved. Server activation is still required.";}
+        catch{paymentStatus.textContent="Could not save payment settings.";}finally{paymentFields.disabled=false;paymentBusy=false;}
+    });
     const discountForm=$("#adminDiscountForm"),discountFields=discountForm.querySelector("fieldset"),discountStatus=$("#adminDiscountStatus");
     let discountBusy=false,discountReady=false;
     const tierKeys=["first","second","third","fourth"];
@@ -619,6 +665,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         if (["products","add-product","prices"].includes(tab.dataset.tab)) openProductMode(tab.dataset.tab);
         if (tab.dataset.tab === "offer") await loadWeekend();
         if (tab.dataset.tab === "discounts") await loadDiscounts();
+        if (tab.dataset.tab === "payments") await loadPaymentSettings();
         if (tab.dataset.tab === "new-people") await loadNewPeople();
         if (tab.dataset.tab === "banner") bannerForm.elements.message.value = document.querySelector("#storeAnnouncement").dataset.message;
         if (tab.dataset.tab === "people") await loadPeople();

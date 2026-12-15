@@ -1,5 +1,41 @@
 (() => {
     const labels = new Map(`
+Executive Director|مدير تنفيذي|Geschäftsführer
+Extra offer / Black Friday|العرض الإضافي / Black Friday|Zusatzangebot / Black Friday
+Offer scope|نطاق العرض|Angebotsumfang
+All products|جميع المنتجات|Alle Produkte
+Selected products|المنتجات المحددة|Ausgewählte Produkte
+Search products|البحث عن المنتجات|Produkte suchen
+Select visible products|تحديد المنتجات الظاهرة|Sichtbare Produkte auswählen
+Clear selection|إلغاء التحديد|Auswahl löschen
+Extra discount applies after existing discounts, only to eligible products. Active offer products appear in Black Friday. Dates use Beirut time.|يطبق الحسم الإضافي بعد الحسومات الحالية على المنتجات المشمولة فقط. تظهر منتجات العرض الفعّال في Black Friday. التواريخ بتوقيت بيروت.|Der Zusatzrabatt gilt nach bestehenden Rabatten nur für berechtigte Produkte. Aktive Angebote erscheinen in Black Friday. Datumsangaben in Beiruter Zeit.
+Enter valid offer dates, percentage and product selection.|أدخل تواريخ ونسبة عرض صحيحة وحدد المنتجات المطلوبة.|Gültige Angebotsdaten, Prozentsatz und Produktauswahl eingeben.
+
+Checking payment status…|جارٍ التحقق من حالة الدفع…|Zahlungsstatus wird geprüft…
+Check payment status again|إعادة التحقق من حالة الدفع|Zahlungsstatus erneut prüfen
+Payment confirmed by the server.|تم تأكيد الدفع من الخادم.|Zahlung vom Server bestätigt.
+Payment was not completed. Your cart has been kept.|لم تكتمل عملية الدفع. تم الاحتفاظ بسلة مشترياتكم.|Die Zahlung wurde nicht abgeschlossen. Ihr Warenkorb bleibt erhalten.
+Prices changed. Review the invoice again.|تغيّرت الأسعار أو الحسومات. أعد معاينة الفاتورة.|Preise geändert. Bitte die Bestellung erneut prüfen.
+Online payments|الدفع الإلكتروني|Online-Zahlungen
+Enable Visa / Mastercard (Revolut)|تفعيل Visa / Mastercard عبر Revolut|Visa / Mastercard (Revolut) aktivieren
+Enable PayPal|تفعيل PayPal|PayPal aktivieren
+These switches request activation only. The payment server must also be ready for the country and currency.|هذه الخيارات تطلب التفعيل فقط. يجب أن يكون خادم الدفع جاهزاً أيضاً للدولة والعملة.|Diese Schalter fordern nur die Aktivierung an. Der Zahlungsserver muss für Land und Währung bereit sein.
+Save payment settings|حفظ إعدادات الدفع|Zahlungseinstellungen speichern
+Loading payment settings…|جارٍ تحميل إعدادات الدفع…|Zahlungseinstellungen werden geladen…
+Could not load payment settings.|تعذّر تحميل إعدادات الدفع.|Zahlungseinstellungen konnten nicht geladen werden.
+Could not save payment settings.|تعذّر حفظ إعدادات الدفع.|Zahlungseinstellungen konnten nicht gespeichert werden.
+Payment settings saved. Server activation is still required.|تم حفظ إعدادات الدفع. لا يزال تفعيل خادم الدفع مطلوباً.|Zahlungseinstellungen gespeichert. Serveraktivierung weiterhin erforderlich.
+Check payment availability|التحقق من توفر الدفع|Verfügbarkeit der Zahlung prüfen
+Pay by card|الدفع بالبطاقة المصرفية|Mit Karte bezahlen
+Pay with PayPal|الدفع عبر PayPal|Mit PayPal bezahlen
+Checking payment availability…|جارٍ التحقق من توفر الدفع…|Zahlungsverfügbarkeit wird geprüft…
+Online payment is currently unavailable. Please try again later or contact BYS Cosmetics support. Thank you.|خدمة الدفع الإلكتروني غير متاحة حالياً. يرجى إعادة المحاولة لاحقاً أو التواصل مع خدمة عملاء BYS Cosmetics. شكراً لكم.|Die Online-Zahlung ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut oder kontaktieren Sie den BYS Cosmetics Kundendienst. Vielen Dank.
+If your bank declines your card, please contact your bank to confirm that online and, if necessary, international payments are enabled. Thank you.|إذا رفض المصرف بطاقتكم، يرجى التواصل مع المسؤول عن حسابكم المصرفي للتأكد من تفعيل الدفع الإلكتروني والدولي عند الحاجة. شكراً لكم.|Wenn Ihre Bank die Karte ablehnt, wenden Sie sich bitte an Ihre Bank, um Online- und gegebenenfalls Auslandszahlungen freischalten zu lassen. Vielen Dank.
+If PayPal declines your payment, please check your PayPal account or contact PayPal support. Thank you.|إذا رفض PayPal عملية الدفع، يرجى التحقق من حسابكم أو التواصل مع دعم PayPal. شكراً لكم.|Wenn PayPal die Zahlung ablehnt, prüfen Sie bitte Ihr PayPal-Konto oder kontaktieren Sie den PayPal-Support. Vielen Dank.
+Continue to secure payment|المتابعة إلى الدفع الآمن|Weiter zur sicheren Zahlung
+Preparing secure payment…|جارٍ تجهيز الدفع الآمن…|Sichere Zahlung wird vorbereitet…
+Contact BYS Cosmetics support|التواصل مع خدمة عملاء BYS Cosmetics|BYS Cosmetics Kundendienst kontaktieren
+Payment was not confirmed. Please contact support before paying again.|لم يتم تأكيد الدفع. يرجى التواصل مع الدعم قبل إعادة الدفع.|Die Zahlung wurde nicht bestätigt. Bitte kontaktieren Sie den Support, bevor Sie erneut bezahlen.
 Special discounts for non-customer accounts; all products. USD thresholds. Extra offers apply afterwards.|حسومات خاصة لكل الحسابات عدا الزبون العادي، لكل المنتجات. الحدود بالدولار ويطبق العرض الإضافي بعدها.|Sonderrabatte für alle Nicht-Kundenkonten und Produkte. USD-Grenzen, Zusatzangebote danach.
 From (USD)|من مبلغ (دولار)|Von (USD)
 To (USD)|إلى مبلغ (دولار)|Bis (USD)

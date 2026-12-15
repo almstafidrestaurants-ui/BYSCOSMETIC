@@ -343,7 +343,10 @@ function chooseMoney(code){
 }
 moneyChoice.onchange=()=>chooseMoney(moneyChoice.value);
 window.addEventListener("online",()=>{if(rateError&&!rateFor(priceMarket)){rateError=false;updateMoneyPicker()}});
+const blackFridayCategory={name:"Black Friday",image:"images/categories/black-friday.svg"};
+function storeCategories(){return [blackFridayCategory,...CATEGORIES];}
 function matchesCatalogCategory(product, name) {
+    if(name==="Black Friday")return BYS_SALES.offerApplies(product.id);
     return categoryOf(product) === name || (name === "Offers" && oldPriceOf(product) !== null);
 }
 // معرفة تصنيف المنتج من اسمه (توزيع مبدئي قابل للتعديل)
@@ -659,6 +662,7 @@ function productCard(product, showcase = false) {
             <span class="product-brand">${escapeHtml(product.brand)}</span>
             <div class="product-title">${escapeHtml(product.name)}</div>
             ${unit ? `<p class="product-unit">${escapeHtml(unit)}</p>` : ""}
+            ${BYS_SALES.offerApplies(product.id)?`<span class="black-friday-tag" dir="ltr">Black Friday · −${BYS_SALES.activeOffer()}% ${localText("extra","إضافي","extra")}</span>`:""}
             ${productEditLink(product)}
             <div class="product-bottom">
                 <span class="${available ? "price" : "unavailable"}">${priceDisplay(product)}</span>
@@ -669,7 +673,7 @@ function productCard(product, showcase = false) {
 }
 
 function renderHome() {
-    const categories = CATEGORIES.map(categoryCard).join("");
+    const categories = storeCategories().map(categoryCard).join("");
     const allCategoriesCard = (action) => `
         <button type="button" class="category-item all-categories-item" ${action}>
             <img src="images/ui/all-categories.svg" alt="" width="80" height="80">
@@ -692,7 +696,7 @@ if (window.lucide) {
     // قوائم العرض مؤقتة حتى يحدد المدير الأكثر مبيعاً والجديد فعلاً
     $("#bestProducts").innerHTML = PRODUCTS.slice(0, 8).map((product) => productCard(product, true)).join("");
     $("#newProducts").innerHTML = PRODUCTS.slice(-8).map((product) => productCard(product, true)).join("");
-    $("#categoryShowcases").innerHTML = CATEGORIES.map(category => {
+    $("#categoryShowcases").innerHTML = storeCategories().map(category => {
         const products = PRODUCTS.filter(product => matchesCatalogCategory(product, category.name)).slice(0, 8);
         if (!products.length) return "";
         return `<section class="category-showcase"><div class="section-heading"><h2>${escapeHtml(category.name)}</h2><button data-category="${escapeHtml(category.name)}">View All <span>›</span></button></div><div class="product-grid home-products">${products.map(product => productCard(product, true)).join("")}</div></section>`;
@@ -709,7 +713,7 @@ if (window.lucide) {
 
 function renderProducts() {
     $("#addCatalogProduct").hidden = !canEditCatalog || !CATEGORIES.some(item => item.name === activeFilter);
-    const filters = ["All", ...CATEGORIES.map((category) => category.name)];
+    const filters = ["All", ...storeCategories().map((category) => category.name)];
     $("#filterBar").innerHTML = filters.map((name) => `
         <button class="${activeFilter === name ? "active" : ""}" data-filter="${escapeHtml(name)}">${escapeHtml(name)}</button>
     `).join("");
@@ -801,18 +805,101 @@ function finishRequest(signature) {
     }
 }
 
-// Only methods with an active integration and a verified country/currency
-// combination may be listed. The existing manual Whish flow is local to LB.
+// Whish remains local. Online choices are visible but never operational without
+// a fresh admin setting AND positive authenticated server availability.
 function availablePaymentMethods(country, currency) {
-    if (country === "LB" && currency === "USD") return ["Whish"];
-    return [];
+    return [...(country === "LB" && currency === "USD" ? ["Whish"] : []),"Card","PayPal"];
 }
 function paymentMethodsMarkup(country, currency) {
-    const methods = availablePaymentMethods(country, currency);
-    if (!methods.length) return '<p class="payment-intro" role="status">No payment method is currently available for this country.</p>';
-    return methods.map(method => method === "Whish"
-        ? '<button class="payment-method" data-payment="Whish" type="button" aria-pressed="false"><span class="payment-mark">W</span><span class="payment-label">Whish<small>Manual transfer</small></span><span class="payment-chevron" aria-hidden="true">›</span></button>'
-        : '').join("");
+    return availablePaymentMethods(country,currency).map(method => {
+        const labels={Whish:["W","Whish","Manual transfer"],Card:["VISA","Visa / Mastercard","Check payment availability"],PayPal:["PP","PayPal","Check payment availability"]};
+        const [mark,name,detail]=labels[method];
+        return `<button class="payment-method" data-payment="${method}" type="button" aria-pressed="false"><span class="payment-mark payment-mark-${method.toLowerCase()}" aria-hidden="true">${mark}</span><span class="payment-label"><span dir="auto">${name}</span><small>${detail}</small></span><span class="payment-chevron" aria-hidden="true">›</span></button>`;
+    }).join("");
+}
+function onlinePaymentAllowed(settings,method){
+    return settings?.version===1&&(method==="Card"?settings.cardEnabled===true:method==="PayPal"&&settings.paypalEnabled===true);
+}
+function safeOnlineCheckoutUrl(value,method){
+    try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port)return null;
+        const allowed=method==="Card"?u.hostname==="checkout.revolut.com"&&u.pathname.startsWith("/payment-link/"):method==="PayPal"&&u.hostname==="www.paypal.com"&&u.pathname==="/checkoutnow";
+        return allowed?u.href:null;
+    }catch{return null;}
+}
+function validPaymentId(id){return typeof id==="string"&&/^[A-Za-z0-9_-]{16,128}$/.test(id);}
+function returnedPaymentId(){
+    const id=new URLSearchParams(location.search).get("bysPayment");if(validPaymentId(id))return id;
+    try{const pending=JSON.parse(sessionStorage.getItem("bys-online-payment"));if(firebaseAccount?.user?.uid===pending?.uid&&validPaymentId(pending?.id))return pending.id;}catch{}
+    return null;
+}
+let checkingReturnedPayment=false;
+async function checkReturnedPayment(user){
+    const id=returnedPaymentId();if(!id||checkingReturnedPayment||!user||!isVerifiedUser(user)||canEditCatalog)return;
+    checkingReturnedPayment=true;showView("cart",false);
+    const receipt=$("#cartOrderReceipt");receipt.hidden=false;receipt.textContent="Checking payment status…";
+    const current=()=>firebaseAccount.user===user&&returnedPaymentId()===id;
+    try{
+        const result=await storeData.onlinePaymentStatus({paymentId:id});if(!current())return;
+        if(result?.paymentId!==id)throw new Error("Invalid payment status");
+        if(result.status==="paid"&&typeof result.orderId==="string"&&result.orderId&&Number.isSafeInteger(result.total)&&result.total>0&&typeof result.currency==="string"){
+            let pending;try{pending=JSON.parse(sessionStorage.getItem("bys-online-payment"));}catch{}
+            if(pending?.id===id&&pending.uid===user.uid&&pending.total===result.total&&pending.currency===result.currency&&pending.country===countryCode&&JSON.stringify(pending.lines)===JSON.stringify(currentInvoiceLines())){
+                for(const line of pending.lines)delete cart[line.id];try{save("bys-cart",cart);}catch{}renderCart();
+            }
+            if(pending?.id===id&&pending.uid===user.uid){try{sessionStorage.removeItem("bys-online-payment");}catch{}}
+            const url=new URL(location.href);url.searchParams.delete("bysPayment");try{history.replaceState(history.state,"",url);}catch{}
+            receipt.replaceChildren();const heading=document.createElement("strong");heading.textContent="Payment confirmed by the server.";const number=document.createElement("p");number.textContent="Order number: "+result.orderId;receipt.append(heading,number);
+        }else if(result.status==="failed"||result.status==="cancelled"){
+            receipt.replaceChildren();const message=document.createElement("p");message.textContent="Payment was not completed. Your cart has been kept.";receipt.append(message);
+            if(result.reason==="card_declined"){const advice=document.createElement("p");advice.textContent=paymentCardAdvice;receipt.append(advice);}
+            if(result.reason==="paypal_declined"){const advice=document.createElement("p");advice.textContent=paymentPayPalAdvice;receipt.append(advice);}
+            try{const pending=JSON.parse(sessionStorage.getItem("bys-online-payment"));if(pending?.id===id&&pending.uid===user.uid)sessionStorage.removeItem("bys-online-payment");}catch{}
+            const url=new URL(location.href);url.searchParams.delete("bysPayment");try{history.replaceState(history.state,"",url);}catch{}
+        }else throw new Error("Payment not confirmed");
+    }catch{if(current()){receipt.textContent="Payment was not confirmed. Please contact support before paying again.";const retry=document.createElement("button");retry.type="button";retry.className="checkout";retry.textContent="Check payment status again";retry.addEventListener("click",()=>checkReturnedPayment(user));receipt.append(retry);}}
+    finally{checkingReturnedPayment=false;}
+}
+function invoiceStillCurrent(state){
+    return invoiceState===state&&firebaseAccount.user===state.user&&countryCode===state.country&&priceMarket===state.country&&state.language===(document.documentElement.lang||"en")&&JSON.stringify(currentInvoiceLines())===JSON.stringify(state.lines);
+}
+const paymentUnavailableText="Online payment is currently unavailable. Please try again later or contact BYS Cosmetics support. Thank you.";
+const paymentCardAdvice="If your bank declines your card, please contact your bank to confirm that online and, if necessary, international payments are enabled. Thank you.";
+const paymentPayPalAdvice="If PayPal declines your payment, please check your PayPal account or contact PayPal support. Thank you.";
+function onlinePaymentNotice(panel,method,message=paymentUnavailableText){
+    panel.replaceChildren();const p=document.createElement("p");p.textContent=message;panel.append(p);
+    const advice=document.createElement("p");advice.textContent=method==="Card"?paymentCardAdvice:paymentPayPalAdvice;panel.append(advice);
+    const link=document.createElement("a");link.href="mailto:cosmetic@bysgroups.com";link.textContent="Contact BYS Cosmetics support";panel.append(link);
+}
+async function selectOnlinePayment(state,method){
+    if(orderSaving||!invoiceStillCurrent(state))return;
+    const panel=$("#paymentSelection");panel.hidden=false;
+    if(returnedPaymentId()){onlinePaymentNotice(panel,method,"Payment was not confirmed. Please contact support before paying again.");return;}
+    panel.textContent="Checking payment availability…";
+    const token={};state.paymentSelectionToken=token;
+    const current=()=>invoiceStillCurrent(state)&&state.paymentSelectionToken===token&&panel.isConnected;
+    try{
+        const settings=await storeData.readPaymentSettings();if(!current())return;
+        if(!onlinePaymentAllowed(settings,method)||state.q.total<=0){onlinePaymentNotice(panel,method);return;}
+        const payload={method,country:state.country,currency:state.q.currency};
+        const result=await storeData.onlinePaymentAvailability(payload);if(!current())return;
+        if(result?.available!==true||result.method!==method||result.country!==payload.country||result.currency!==payload.currency){onlinePaymentNotice(panel,method);return;}
+        panel.replaceChildren();const submit=document.createElement("button");submit.type="button";submit.className="checkout";submit.textContent="Continue to secure payment";panel.append(submit);
+        const status=document.createElement("p");status.setAttribute("role","status");panel.append(status);
+        submit.addEventListener("click",async()=>{
+            if(orderSaving||!current())return;orderSaving=true;submit.disabled=true;status.textContent="Preparing secure payment…";
+            try{
+                // Backend must re-quote, check settings, enforce idempotency and confirm settlement itself.
+                const result=await storeData.startOnlinePayment({...payload,lines:state.lines,language:state.language,expectedTotal:state.q.total,quoteHash:state.q.quoteHash,key:requestKey(JSON.stringify([state.signature,method,state.q.quoteHash]))});
+                if(!current())return;
+                const url=safeOnlineCheckoutUrl(result?.checkoutUrl,method);
+                if(result?.method!==method||!url||!validPaymentId(result.paymentId)){onlinePaymentNotice(panel,method,"Payment was not confirmed. Please contact support before paying again.");return;}
+                try{sessionStorage.setItem("bys-online-payment",JSON.stringify({id:result.paymentId,uid:state.user.uid,lines:state.lines,country:state.country,currency:state.q.currency,total:state.q.total}));}catch{}
+                location.assign(url);
+            }catch(error){if(current())onlinePaymentNotice(panel,method,error.status===409?"Prices changed. Review the invoice again.":"Payment was not confirmed. Please contact support before paying again.");}
+            finally{orderSaving=false;}
+        });
+    }catch{if(current())onlinePaymentNotice(panel,method);}
+    finally{if(current())panel.scrollIntoView({behavior:"smooth",block:"nearest"});}
 }
 function orderPaymentError(error) {
     if (error?.status === 409) return "Prices or account details have changed. Review your cart before trying again.";
@@ -846,11 +933,20 @@ async function openInvoicePreview(button){
     preview.textContent=(invoiceLabels[language]||invoiceLabels.en)[18];
     try{const q=await storeData.quoteOrder({country,lines,language,expectedTotal:0,key:""});if(!q.quoteHash||!Array.isArray(q.items))throw new Error("Invalid quote");
         if(!panel.isConnected||firebaseAccount.user!==user||countryCode!==country||language!==(document.documentElement.lang||"en")||JSON.stringify(currentInvoiceLines())!==JSON.stringify(lines))return;
+        if(BYS_SALES.isSelectedOffer()){
+            const estimate=consultantCartPricing(PRODUCTS.filter(p=>cart[p.id]>0));
+            if(q.currency!==estimate.currency||q.total!==estimate.total||q.offerDiscount!==estimate.offerDiscount){preview.textContent=localText("Black Friday offer could not be verified by the order server. Please contact support.","تعذّر تأكيد عرض Black Friday من خادم الطلبات. يرجى التواصل مع الدعم.","Black Friday-Angebot konnte nicht vom Bestellserver bestätigt werden. Bitte den Support kontaktieren.");return;}
+        }
         invoiceState={user,country,language,lines,signature,q};preview.innerHTML=invoiceFormat(q).html;panel.querySelector(".payment-method-list").hidden=false;panel.scrollIntoView({behavior:"smooth",block:"nearest"});
     }catch(e){preview.textContent=localText("Could not load the confirmed order. Try again.","تعذّر تحميل الفاتورة من الخادم. أعد المحاولة.","Bestellung konnte nicht geladen werden. Erneut versuchen.");}finally{button.disabled=false;}
 }
 async function confirmInvoice(button){
-    const state=invoiceState;if(!state||orderSaving||button.dataset.payment!=="Whish"||!availablePaymentMethods(state.country,state.q.currency).includes("Whish"))return;
+    const state=invoiceState,method=button.dataset.payment;if(!state||orderSaving||!availablePaymentMethods(state.country,state.q.currency).includes(method))return;
+    if(!invoiceStillCurrent(state)){invoiceState=null;renderCart();return;}
+    if(returnedPaymentId()){checkReturnedPayment(state.user);return;}
+    document.querySelectorAll("#paymentOptions [data-payment]").forEach(b=>{const selected=b===button;b.setAttribute("aria-pressed",String(selected));b.classList.toggle("is-selected",selected);});
+    if(method!=="Whish")return selectOnlinePayment(state,method);
+    state.paymentSelectionToken=null;
     const {user,country,language,lines,signature,q}=state;
     if(firebaseAccount.user!==user||country!==countryCode||priceMarket!==country||language!==(document.documentElement.lang||"en")||JSON.stringify(lines)!==JSON.stringify(currentInvoiceLines())){invoiceState=null;renderCart();return;}
     const panel=$("#paymentSelection"),f=invoiceFormat(q);panel.hidden=false;panel.innerHTML=`<button type="button" class="checkout" id="submitWhishOrder">${f.l[16]}</button><p role="status" id="whishOrderStatus"></p>`;
@@ -973,14 +1069,15 @@ const profileForm = $("#customerProfileForm");
 const registrationChoices = $("#registrationChoices");
 const registrationRoles = { customer: "Customer", consultant: "Consultant", merchant: "Wholesale" };
 const consultantNoticeRoles = new Map([
-    ["consultant", "Consultant"],
-    ["team-leader", "Team Leader"],
+    ["executive-director", "Executive Director"],
     ["zone-manager", "Zone Manager"],
+    ["sales-manager", "Sales Manager"],
     ["sales-coordinator", "Sales Coordinator"],
-    ["sales-manager", "Sales Manager"]
+    ["team-leader", "Team Leader"],
+    ["consultant", "Consultant"]
 ]);
 
-const CONSULTANT_PREFIXES = { "consultant": "S", "team-leader": "ST", "zone-manager": "STZ", "sales-coordinator": "SC", "sales-manager": "SM" };
+const CONSULTANT_PREFIXES = { "consultant": "S", "team-leader": "ST", "zone-manager": "STZ", "sales-coordinator": "SC", "sales-manager": "SM", "executive-director": "ED" };
 function consultantCodeFor(type, serial, country) {
     const prefix = CONSULTANT_PREFIXES[type];
     return prefix && /^[0-9]{6}$/.test(serial) && serial !== "000000" && /^[A-Z]{2}$/.test(country)
@@ -1974,12 +2071,12 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount(retryCount=0) {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=invoice20"+(retryCount?"&retry="+retryCount:"")));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=blackfriday22"+(retryCount?"&retry="+retryCount:"")));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        storeData.watchPricing((discount,offer)=>{try{BYS_SALES.setPolicies(discount,offer);if(currentView==="cart"&&!orderSaving)renderCart();}catch(e){console.warn("Invalid pricing policy",e);}},()=>{});
-        if (!applicationPreview) import("./admin.js?v=invoice20").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        storeData.watchPricing((discount,offer)=>{try{BYS_SALES.setPolicies(discount,offer);lastOfferRate=BYS_SALES.activeOffer();renderHome();renderProducts();renderFavorites();if(currentView==="cart"&&!orderSaving)renderCart();}catch(e){console.warn("Invalid pricing policy",e);}},()=>{});
+        if (!applicationPreview) import("./admin.js?v=blackfriday22").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -2032,6 +2129,7 @@ async function connectAccount(retryCount=0) {
                 if (currentView === "cart") renderCart();
                 if (!pendingRegistration && !socialSignInPending && !socialIntent?.profile && entryStage === "manual") fillCustomerProfile();
                 if (returnToCheckoutAfterProfile && profile.role && !profileIsComplete(profile)) openShippingProfile();
+                if(returnedPaymentId())checkReturnedPayment(user);
             } catch {
                 if (firebaseAccount.user === user) accountStatus.textContent = "Signed in. Your profile could not be loaded.";
             }
@@ -2319,7 +2417,7 @@ const BYS_HISTORY_KEY = "bysShopView";
 const applicationPreview = new URLSearchParams(location.search).get("view") === "application";
 const adminProductLink = new URLSearchParams(location.search).get("admin") === "products";
 const externalAccount=new URLSearchParams(location.search).get("account")==="1";
-const initialView = adminProductLink || externalAccount ? "account" : "home";
+const initialView = adminProductLink || externalAccount ? "account" : returnedPaymentId()?"cart":"home";
 if(externalAccount){
     const region=new URLSearchParams(location.search).get("region");
     if(!savedCountry && COUNTRIES.some(c=>c.code===region)) countryCode=region;
@@ -2369,6 +2467,7 @@ function showProduct(id) {
         ${product.unit?.trim() ? `<p class="product-unit">${escapeHtml(product.unit.trim())}</p>` : ""}
         ${productEditLink(product)}
         <p class="price">${priceDisplay(product)}</p>
+        ${BYS_SALES.offerApplies(product.id)?`<span class="black-friday-tag" dir="ltr">Black Friday · −${BYS_SALES.activeOffer()}% ${localText("extra","إضافي","extra")}</span>`:""}
         ${product.description ? `<p class="store-product-description" dir="auto">${escapeHtml(product.description)}</p>` : ""}
         ${canEditCatalog ? "" : `<button class="checkout" data-add="${escapeHtml(product.id)}" ${priceOf(product) === null ? "disabled" : ""}>Add to Bag</button>`}</div>
     </div>`;
@@ -2504,6 +2603,7 @@ function openSettingsOption(option) {
     }
     if(button.id==="reviewMarket") return chooseMoney(countryCode);
     if (button.id === "checkoutButton") {
+        if(returnedPaymentId()){if(firebaseAccount?.user)checkReturnedPayment(firebaseAccount.user);else showView("account");return;}
         if (canEditCatalog || orderSaving) return;
         if (!profileIsComplete()) {returnToCheckoutAfterProfile=true;showToast("Complete your account information first");if(signedInProfile.role)return openShippingProfile();return showView("account");}
         if(!isVerifiedUser(firebaseAccount?.user)){showToast("Verify your email before checkout");return showView("account");}
@@ -2572,6 +2672,7 @@ $("#app").classList.remove("hidden");
 renderAll();
 if (adminProductLink) $("#adminProductLinkStatus").hidden = false;
 showView(initialView, false);
+let lastOfferRate=BYS_SALES.activeOffer();
 connectAccount();
 setupAccountDeletion();
 
@@ -2591,3 +2692,11 @@ function updateHeaderGreeting() {
 }
 updateHeaderGreeting();
 window.setInterval(updateHeaderGreeting, 60000);
+window.setInterval(()=>{
+    const rate=BYS_SALES.activeOffer();
+    if(rate===lastOfferRate||orderSaving)return;
+    lastOfferRate=rate;
+    renderHome();renderProducts();renderFavorites();
+    if(currentView==="cart")renderCart();
+    if(currentView==="product"&&currentProductId)showProduct(currentProductId);
+},60000);

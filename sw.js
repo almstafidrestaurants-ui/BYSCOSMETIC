@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-invoice-v20";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=invoice20", "./edit-products-language.js?v=invoice20", "./admin.js?v=invoice20", "./style.css?v=aed14", "./script.js?v=invoice20", "./interface-language.js?v=invoice20", "./firebase-account.js?v=invoice20", "./catalog-products.js?v=aed14", "./images/ui/all-categories.svg", "./catalog.js?v=aed14", "./sale-pricing.js?v=invoice20", "./admin.css?v=invoice20", "./manifest.webmanifest",
+const CACHE_NAME = "bys-blackfriday-v22";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=blackfriday22", "./edit-products-language.js?v=blackfriday22", "./admin.js?v=blackfriday22", "./style.css?v=blackfriday22", "./script.js?v=blackfriday22", "./interface-language.js?v=blackfriday22", "./firebase-account.js?v=blackfriday22", "./catalog-products.js?v=aed14", "./images/ui/all-categories.svg", "./catalog.js?v=aed14", "./sale-pricing.js?v=blackfriday22", "./admin.css?v=blackfriday22", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",
@@ -16,6 +16,7 @@ const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-prod
   "./images/opening/opening-10.webp",
   "./images/categories/bundle.webp",
   "./images/categories/offers.webp",
+  "./images/categories/black-friday.svg",
   "./images/categories/glow-skin.png",
   "./images/categories/bbl-weight-gain.png",
   "./images/categories/hair-nails.png",

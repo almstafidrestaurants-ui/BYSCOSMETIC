@@ -2365,3 +2365,11 @@ body:has(#cartFeedback.visible) #openSupport {
 .header-actions #moneyChoice{width:72px}
 .header-top{flex-wrap:wrap}
 }
+
+/* Online payment choices: neutral text marks, no collection of card details. */
+#paymentOptions .payment-mark-card{background:#eef2ff;color:#183c83;font-weight:800;direction:ltr;}
+#paymentOptions .payment-mark-paypal{background:#eaf5ff;color:#003087;font-weight:800;direction:ltr;}
+#paymentOptions .payment-selection p{margin:0 0 10px;line-height:1.6;}
+#paymentOptions .payment-selection a{color:#20519a;text-decoration:underline;overflow-wrap:anywhere;}
+
+.black-friday-tag{display:inline-block;background:#202020;color:#fff;border-radius:5px;padding:4px 7px;font-size:11px;font-weight:700;margin:3px 0;align-self:flex-start}

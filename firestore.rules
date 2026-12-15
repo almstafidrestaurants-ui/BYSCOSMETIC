@@ -31,6 +31,16 @@ service cloud.firestore {
       allow get: if verified() && request.auth.uid == uid;
     }
 
+    // Public settings contain only switches, never provider secrets or payment status.
+    match /storeSettings/paymentSettings {
+      allow get: if true;
+      allow create, update: if admin()
+        && request.resource.data.keys().hasAll(['version','cardEnabled','paypalEnabled'])
+        && request.resource.data.keys().hasOnly(['version','cardEnabled','paypalEnabled'])
+        && request.resource.data.version == 1
+        && request.resource.data.cardEnabled is bool
+        && request.resource.data.paypalEnabled is bool;
+    }
     match /storeSettings/announcement {
       allow get: if true;
       allow create, update: if admin()
@@ -42,8 +52,14 @@ service cloud.firestore {
       allow get: if true;
       allow create, update: if admin()
         && request.resource.data.keys().hasAll(['version','enabled','percent','startDate','endDate'])
-        && request.resource.data.keys().hasOnly(['version','enabled','percent','startDate','endDate'])
-        && request.resource.data.version == 1 && request.resource.data.enabled is bool
+        && ((request.resource.data.version == 1 && request.resource.data.keys().hasOnly(['version','enabled','percent','startDate','endDate']))
+          || (request.resource.data.version == 2 && request.resource.data.keys().hasOnly(['version','enabled','percent','startDate','endDate','scope','productIds'])
+            && request.resource.data.keys().hasAll(['scope','productIds'])
+            && request.resource.data.scope in ['all','selected']
+            && request.resource.data.productIds is list && request.resource.data.productIds.size() <= 2000
+            && ((request.resource.data.scope == 'all' && request.resource.data.productIds.size() == 0)
+              || (request.resource.data.scope == 'selected' && (!request.resource.data.enabled || request.resource.data.productIds.size() > 0)))))
+        && request.resource.data.enabled is bool
         && request.resource.data.percent is int && request.resource.data.percent >= 0 && request.resource.data.percent <= 100
         && request.resource.data.startDate is int && request.resource.data.endDate is int
         && ((!request.resource.data.enabled && request.resource.data.startDate == 0 && request.resource.data.endDate == 0)
@@ -89,7 +105,7 @@ service cloud.firestore {
 
     function section(p) { return p.role == 'consultant' ? p.consultantType : p.role; }
     function prefix(t) {
-      return t == 'customer' ? 'C' : t == 'merchant' ? 'W' : t == 'consultant' ? 'S' : t == 'team-leader' ? 'ST' : t == 'zone-manager' ? 'STZ' : t == 'sales-coordinator' ? 'SC' : t == 'sales-manager' ? 'SM' : 'INVALID';
+      return t == 'customer' ? 'C' : t == 'merchant' ? 'W' : t == 'consultant' ? 'S' : t == 'team-leader' ? 'ST' : t == 'zone-manager' ? 'STZ' : t == 'sales-coordinator' ? 'SC' : t == 'sales-manager' ? 'SM' : t == 'executive-director' ? 'ED' : 'INVALID';
     }
     function validCode(p) {
       return p.sequenceNumber is int && p.sequenceNumber >= 100000 && p.sequenceNumber <= 999999
@@ -159,7 +175,7 @@ service cloud.firestore {
            || (p.role == 'merchant' && p.keys().hasOnly(common.concat(['businessName','businessAddress','businessType'])) &&
                bounded(p.businessName,1,100) && bounded(p.businessAddress,8,300) && bounded(p.businessType,1,100))
            || (p.role == 'consultant' && p.keys().hasOnly(common.concat(['consultantType','consultantCode','address','specialization','experienceYears','previousCompany','responsiblePersonCode'])) &&
-               p.consultantType in ['consultant','team-leader','zone-manager','sales-coordinator','sales-manager']
+               p.consultantType in ['consultant','team-leader','zone-manager','sales-coordinator','sales-manager','executive-director']
                && bounded(p.address,8,300) && bounded(p.specialization,1,100) && bounded(p.previousCompany,1,100)
                && bounded(p.responsiblePersonCode,1,60) && p.experienceYears is string && p.experienceYears.matches('^([0-9]{1,2}|100)$')));
       }

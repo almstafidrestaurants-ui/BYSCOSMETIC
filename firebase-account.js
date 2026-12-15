@@ -15,7 +15,7 @@ const app = initializeApp({
 const auth = getAuth(app);
 const db = getFirestore(app);
 const profileDoc = user => doc(db, "profiles", user.uid);
-const prefixes = { customer:"C", merchant:"W", consultant:"S", "team-leader":"ST", "zone-manager":"STZ", "sales-coordinator":"SC", "sales-manager":"SM" };
+const prefixes = { customer:"C", merchant:"W", consultant:"S", "team-leader":"ST", "zone-manager":"STZ", "sales-coordinator":"SC", "sales-manager":"SM", "executive-director":"ED" };
 const codeSection = p => p.role === "consultant" ? p.consultantType : p.role;
 const codePrefix = section => { if (!Object.hasOwn(prefixes, section)) throw new Error("Invalid registration section"); return prefixes[section]; };
 
@@ -138,6 +138,7 @@ const overrides = collection(db, "productOverrides");
 const announcement = doc(db, "storeSettings", "announcement");
 const offerDraft=doc(db,"storeSettings","weekendOfferDraft");
 const discountDraft=doc(db,"storeSettings","consultantDiscountDraft");
+const paymentSettings=doc(db,"storeSettings","paymentSettings");
 const documents = snapshot => snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
 
 export const storeData = {
@@ -152,6 +153,11 @@ export const storeData = {
     saveOfferDraft: policy=>setDoc(offerDraft,policy),
     readDiscountDraft: async()=> (await getDocFromServer(discountDraft)).data()||null,
     saveDiscountDraft: policy=>setDoc(discountDraft,policy),
+    readPaymentSettings: async()=> (await getDocFromServer(paymentSettings)).data()||null,
+    savePaymentSettings: policy=>setDoc(paymentSettings,policy),
+    onlinePaymentAvailability: async data=>{const user=auth.currentUser;if(!user)throw new Error("Sign in");return verificationRequest("payments-v1/availability",data,user);},
+    onlinePaymentStatus: async data=>{const user=auth.currentUser;if(!user)throw new Error("Sign in");return verificationRequest("payments-v1/status",data,user);},
+    startOnlinePayment: async data=>{const user=auth.currentUser;if(!user)throw new Error("Sign in");return verificationRequest("payments-v1/start",data,user);},
     saveProductPrices: (id,values,fallback)=>runTransaction(db,async tx=>{
         const ref=doc(overrides,id),snap=await tx.get(ref);
         const current=snap.data()||{};
