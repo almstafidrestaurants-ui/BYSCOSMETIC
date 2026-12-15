@@ -1932,11 +1932,11 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount(retryCount=0) {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=weekend18"+(retryCount?"&retry="+retryCount:"")));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=admin19"+(retryCount?"&retry="+retryCount:"")));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=weekend18").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=admin19").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,

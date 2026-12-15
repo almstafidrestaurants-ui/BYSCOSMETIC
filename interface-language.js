@@ -1,5 +1,30 @@
 (() => {
     const labels = new Map(`
+New registrations|الحسابات المسجلة حديثاً|Neue Registrierungen
+Extra offer|عرض إضافي|Zusatzangebot
+Edit discounts|تعديل الحسومات|Rabatte bearbeiten
+Edit prices|تعديل الأسعار|Preise bearbeiten
+Edit product details|تعديل بيانات المنتج|Produktdetails bearbeiten
+Save prices|حفظ الأسعار|Preise speichern
+Consultant discount rules|قواعد حسم المستشار|Rabattregeln für Berater
+Tier brands: Loofah, Mega, Jomeer, Lumera. Thresholds are in USD; other currencies keep the existing rule. Fixed brands: Magic Aura, Loreve, Medicube.|ماركات الحسم حسب الشرائح: Loofah وMega وJomeer وLumera. الحدود بالدولار؛ تبقى قاعدة العملات الأخرى كما هي. ماركات الحسم الثابت: Magic Aura وLoreve وMedicube.|Staffelmarken: Loofah, Mega, Jomeer, Lumera. Grenzen in USD; andere Währungen bleiben unverändert. Feste Rabatte: Magic Aura, Loreve, Medicube.
+First tier maximum (USD)|الحد الأعلى للشريحة الأولى (دولار)|Obergrenze der ersten Stufe (USD)
+First tier discount (%)|حسم الشريحة الأولى (%)|Rabatt der ersten Stufe (%)
+Second tier maximum (USD)|الحد الأعلى للشريحة الثانية (دولار)|Obergrenze der zweiten Stufe (USD)
+Second tier discount (%)|حسم الشريحة الثانية (%)|Rabatt der zweiten Stufe (%)
+Above second threshold (%)|الحسم فوق الحد الثاني (%)|Rabatt oberhalb der zweiten Grenze (%)
+Fixed brand discount (%)|حسم الماركات الثابت (%)|Fester Markenrabatt (%)
+Save discount draft|حفظ مسودة الحسومات|Rabattentwurf speichern
+Enter valid discount thresholds and percentages.|أدخل حدوداً ونسب حسم صحيحة.|Gültige Rabattgrenzen und Prozentsätze eingeben.
+Loading discount draft…|جارٍ تحميل مسودة الحسومات…|Rabattentwurf wird geladen…
+Could not load discount draft.|تعذّر تحميل مسودة الحسومات.|Rabattentwurf konnte nicht geladen werden.
+Discount draft saved. Not live.|تم حفظ مسودة الحسومات، غير مفعّلة.|Rabattentwurf gespeichert, nicht aktiv.
+Could not save discount draft.|تعذّر حفظ مسودة الحسومات.|Rabattentwurf konnte nicht gespeichert werden.
+New registrations default to the last seven days, Beirut time. Accounts without a recorded registration date appear only in All accounts.|تعرض الحسابات الجديدة خلال آخر سبعة أيام افتراضياً بتوقيت بيروت. الحسابات دون تاريخ تسجيل تظهر في جميع الحسابات فقط.|Standardmäßig die letzten sieben Tage in Beiruter Zeit. Konten ohne Registrierungsdatum erscheinen nur unter Alle Konten.
+Enter a valid date range.|أدخل نطاق تاريخ صحيحاً.|Gültigen Zeitraum eingeben.
+Loading accounts…|جارٍ تحميل الحسابات…|Konten werden geladen…
+Could not load accounts.|تعذّر تحميل الحسابات.|Konten konnten nicht geladen werden.
+
 Refresh accounts|تحديث الحسابات|Konten aktualisieren
 Other accounts|حسابات أخرى|Andere Konten
 No accounts|لا توجد حسابات|Keine Konten

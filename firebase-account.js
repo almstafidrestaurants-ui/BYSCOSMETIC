@@ -137,6 +137,7 @@ const orders = collection(db, "orders");
 const overrides = collection(db, "productOverrides");
 const announcement = doc(db, "storeSettings", "announcement");
 const offerDraft=doc(db,"storeSettings","weekendOfferDraft");
+const discountDraft=doc(db,"storeSettings","consultantDiscountDraft");
 const documents = snapshot => snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
 
 export const storeData = {
@@ -149,6 +150,17 @@ export const storeData = {
     saveAnnouncement: text => setDoc(announcement, { text }),
     readOfferDraft: async()=> (await getDocFromServer(offerDraft)).data()||null,
     saveOfferDraft: policy=>setDoc(offerDraft,policy),
+    readDiscountDraft: async()=> (await getDocFromServer(discountDraft)).data()||null,
+    saveDiscountDraft: policy=>setDoc(discountDraft,policy),
+    saveProductPrices: (id,values,fallback)=>runTransaction(db,async tx=>{
+        const ref=doc(overrides,id),snap=await tx.get(ref);
+        const current=snap.data()||{};
+        tx.set(ref,{...values,...(typeof current.image==="string"?{}:{image:fallback.image}),...(typeof current.description==="string"?{}:{description:fallback.description})},{merge:true});
+    }),
+    saveProductDetails: (id,values,fallback)=>runTransaction(db,async tx=>{
+        const ref=doc(overrides,id),snap=await tx.get(ref),current=snap.data()||{};
+        tx.set(ref,{...values,...(current.prices?{}:{prices:fallback.prices}),...(current.oldPrices||current.prices?{}:{oldPrices:fallback.oldPrices})},{merge:true});
+    }),
     saveProduct: (id, values, create = false) => setDoc(doc(overrides, id), {
         ...values, ...(create ? { createdAt: serverTimestamp() } : {})
     }, { merge: true }),

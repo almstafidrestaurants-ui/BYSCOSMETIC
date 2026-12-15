@@ -223,3 +223,9 @@ button.admin-catalog-action:focus-visible { outline: 2px solid #792141; outline-
 .admin-people-list td,.admin-people-list th {padding:8px 4px;text-align:start;border-bottom:1px solid #e7d5dc;overflow-wrap:anywhere;}
 .admin-people-list td button {max-width:100%;white-space:normal;overflow-wrap:anywhere;}
 .admin-people-list h3 {margin:12px 0 4px;}
+
+.admin-tabs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:.5rem;}
+.admin-tabs button{white-space:normal;line-height:1.35;}
+.bys-admin [data-panel]>h3{margin:.2rem 0 .8rem;}
+.admin-discount-tiers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .65rem;}
+@media(max-width:360px){.admin-discount-tiers{grid-template-columns:1fr;}.admin-tabs{grid-template-columns:repeat(2,minmax(0,1fr));}}
