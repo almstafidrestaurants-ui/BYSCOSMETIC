@@ -38,6 +38,18 @@ service cloud.firestore {
         && request.resource.data.text is string && request.resource.data.text.size() <= 240;
     }
 
+    match /storeSettings/weekendOfferDraft {
+      allow get: if admin();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasAll(['version','enabled','percent','startDate','endDate'])
+        && request.resource.data.keys().hasOnly(['version','enabled','percent','startDate','endDate'])
+        && request.resource.data.version == 1 && request.resource.data.enabled is bool
+        && request.resource.data.percent is int && request.resource.data.percent >= 0 && request.resource.data.percent <= 100
+        && request.resource.data.startDate is int && request.resource.data.endDate is int
+        && ((!request.resource.data.enabled && request.resource.data.startDate == 0 && request.resource.data.endDate == 0)
+          || (request.resource.data.startDate >= 20000101 && request.resource.data.endDate <= 20991231 && request.resource.data.startDate <= request.resource.data.endDate))
+        && (!request.resource.data.enabled || request.resource.data.percent > 0);
+    }
     match /productOverrides/{id} {
       allow read: if true;
       allow create, update: if admin()
@@ -123,7 +135,7 @@ service cloud.firestore {
       function isOwner() { return request.auth != null && request.auth.uid == uid; }
       function bounded(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
       function full(p) {
-        let common = ['role','fullName','email','phone','country','governorate','accountCode','sequenceNumber','discountRate','registrationMode'];
+        let common = ['role','fullName','email','phone','country','governorate','accountCode','sequenceNumber','discountRate','registrationMode','registeredAt'];
         return ((verified() && p.email == request.auth.token.email) ||
           (request.auth.token.get('phone_number','') != '' && p.email == '' && p.phone == request.auth.token.phone_number))
           && bounded(p.fullName,3,100) && p.phone is string && p.phone.matches('^[+]?[0-9]{4,20}$')
@@ -140,7 +152,9 @@ service cloud.firestore {
       function unchanged(p, old) {
         return p.role == old.role && p.country == old.country
           && p.get('consultantType','') == old.get('consultantType','')
-          && p.get('discountRate',-1) == old.get('discountRate',-1);
+          && p.get('discountRate',-1) == old.get('discountRate',-1)
+          && p.get('registeredAt',null) == old.get('registeredAt',null)
+          && (('registeredAt' in p) == ('registeredAt' in old));
       }
       function sameCode(p, old) {
         return p.get('accountCode','') == old.get('accountCode','')
@@ -150,7 +164,7 @@ service cloud.firestore {
       allow get: if isOwner() || admin();
       allow list: if admin();
       allow delete: if isOwner();
-      allow create: if isOwner() && verified() && full(request.resource.data) && !('discountRate' in request.resource.data) && allocated(request.resource.data,uid);
+      allow create: if isOwner() && verified() && full(request.resource.data) && !('discountRate' in request.resource.data) && (!('registeredAt' in request.resource.data) || request.resource.data.registeredAt == request.time) && allocated(request.resource.data,uid);
       allow update: if (isOwner() && full(request.resource.data) && unchanged(request.resource.data,resource.data)
         && ((('accountCode' in resource.data || 'consultantCode' in resource.data) && sameCode(request.resource.data,resource.data))
            || (!('accountCode' in resource.data) && !('consultantCode' in resource.data) && allocated(request.resource.data,uid))))

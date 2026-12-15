@@ -50,6 +50,10 @@ const BYS_SALES = (() => {
         });
         return format.format(value / scale);
     }
-    return { currencies, calculate, money, isDiscountConsultant, tierRate };
+    function validDate(n){if(!Number.isInteger(n)||n<20000101||n>20991231)return false;const s=String(n),iso=s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6);const d=new Date(iso+"T00:00:00Z");return Number.isFinite(+d)&&d.toISOString().slice(0,10)===iso;}
+    function validateOffer(p){if(!p||p.version!==1||typeof p.enabled!=="boolean"||!Number.isInteger(p.percent)||p.percent<0||p.percent>100|| (p.enabled&&p.percent===0)||!((!p.enabled&&p.startDate===0&&p.endDate===0)||(validDate(p.startDate)&&validDate(p.endDate)&&p.startDate<=p.endDate)))throw new Error("Invalid offer");return {version:1,enabled:p.enabled,percent:p.percent,startDate:p.startDate,endDate:p.endDate};}
+    function extraDiscount(net,percent){if(!Number.isSafeInteger(net)||net<0||!Number.isInteger(percent)||percent<0||percent>100)throw new Error("Invalid amount");return Math.min(net,Math.round(net*percent/100));}
+    // Preview only. Live calculate() deliberately remains unchanged until server supports offer.
+    return { currencies, calculate, money, isDiscountConsultant, tierRate,validateOffer,extraDiscount };
 })();
 if (typeof module !== "undefined") module.exports = BYS_SALES;

@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-google-v16";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=google16", "./edit-products-language.js?v=aed14", "./admin.js?v=aed14", "./style.css?v=aed14", "./script.js?v=google16", "./interface-language.js?v=google16", "./firebase-account.js?v=google16", "./catalog-products.js?v=aed14", "./images/ui/all-categories.svg", "./catalog.js?v=aed14", "./sale-pricing.js?v=aed14", "./admin.css?v=labels5", "./manifest.webmanifest",
+const CACHE_NAME = "bys-weekend-v18";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=weekend18", "./edit-products-language.js?v=aed14", "./admin.js?v=weekend18", "./style.css?v=aed14", "./script.js?v=weekend18", "./interface-language.js?v=weekend18", "./firebase-account.js?v=weekend18", "./catalog-products.js?v=aed14", "./images/ui/all-categories.svg", "./catalog.js?v=aed14", "./sale-pricing.js?v=weekend18", "./admin.css?v=weekend18", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",

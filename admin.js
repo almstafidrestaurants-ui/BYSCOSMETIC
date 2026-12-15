@@ -1,4 +1,7 @@
 const roleNames = { customer: "زبائن", consultant: "مستشارات", merchant: "جملة" };
+const accountSections = {customer:"Customer",consultant:"Consultant","team-leader":"Team Leader","sales-manager":"Sales Manager","sales-coordinator":"Sales Coordinator","zone-manager":"Zone Manager",merchant:"Wholesale",other:"Other accounts"};
+const sectionOf = p => { const k=p.role === "consultant" ? p.consultantType : p.role; return Object.hasOwn(accountSections,k)?k:"other"; };
+const registrationTime = p => { const d=p.registeredAt?.toDate?.(); return d instanceof Date && Number.isFinite(d.getTime()) ? d : null; };
 const statusNames = { pending: "قيد المراجعة", confirmed: "مؤكّد", cancelled: "ملغى" };
 const beirut = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Beirut", year: "numeric", month: "2-digit", day: "2-digit",
@@ -182,6 +185,9 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         </section>
         <section data-panel="people" hidden>
             <label>البحث بالاسم أو البريد أو كود المستشارة<input id="adminPeopleSearch" type="search"></label>
+            <label>Account type<select id="adminPeopleRole"><option value="">All accounts</option>${Object.entries(accountSections).map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label>
+            <button type="button" id="adminRefreshPeople">Refresh accounts</button>
+            <div id="adminPeopleList" class="admin-people-list" aria-live="polite"></div>
             <label>الحساب<select id="adminPeopleSelect"></select></label>
             <p id="adminPeopleStatus" role="status"></p>
             <p id="adminPersonInfo"></p>
@@ -199,6 +205,19 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             </form>
         </section>
         <section data-panel="products" hidden>
+            <form id="adminWeekendForm" class="admin-weekend">
+                <fieldset disabled><legend>Extra offer on all products</legend>
+                <label class="admin-checkbox"><input type="checkbox" name="enabled">Schedule extra offer</label>
+                <div class="admin-fields">
+                <label>Extra discount (%)<input name="percent" type="number" min="0" max="100" step="1" required value="0"></label>
+                <label>Offer start date<input name="start" type="date" min="2000-01-01" max="2099-12-31"></label>
+                <label>Offer end date<input name="end" type="date" min="2000-01-01" max="2099-12-31"></label></div>
+                <p class="admin-note">Extra discount is calculated after existing discounts. All products and account types. Dates include both days in Beirut time.</p>
+                <p id="adminWeekendPreview" dir="ltr" aria-live="polite"></p>
+                <button class="admin-primary" type="submit">Save offer draft</button></fieldset>
+                <p class="admin-note">Draft only. Live invoices will not change until the order server is updated.</p>
+                <p id="adminWeekendStatus" role="status"></p>
+            </form>
             ${productEditorMarkup()}
         </section>
         <section data-panel="banner" hidden>
@@ -389,7 +408,20 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     function renderPeople() {
         const selected = peopleSelect.value;
         const term = normalize($("#adminPeopleSearch").value);
-        const matches = profiles.filter(person => [person.fullName, person.email, person.code].some(value => normalize(value).includes(term)));
+        const section = $("#adminPeopleRole").value;
+        const matches = profiles.filter(person => (!section || sectionOf(person)===section) && [person.fullName, person.email, person.code].some(value => normalize(value).includes(term)));
+        const list=$("#adminPeopleList"); list.replaceChildren();
+        const groups=section?[section]:Object.keys(accountSections);
+        for(const key of groups){
+            const rows=matches.filter(p=>sectionOf(p)===key).sort((a,b)=>(registrationTime(b)?.getTime()??0)-(registrationTime(a)?.getTime()??0)||String(a.fullName||"").localeCompare(String(b.fullName||""),language()));
+            const heading=document.createElement("h3"); heading.textContent=translate(accountSections[key])+" ("+displayNumber(rows.length)+")"; list.append(heading);
+            if(!rows.length){const empty=document.createElement("p");empty.textContent=translate("No accounts");list.append(empty);continue;}
+            const table=document.createElement("table"); const header=table.createTHead().insertRow();
+            for(const label of ["Name","Account code","Registration date"]){const th=document.createElement("th");th.scope="col";th.textContent=translate(label);header.append(th);}
+            const body=table.createTBody();
+            for(const p of rows){const tr=body.insertRow(); const d=registrationTime(p); const b=document.createElement("button");b.type="button";b.dataset.noTranslate="";b.textContent=p.fullName||p.email||translate("Name unavailable");b.addEventListener("click",()=>{peopleSelect.value=p.id;showPerson();peopleSelect.focus();});tr.insertCell().append(b);const c=tr.insertCell();c.dir="ltr";c.dataset.noTranslate="";c.textContent=p.code||"—";tr.insertCell().textContent=d?new Intl.DateTimeFormat(language(),{timeZone:"Asia/Beirut",dateStyle:"medium",timeStyle:"short"}).format(d):translate("Date unavailable");}
+            list.append(table);
+        }
         peopleSelect.replaceChildren(new Option("اختر حساباً", ""),
             ...matches.map(person => new Option(
                 [person.fullName, person.code, person.email].filter(Boolean).join(" · "), person.id
@@ -400,6 +432,16 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     }
 
     $("#adminPeopleSearch").addEventListener("input", renderPeople);
+    $("#adminPeopleRole").addEventListener("change", renderPeople);
+    document.addEventListener("bys-language-change",()=>{if(dialog.isConnected && $("#adminPeopleList").children.length)renderPeople();});
+    async function loadPeople(){
+        const refresh=$("#adminRefreshPeople"); refresh.disabled=true;
+        peopleStatus.textContent="جارٍ تحميل الحسابات…";
+        try { profiles=await storeData.listProfiles(); if(!dialog.isConnected)return; renderPeople();peopleStatus.textContent=""; }
+        catch { profiles=[]; $("#adminPeopleList").replaceChildren();peopleSelect.replaceChildren();showPerson();peopleStatus.textContent="تعذّر تحميل الحسابات."; }
+        finally {refresh.disabled=false;}
+    }
+    $("#adminRefreshPeople").addEventListener("click",loadPeople);
     peopleSelect.addEventListener("change", showPerson);
     $("#adminAddLine").addEventListener("click", addManualLine);
     manualLines.addEventListener("input", updateManualQuote);
@@ -440,6 +482,21 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
 
     const showEditProduct = bindProductEditor({ root: dialog, products, originalProducts, pricing, storeData });
 
+    const weekendForm=$("#adminWeekendForm"), weekendFields=weekendForm.querySelector("fieldset"), weekendStatus=$("#adminWeekendStatus");
+    let weekendBusy=false,weekendReady=false;
+    const weekendInput=()=>{const f=weekendForm.elements;return pricing.validateOffer({version:1,enabled:f.enabled.checked,percent:Number(f.percent.value),startDate:Number(f.start.value.replaceAll("-","")),endDate:Number(f.end.value.replaceAll("-",""))});};
+    function previewWeekend(){
+        try{const p=weekendInput(); const after=pricing.extraDiscount(8000,p.enabled?p.percent:0);$("#adminWeekendPreview").textContent=`$100 − 20% = $80; $80 − ${p.enabled?p.percent:0}% = ${pricing.money(8000-after,"USD")}`;}
+        catch{$("#adminWeekendPreview").textContent=translate("Enter valid offer dates and percentage.");}
+    }
+    async function loadWeekend(){
+        if(weekendBusy)return; weekendBusy=true;weekendReady=false;weekendFields.disabled=true;
+        weekendStatus.textContent=translate("Loading offer draft…");
+        try{const p=pricing.validateOffer(await storeData.readOfferDraft()||{version:1,enabled:false,percent:0,startDate:0,endDate:0});const f=weekendForm.elements;const iso=n=>n?String(n).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3"):"";f.enabled.checked=p.enabled;f.percent.value=p.percent;f.start.value=iso(p.startDate);f.end.value=iso(p.endDate);weekendReady=true;weekendFields.disabled=false;weekendStatus.textContent="";previewWeekend();}
+        catch{weekendStatus.textContent=translate("Could not load offer draft.");}finally{weekendBusy=false;}
+    }
+    weekendForm.addEventListener("input",previewWeekend);
+    weekendForm.addEventListener("submit",async e=>{e.preventDefault();if(!weekendReady||weekendBusy)return;let p;try{p=weekendInput();}catch{weekendStatus.textContent=translate("Enter valid offer dates and percentage.");return;}weekendBusy=true;weekendFields.disabled=true;try{await storeData.saveOfferDraft(p);weekendStatus.textContent=translate("Offer draft saved. Not live.");}catch{weekendStatus.textContent=translate("Could not save offer draft.");}finally{weekendFields.disabled=false;weekendBusy=false;}});
     const bannerForm = $("#adminBannerForm");
     const bannerStatus = $("#adminBannerStatus");
     bannerForm.addEventListener("submit", event => {
@@ -471,18 +528,9 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             }
             updateManualQuote();
         }
-        if (tab.dataset.tab === "products") showEditProduct();
+        if (tab.dataset.tab === "products") { showEditProduct(); await loadWeekend(); }
         if (tab.dataset.tab === "banner") bannerForm.elements.message.value = document.querySelector("#storeAnnouncement").dataset.message;
-        if (tab.dataset.tab === "people") {
-            peopleStatus.textContent = "جارٍ تحميل الحسابات…";
-            try {
-                profiles = await storeData.listProfiles();
-                renderPeople();
-                peopleStatus.textContent = "";
-            } catch {
-                peopleStatus.textContent = "تعذّر تحميل الحسابات.";
-            }
-        }
+        if (tab.dataset.tab === "people") await loadPeople();
     });
     return dialog;
 }

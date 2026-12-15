@@ -214,3 +214,12 @@ button.admin-catalog-action:focus-visible { outline: 2px solid #792141; outline-
 .bys-admin .admin-date-field input:not(:focus) { color: transparent; }
 .bys-admin .admin-date-field input:focus + .admin-date-display { visibility: hidden; }
 .bys-admin .admin-date-field input::-webkit-calendar-picker-indicator { opacity: 1; }
+
+.admin-weekend {border:1px solid #d9bfc9;border-radius:12px;padding:12px;margin:0 0 16px;}
+.admin-weekend fieldset {border:0;padding:0;min-width:0;}
+.admin-weekend legend {font-weight:700;}
+.admin-people-list {max-height:420px;overflow:auto;margin:12px 0;}
+.admin-people-list table {width:100%;border-collapse:collapse;font-size:.9rem;table-layout:fixed;}
+.admin-people-list td,.admin-people-list th {padding:8px 4px;text-align:start;border-bottom:1px solid #e7d5dc;overflow-wrap:anywhere;}
+.admin-people-list td button {max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+.admin-people-list h3 {margin:12px 0 4px;}

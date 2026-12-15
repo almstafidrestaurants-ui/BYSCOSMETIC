@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import {
     getAuth, GoogleAuthProvider, signInWithCredential, signInWithPopup, signInWithRedirect, getRedirectResult, sendPasswordResetEmail, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocFromServer, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const app = initializeApp({
     apiKey: "AIzaSyD3yckhrfXDbJGzzimy7ri0iZCsGYAEdWU",
@@ -103,6 +103,9 @@ export const account = {
             delete result.consultantCode;
             delete result.discountRate;
             delete result.sequenceNumber;
+            delete result.registeredAt;
+            if (!old) result.registeredAt=serverTimestamp();
+            else if (Object.hasOwn(old,"registeredAt")) result.registeredAt=old.registeredAt;
             if (old?.accountCode || old?.consultantCode) {
                 if (old.accountCode) result.accountCode = old.accountCode;
                 if (old.consultantCode) result.consultantCode = old.consultantCode;
@@ -133,6 +136,7 @@ export const account = {
 const orders = collection(db, "orders");
 const overrides = collection(db, "productOverrides");
 const announcement = doc(db, "storeSettings", "announcement");
+const offerDraft=doc(db,"storeSettings","weekendOfferDraft");
 const documents = snapshot => snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
 
 export const storeData = {
@@ -143,6 +147,8 @@ export const storeData = {
     watchProducts: (next, error) => onSnapshot(overrides, snapshot => next(documents(snapshot)), error),
     watchAnnouncement: (next, error) => onSnapshot(announcement, item => { if (item.exists()) next(item.data().text || ""); }, error),
     saveAnnouncement: text => setDoc(announcement, { text }),
+    readOfferDraft: async()=> (await getDocFromServer(offerDraft)).data()||null,
+    saveOfferDraft: policy=>setDoc(offerDraft,policy),
     saveProduct: (id, values, create = false) => setDoc(doc(overrides, id), {
         ...values, ...(create ? { createdAt: serverTimestamp() } : {})
     }, { merge: true }),

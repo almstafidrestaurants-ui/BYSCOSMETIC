@@ -1,5 +1,26 @@
 (() => {
     const labels = new Map(`
+Refresh accounts|تحديث الحسابات|Konten aktualisieren
+Other accounts|حسابات أخرى|Andere Konten
+No accounts|لا توجد حسابات|Keine Konten
+Name|الاسم|Name
+Account code|كود الحساب|Kontocode
+Registration date|تاريخ التسجيل|Registrierungsdatum
+Name unavailable|الاسم غير متوفر|Name nicht verfügbar
+Date unavailable|التاريخ غير متوفر|Datum nicht verfügbar
+Extra offer on all products|عرض إضافي على جميع البضائع|Zusatzangebot auf alle Produkte
+Schedule extra offer|جدولة عرض إضافي|Zusatzangebot planen
+Extra discount (%)|الحسم الإضافي (%)|Zusatzrabatt (%)
+Offer start date|تاريخ بدء العرض|Angebotsbeginn
+Offer end date|تاريخ انتهاء العرض|Angebotsende
+Extra discount is calculated after existing discounts. All products and account types. Dates include both days in Beirut time.|يحسب الحسم الإضافي بعد الحسومات الحالية لجميع البضائع وأنواع الحسابات. يشمل العرض اليومين بتوقيت بيروت.|Zusatzrabatt nach bestehenden Rabatten für alle Produkte und Kontotypen. Beide Tage zählen in Beiruter Zeit.
+Save offer draft|حفظ مسودة العرض|Angebotsentwurf speichern
+Draft only. Live invoices will not change until the order server is updated.|مسودة فقط، لا تتغير الفواتير حتى تحديث خادم الطلبات.|Nur Entwurf. Rechnungen bleiben bis zum Serverupdate unverändert.
+Enter valid offer dates and percentage.|أدخل نسبة وتواريخ عرض صحيحة.|Gültigen Rabattsatz und Zeitraum eingeben.
+Loading offer draft…|جارٍ تحميل مسودة العرض…|Angebotsentwurf wird geladen…
+Could not load offer draft.|تعذّر تحميل مسودة العرض.|Angebotsentwurf konnte nicht geladen werden.
+Offer draft saved. Not live.|تم حفظ مسودة العرض، غير مفعّلة.|Entwurf gespeichert, nicht aktiv.
+Could not save offer draft.|تعذّر حفظ مسودة العرض.|Entwurf konnte nicht gespeichert werden.
 Welcome to BYS Cosmetics|أهلًا بك في BYS Cosmetics|Willkommen bei BYS Cosmetics
 Your beauty destination, wherever you are.|وجهتك للجمال أينما كنت.|Dein Ziel für Schönheit, wo immer du bist.
 Select your country|اختر بلدك|Land auswählen
@@ -484,7 +505,7 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
 
     function applyText(node) {
         const parent = node.parentElement;
-        if (!parent || parent.closest("script,style,textarea,#openingSkip,.product-title,.product-detail h2,.store-product-description")) return;
+        if (!parent || parent.closest("[data-no-translate],script,style,textarea,#openingSkip,.product-title,.product-detail h2,.store-product-description")) return;
         const previous = textRecords.get(node);
         const original = previous?.rendered === node.data ? previous.original : node.data;
         const rendered = translated(original);
