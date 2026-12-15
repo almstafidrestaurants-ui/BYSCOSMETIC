@@ -51,7 +51,7 @@
                 <label for="welcomePhone">Phone number</label>
                 <div class="welcome-phone-wrap">
                     <span id="welcomeDial">+961</span>
-                    <input id="welcomePhone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required maxlength="20">
+                    <input id="welcomePhone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required maxlength="32">
                 </div>
                 <button class="welcome-continue" type="submit">Continue <span aria-hidden="true">›</span></button>
                 <p class="welcome-disclaimer">Your details are saved on this device only. Phone verification is not enabled yet.</p>
@@ -315,7 +315,7 @@
                 <h3 id="registrationTitle"></h3>
                 <button class="profile-country" id="changeRegistrationRole" type="button">Cancel registration</button>
                 <label><span class="field-label"><i data-lucide="user-round" aria-hidden="true"></i><span id="registrationNameLabel">Full Name *</span></span><input name="fullName" autocomplete="name" required minlength="3" maxlength="100"></label>
-                <div class="phone-wrap"><label for="registrationPhone" class="field-label"><i data-lucide="phone" aria-hidden="true"></i>Phone number *</label><div class="profile-phone" dir="ltr"><button type="button" id="profileDial" dir="ltr" aria-haspopup="dialog">+961 ▾</button><input id="registrationPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="Enter your phone number" required maxlength="20" aria-label="National phone number"></div></div>
+                <div class="phone-wrap"><label for="registrationPhone" class="field-label"><i data-lucide="phone" aria-hidden="true"></i>Phone number *</label><div class="profile-phone" dir="ltr"><button type="button" id="profileDial" dir="ltr" aria-haspopup="dialog">+961 ▾</button><input id="registrationPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="Enter your phone number" required maxlength="32" aria-label="National phone number"></div></div>
                 <label><span>Country</span><button id="profileCountryName" type="button" aria-haspopup="dialog" class="profile-country"></button></label>
                 <label><span class="field-label"><i data-lucide="map" aria-hidden="true"></i>Governorate / State *</span><input name="governorate" autocomplete="address-level1" required maxlength="100"></label>
                 <fieldset class="registration-fields" data-profile-role="customer" hidden disabled>
@@ -481,7 +481,7 @@
     <script src="catalog.js?v=aed14"></script>
     <script src="catalog-products.js?v=aed14"></script>
     <script src="sale-pricing.js?v=aed14"></script>
-    <script src="script.js?v=aed14"></script>
+    <script src="script.js?v=phone15"></script>
     <script src="interface-language.js?v=aed14"></script>
 </body>
 </html>

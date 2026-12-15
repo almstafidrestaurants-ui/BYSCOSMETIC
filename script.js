@@ -366,19 +366,22 @@ function sampleOf(product) {
 }
 
 function isValidPhone(phone, country) {
-    const number = String(phone || "").replace(/\D/g, "");
-    // National numbers, without the international dial prefix.
-    const patterns = {
-        LB: /^(?:0?[13789]\d{6}|0?[3467]\d{7})$/, // Lebanon: 7 or 8 digits depending on prefix
-        SY: /^0?9\d{8}$/, // Syria mobile
-        JO: /^0?7[789]\d{7}$/, // Jordan mobile
-        KW: /^[569]\d{7}$/, // Kuwait mobile
-        EG: /^0?1[0125]\d{8}$/ // Egypt mobile
-    };
+    const number = normalizeNationalPhone(phone, country);
     const dial = COUNTRIES.find(entry => entry.code === country)?.dial;
-    if (!dial || /^(\d)\1+$/.test(number)) return false;
-    const pattern = patterns[country] || new RegExp(`^\\d{4,${16 - dial.length}}$`);
-    return pattern.test(number);
+    if (!dial || !number || /^(\d)\1+$/.test(number)) return false;
+    // Lebanon: area code or 03 mobile + six digits; 70/71/76/78/79/81 + six digits.
+    // An optional national trunk zero is accepted. Other countries retain their
+    // existing mobile rules; the international fallback is a format check only.
+    const patterns = {
+        LB: /^(?:0?[13456789]\d{6}|0?(?:70|71|76|78|79|81)\d{6})$/,
+        SY: /^0?9\d{8}$/,
+        JO: /^0?7[789]\d{7}$/,
+        KW: /^[569]\d{7}$/,
+        EG: /^0?1[0125]\d{8}$/
+    };
+    if (patterns[country]) return patterns[country].test(number);
+    const significant = nationalSignificantPhone(number, country);
+    return /^\d{4,15}$/.test(significant) && significant.length + dial.length - 1 <= 15;
 }
 
 function showToast(message) {
@@ -615,7 +618,7 @@ if (error) error.remove();
 
 
     // حفظ الرقم ورمز الاتصال
-    save("bys-phone-local", phone);
+    save("bys-phone-local", normalizeNationalPhone(phone, code));
     save(
         "bys-phone-dial",
         COUNTRIES.find((country) => country.code === code).dial
@@ -868,15 +871,29 @@ function renderCart() {
 
 // Registration details stay in the browser until the email code is confirmed.
 function normalizeNationalPhone(value, code) {
-    const raw = String(value || "").replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) - (d <= "٩" ? 0x660 : 0x6f0)));
-    let digits = raw.replace(/\D/g, "");
+    const raw = String(value ?? "")
+        .replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) - (d <= "٩" ? 0x660 : 0x6f0)))
+        .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+        .trim();
+    // Allow familiar separators but do not silently discard letters or a second +.
+    if (!/^\+?[0-9\s().-]+$/.test(raw)) return "";
     const dial = (COUNTRIES.find(c => c.code === code)?.dial || "").replace(/\D/g, "");
-    const input = raw.trim();
-    if (dial && input.startsWith("+") && digits.startsWith(dial)) digits = digits.slice(dial.length);
-    else if (dial && input.startsWith("00") && digits.startsWith("00" + dial)) digits = digits.slice(dial.length + 2);
-    return digits;
+    if (!dial) return "";
+    const compact = raw.replace(/[\s().-]/g, "");
+    if (compact.startsWith("+") || compact.startsWith("00")) {
+        const prefix = compact.startsWith("+") ? "+" + dial : "00" + dial;
+        if (!compact.startsWith(prefix)) return "";
+        const national = compact.slice(prefix.length);
+        return /^\d+$/.test(national) && !national.startsWith("00") ? national : "";
+    }
+    return /^\d+$/.test(compact) ? compact : "";
 }
-const PHONE_HINTS = {LB:"03 123 456 or 71 123 456", SY:"9XXXXXXXX", JO:"7XXXXXXXX", KW:"5XXXXXXX", EG:"1XXXXXXXXX", DE:"15XXXXXXXXX"};
+function nationalSignificantPhone(number, country) {
+    // Italy and Vatican landline numbers retain the leading zero internationally.
+    return ["IT", "VA"].includes(country) ? number : number.replace(/^0/, "");
+}
+
+const PHONE_HINTS = {LB:"03 123 456 or 81 123 456", SY:"9XXXXXXXX", JO:"7XXXXXXXX", KW:"5XXXXXXX", EG:"1XXXXXXXXX", DE:"15XXXXXXXXX"};
 let firebaseAccount;
 let accountReady = false;
 let signedInProfile = {};
@@ -902,7 +919,8 @@ let addressVerificationBusy = false;
 const isVerifiedUser = user => Boolean(user?.emailVerified || user?.phoneNumber);
 function internationalPhone(phone, country) {
     const dial = COUNTRIES.find(c => c.code === country)?.dial || "";
-    return dial + normalizeNationalPhone(phone, country).replace(/^0+/, "");
+    const national = normalizeNationalPhone(phone, country);
+    return dial && national ? dial + nationalSignificantPhone(national, country) : "";
 }
 let passwordSignInPending = false;
 let registrationNoticePending = false;
@@ -1995,7 +2013,7 @@ function profileIssues(profile) {
     const length = field => String(profile[field] ?? "").trim().length;
     if (!["customer","consultant","merchant"].includes(profile.role)) add("role", "Select an account type.");
     if (length("fullName") < 3) add("fullName", "Full name: enter at least 3 characters.");
-    if (!isValidPhone(normalizeNationalPhone(profile.phone, countryCode), countryCode)) add("phone", "Phone number: enter a valid number for the selected country.");
+    if (!isValidPhone(profile.phone, countryCode)) add("phone", "Phone number: enter a valid number for the selected country.");
     if (!length("governorate")) add("governorate", "Governorate / State: this field is required.");
     if (profile.country !== countryCode) add("profileCountryName", "Country: select the correct country.");
     if (profile.role === "customer") {
