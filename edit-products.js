@@ -1,4 +1,4 @@
-import { account, storeData } from "./firebase-account.js?v=aed14";
+import { account, storeData } from "./firebase-account.js?v=google16";
 import { bindProductEditor } from "./admin.js?v=aed14";
 
 const locale = window.bysEditorLocale;

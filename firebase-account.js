@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {
-    getAuth, GoogleAuthProvider, FacebookAuthProvider, OAuthProvider, signInWithCredential, signInWithPopup, signInWithRedirect, getRedirectResult, sendPasswordResetEmail, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
+    getAuth, GoogleAuthProvider, signInWithCredential, signInWithPopup, signInWithRedirect, getRedirectResult, sendPasswordResetEmail, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
@@ -45,10 +45,9 @@ export const account = {
     get user() { return auth.currentUser; },
     observe: callback => auth.onAuthStateChanged(callback),
     signInSocial(provider) {
-        if (!["google", "facebook"].includes(provider)) throw new Error("Unsupported provider");
-        const oauth = provider === "google" ? new GoogleAuthProvider() : new FacebookAuthProvider();
-        if (provider === "google") oauth.setCustomParameters({ prompt: "select_account" });
-        else oauth.addScope("email");
+        if (provider !== "google") throw new Error("Unsupported provider");
+        const oauth = new GoogleAuthProvider();
+        oauth.setCustomParameters({ prompt: "select_account" });
         auth.languageCode = document.documentElement.lang || "en";
         if (location.hostname === app.options.authDomain) return signInWithRedirect(auth, oauth);
         return signInWithPopup(auth, oauth);
@@ -56,9 +55,6 @@ export const account = {
     signInNative(provider, payload) {
         let credential;
         if (provider === "google" && payload.idToken) credential = GoogleAuthProvider.credential(payload.idToken);
-        else if (provider === "facebook" && payload.idToken && payload.rawNonce)
-            credential = new OAuthProvider("facebook.com").credential({idToken: payload.idToken, rawNonce: payload.rawNonce});
-        else if (provider === "facebook" && payload.accessToken) credential = FacebookAuthProvider.credential(payload.accessToken);
         else throw new Error("Missing provider credential");
         return signInWithCredential(auth, credential);
     },

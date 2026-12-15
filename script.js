@@ -906,7 +906,7 @@ let quickSaveBusy = false;
 let profileLoaded = false;
 let socialIntent = null;
 function readSocialIntent() {
-    try { const value = JSON.parse(sessionStorage.getItem("bys-social-intent") || "null"); return value && value.expires > Date.now() ? value : null; } catch { return null; }
+    try { const value = JSON.parse(sessionStorage.getItem("bys-social-intent") || "null"); return value && (!value.provider || value.provider === "google") && value.expires > Date.now() ? value : null; } catch { return null; }
 }
 function storeSocialIntent(value) {
     socialIntent = value;
@@ -1372,6 +1372,7 @@ function nativeSocialAvailable() {
     return /BYSNativeAuth\/1/.test(navigator.userAgent) || typeof window.BysSocialAuth?.postMessage === "function";
 }
 function nativeSocialRequest(provider) {
+    if (provider !== "google") return Promise.reject(new Error("Unsupported provider"));
     return new Promise((resolve, reject) => {
         const request = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
         const timer = setTimeout(() => { delete window.bysNativeAuthResult; reject(new Error("Sign-in timed out")); }, 180000);
@@ -1523,13 +1524,14 @@ async function finishSocialRegistration(user, draft) {
     quickSaveBusy = true;
     const profile = draft.profile;
     const provider = draft.provider || "google";
-    const providerId = provider === "facebook" ? "facebook.com" : "google.com";
+    if (provider !== "google") { quickSaveBusy = false; storeSocialIntent(null); return; }
+    const providerId = "google.com";
     try {
         if (String(user.email || "").toLowerCase() !== profile.email.toLowerCase() || !user.providerData?.some(p => p.providerId === providerId)) {
             storeSocialIntent(null);
             await firebaseAccount.signOut();
             restoreSocialProfile(profile);
-            $("#profileError").textContent = provider === "facebook" ? "Choose the Facebook account matching your registration email." : "Choose the Google account matching your registration email.";
+            $("#profileError").textContent = "Choose the Google account matching your registration email.";
             $("#profileError").hidden = false;
             return;
         }
@@ -1564,7 +1566,7 @@ async function finishSocialRegistration(user, draft) {
         await saveVerifiedProfile(user, profile, true);
         storeSocialIntent(null);
         setEntryStage("menu");
-        showToast(provider === "facebook" ? "Facebook registration confirmed." : "Google registration confirmed.");
+        showToast("Google registration confirmed.");
     } catch (failure) {
         storeSocialIntent(null);
         restoreSocialProfile(profile);
@@ -1577,7 +1579,7 @@ async function finishSocialRegistration(user, draft) {
 }
 
 function offerBrowser(provider){
-    const providerName=provider==="google"?"Google":"Facebook";
+    const providerName="Google";
     $("#browserProvider").textContent=providerName;
     $("#browserMessage").textContent=localText("Open this link in Chrome or Safari and choose "+providerName+". Re-enter your details there. You stay signed in only in the browser.","افتح الرابط في Chrome أو Safari واختر "+providerName+" ثم أدخل بياناتك هناك. تبقى جلسة الدخول في المتصفح فقط. للتسجيل داخل التطبيق استخدم رابط البريد.","Link in Chrome oder Safari öffnen und "+providerName+" wählen. Daten dort erneut eingeben. Die Anmeldung gilt nur im Browser.");
     const url=new URL(location.pathname,location.origin);
@@ -1600,7 +1602,7 @@ for (const registrationButton of registrationSocialButtons) registrationButton.a
     if (firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending || quickSaveBusy) return;
     const button = event.currentTarget;
     const provider = button.dataset.registrationProvider;
-    if (!["google","facebook"].includes(provider)) return;
+    if (provider !== "google") return;
     if(isEmbeddedAuthBrowser()) return offerBrowser(provider);
     // A social provider authenticates the user; no registration password is needed.
     const {profile,password} = readRegistrationProfile(profileForm);
@@ -1639,6 +1641,7 @@ $("#confirmQuickProfile").addEventListener("click",()=>{
 });
 const socialButtons = [...document.querySelectorAll("[data-social-provider]")];
 for (const button of socialButtons) button.addEventListener("click", async () => {
+    if (button.dataset.socialProvider !== "google") return;
     if (!accountReady || firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending) return;
     if (isEmbeddedAuthBrowser()) {
         offerBrowser(button.dataset.socialProvider);
@@ -1929,7 +1932,7 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount(retryCount=0) {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=aed14"+(retryCount?"&retry="+retryCount:"")));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=google16"+(retryCount?"&retry="+retryCount:"")));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});

@@ -128,10 +128,6 @@ Rate us|قيّمنا|Bewerte uns
 Rate the app|قيّم التطبيق|App bewerten
 Share your experience with BYS Cosmetics|شاركنا تجربتك مع BYS Cosmetics|Teile deine Erfahrung mit BYS Cosmetics
 Choose your app store|اختر متجر تطبيقك|Wähle deinen App-Store
-Confirm registration with Facebook|تأكيد التسجيل باستخدام Facebook|Registrierung mit Facebook bestätigen
-Use the same email as your Google or Facebook account. No password is needed for social registration.|استخدم نفس بريد حساب Google أو Facebook. لا تحتاج كلمة مرور عند التسجيل الاجتماعي.|Verwende dieselbe E-Mail-Adresse wie bei Google oder Facebook. Bei sozialer Registrierung ist kein Passwort nötig.
-Choose the Facebook account matching your registration email.|اختر حساب Facebook المطابق لبريد التسجيل.|Wähle das Facebook-Konto mit deiner Registrierungs-E-Mail.
-Facebook registration confirmed.|تم تأكيد التسجيل باستخدام Facebook.|Registrierung mit Facebook bestätigt.
 Social confirmation requires the updated BYS app. You can also use the email code.|يتطلب التسجيل الاجتماعي تحديث تطبيق BYS. يمكنك أيضاً استخدام رمز البريد الإلكتروني.|Die soziale Registrierung erfordert die aktuelle BYS-App. Du kannst auch den E-Mail-Code verwenden.
 Select your consultant type to view the next number.|اختر نوع المستشار لعرض الرقم التالي.|Wähle deinen Beratertyp, um die nächste Nummer zu sehen.
 Loading the next automatic number…|جارٍ تحميل الرقم التلقائي التالي…|Nächste automatische Nummer wird geladen…
@@ -160,7 +156,6 @@ Remove|إزالة|Entfernen
 Checkout|إتمام الطلب|Zur Kasse
 or continue with|أو تابع باستخدام|Oder weiter mit
 Continue with Google|المتابعة باستخدام Google|Mit Google fortfahren
-Continue with Facebook|المتابعة باستخدام Facebook|Mit Facebook fortfahren
 Verify your email address|تحقق من بريدك الإلكتروني|E-Mail-Adresse bestätigen
 Check your inbox and spam folder. Confirm the verification link before completing your profile.|تحقق من الوارد والبريد غير المرغوب فيه. افتح رابط التحقق قبل إكمال ملفك.|Prüfe den Posteingang und Spam-Ordner. Bestätige den Link vor dem Ausfüllen des Profils.
 Send verification link|إرسال رابط التحقق|Bestätigungslink senden
@@ -199,7 +194,6 @@ Register manually with email|التسجيل اليدوي بالبريد الإل
 Create account|إنشاء حساب|Konto erstellen
 Delivery details|بيانات التوصيل|Lieferdaten
 Complete delivery details|استكمال بيانات التوصيل|Lieferdaten ergänzen
-For Google and Facebook, open this store in Chrome or Safari. Sign in there or use email in this app.|للدخول عبر Google وFacebook افتح المتجر في Chrome أو Safari. سجّل هناك أو استخدم البريد في التطبيق.|Öffne den Shop für Google oder Facebook in Chrome oder Safari. Nutze dort die Anmeldung oder E-Mail in der App.
 Open store in browser|فتح المتجر في المتصفح|Shop im Browser öffnen
 Enter six digits from 000001 to 999999.|أدخل ستة أرقام من 000001 إلى 999999.|Gib sechs Ziffern von 000001 bis 999999 ein.
 Select your registered account country before checkout.|اختر بلد تسجيل حسابك قبل الشراء.|Wähle vor dem Kauf dein registriertes Kontoland.
