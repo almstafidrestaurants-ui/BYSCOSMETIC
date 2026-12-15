@@ -231,26 +231,22 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
                 <label>Offer end date<input name="end" type="date" min="2000-01-01" max="2099-12-31"></label></div>
                 <p class="admin-note">Extra discount is calculated after existing discounts. All products and account types. Dates include both days in Beirut time.</p>
                 <p id="adminWeekendPreview" dir="ltr" aria-live="polite"></p>
-                <button class="admin-primary" type="submit">Save offer draft</button></fieldset>
-                <p class="admin-note">Draft only. Live invoices will not change until the order server is updated.</p>
+                <button class="admin-primary" type="submit">Save offer</button></fieldset>
+                <p class="admin-note">Requires the updated order server.</p>
                 <p id="adminWeekendStatus" role="status"></p>
             </form>
         </section>
         <section data-panel="discounts" hidden>
             <form id="adminDiscountForm" class="admin-weekend">
                 <fieldset disabled><legend>Consultant discount rules</legend>
-                <p class="admin-note">Tier brands: Loofah, Mega, Jomeer, Lumera. Thresholds are in USD; other currencies keep the existing rule. Fixed brands: Magic Aura, Loreve, Medicube.</p>
-                <div class="admin-discount-tiers">
-                    <label>First tier maximum (USD)<input name="firstMax" type="number" min="0.01" max="1000000" step="0.01" required dir="ltr"></label>
-                    <label>First tier discount (%)<input name="firstRate" type="number" min="0" max="100" step="1" required dir="ltr"></label>
-                    <label>Second tier maximum (USD)<input name="secondMax" type="number" min="0.02" max="1000000" step="0.01" required dir="ltr"></label>
-                    <label>Second tier discount (%)<input name="secondRate" type="number" min="0" max="100" step="1" required dir="ltr"></label>
-                    <label>Above second threshold (%)<input name="thirdRate" type="number" min="0" max="100" step="1" required dir="ltr"></label>
-                    <label>Fixed brand discount (%)<input name="fixedRate" type="number" min="0" max="100" step="1" required dir="ltr"></label>
+                <p class="admin-note">Special discounts for non-customer accounts; all products. USD thresholds. Extra offers apply afterwards.</p>
+                <div class="admin-discount-table">
+                    <span>From (USD)</span><span>To (USD)</span><span>Discount (%)</span>
+                    ${["first","second","third","fourth"].map((k,i)=>`<input aria-label="From (USD)" name="${k}Min" type="number" min="0" step="0.01" ${i===0?'value="0" readonly':''} required dir="ltr">${i===3?'<span>Unlimited</span>':`<input aria-label="To (USD)" name="${k}Max" type="number" min="0" max="1000000" step="0.01" required dir="ltr">`}<input aria-label="Discount (%)" name="${k}Rate" type="number" min="0" max="100" step="1" required dir="ltr">`).join("")}
                 </div>
                 <p id="adminDiscountPreview" dir="ltr" aria-live="polite"></p>
-                <button type="submit" class="admin-primary">Save discount draft</button></fieldset>
-                <p class="admin-note">Draft only. Live invoices will not change until the order server is updated.</p>
+                <button type="submit" class="admin-primary">Save discounts</button></fieldset>
+                <p class="admin-note">Requires the updated order server.</p>
                 <p id="adminDiscountStatus" role="status"></p>
             </form>
         </section>
@@ -325,7 +321,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
                     <p dir="ltr">${html(order.id)}<br>${html(order.customerEmail)} · ${html(order.customerPhone)}</p>
                     <ul>${order.items.map(item => `<li><span dir="auto">${html(item.name)}</span>
                         × <span>${item.quantity}</span> · ${html(pricing.money(item.unitPrice, order.currency))}</li>`).join("")}</ul>
-                    <p><span>قبل الخصم</span> ${html(pricing.money(order.subtotal, order.currency))} · <span>الخصم</span> ${html(pricing.money(order.discount, order.currency))}</p>
+                    <p><span>قبل الخصم</span> ${html(pricing.money(order.subtotal, order.currency))} · <span>الخصم</span> ${html(pricing.money(order.discount, order.currency))} · <span>حسم العروضات</span> ${html(pricing.money(order.offerDiscount||0, order.currency))}</p>
                 </details>
                 <div class="admin-order-actions">
                     ${order.status === "pending" ? `<button type="button" class="admin-primary" data-status="confirmed" data-order="${html(order.id)}">تأكيد التحويل</button>` : ""}
@@ -532,7 +528,9 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         const signature = JSON.stringify([person.id, person.country, lines]);
         if (manualRequest?.signature !== signature) manualRequest = { signature, key: crypto.randomUUID() };
         withSave(manualForm, peopleStatus, async () => {
-            const savedOrder = await storeData.saveOrder({ ...request, key: manualRequest.key });
+            const authoritative=await storeData.quoteOrder({...request,language:document.documentElement.lang});
+            if(authoritative.total!==quote.total && !confirm(translate("Prices changed. Confirm new total?")+" "+pricing.money(authoritative.total,authoritative.currency)))throw new Error("Order not confirmed");
+            const savedOrder = await storeData.saveOrder({ ...request, expectedTotal:authoritative.total, quoteHash:authoritative.quoteHash, language:authoritative.language, key: manualRequest.key });
             if (savedOrder.notificationSent === false) alert("تم حفظ البيع، لكن تعذّر إرسال إشعار البريد.");
             manualRequest = null;
             manualLines.replaceChildren();
@@ -577,14 +575,17 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         catch{weekendStatus.textContent=translate("Could not load offer draft.");}finally{weekendBusy=false;}
     }
     weekendForm.addEventListener("input",previewWeekend);
-    weekendForm.addEventListener("submit",async e=>{e.preventDefault();if(!weekendReady||weekendBusy)return;let p;try{p=weekendInput();}catch{weekendStatus.textContent=translate("Enter valid offer dates and percentage.");return;}weekendBusy=true;weekendFields.disabled=true;try{await storeData.saveOfferDraft(p);weekendStatus.textContent=translate("Offer draft saved. Not live.");}catch{weekendStatus.textContent=translate("Could not save offer draft.");}finally{weekendFields.disabled=false;weekendBusy=false;}});
+    weekendForm.addEventListener("submit",async e=>{e.preventDefault();if(!weekendReady||weekendBusy)return;let p;try{p=weekendInput();}catch{weekendStatus.textContent=translate("Enter valid offer dates and percentage.");return;}weekendBusy=true;weekendFields.disabled=true;try{await storeData.saveOfferDraft(p);pricing.setPolicies(undefined,p);weekendStatus.textContent=translate("Offer saved.");}catch{weekendStatus.textContent=translate("Could not save offer draft.");}finally{weekendFields.disabled=false;weekendBusy=false;}});
     const discountForm=$("#adminDiscountForm"),discountFields=discountForm.querySelector("fieldset"),discountStatus=$("#adminDiscountStatus");
     let discountBusy=false,discountReady=false;
-    function discountInput(){const f=discountForm.elements;return pricing.validateDiscountDraft({version:1,firstMax:Math.round(Number(f.firstMax.value)*100),secondMax:Math.round(Number(f.secondMax.value)*100),firstRate:Number(f.firstRate.value),secondRate:Number(f.secondRate.value),thirdRate:Number(f.thirdRate.value),fixedRate:Number(f.fixedRate.value)});}
-    function previewDiscount(){try{const p=discountInput();$("#adminDiscountPreview").textContent=`$0–$${p.firstMax/100}: ${p.firstRate}% | >$${p.firstMax/100}–$${p.secondMax/100}: ${p.secondRate}% | >$${p.secondMax/100}: ${p.thirdRate}% | ${p.fixedRate}%`;}catch{$("#adminDiscountPreview").textContent=translate("Enter valid discount thresholds and percentages.");}}
-    async function loadDiscounts(){if(discountBusy)return;discountBusy=true;discountReady=false;discountFields.disabled=true;discountStatus.textContent=translate("Loading discount draft…");try{const p=pricing.validateDiscountDraft(await storeData.readDiscountDraft()||pricing.defaultDiscountDraft());const f=discountForm.elements;for(const key of ["firstRate","secondRate","thirdRate","fixedRate"])f[key].value=p[key];f.firstMax.value=p.firstMax/100;f.secondMax.value=p.secondMax/100;discountReady=true;discountFields.disabled=false;discountStatus.textContent="";previewDiscount();}catch{discountStatus.textContent=translate("Could not load discount draft.");}finally{discountBusy=false;}}
-    discountForm.addEventListener("input",previewDiscount);
-    discountForm.addEventListener("submit",async e=>{e.preventDefault();if(!discountReady||discountBusy)return;let p;try{p=discountInput();}catch{discountStatus.textContent=translate("Enter valid discount thresholds and percentages.");return;}discountBusy=true;discountFields.disabled=true;try{await storeData.saveDiscountDraft(p);discountStatus.textContent=translate("Discount draft saved. Not live.");}catch{discountStatus.textContent=translate("Could not save discount draft.");}finally{discountFields.disabled=false;discountBusy=false;}});
+    const tierKeys=["first","second","third","fourth"];
+    function discountInput(){const f=discountForm.elements;const p={version:2};for(const k of tierKeys){p[k+"Rate"]=Number(f[k+"Rate"].value);if(k!=="fourth")p[k+"Max"]=Math.round(Number(f[k+"Max"].value)*100);}return pricing.validateDiscountDraft(p);}
+    function syncStarts(){const f=discountForm.elements;for(let i=1;i<4;i++)f[tierKeys[i]+"Min"].value=((Math.round(Number(f[tierKeys[i-1]+"Max"].value)*100)+1)/100).toFixed(2);}
+    function previewDiscount(){try{const p=discountInput();$("#adminDiscountPreview").textContent=`$0–$${p.firstMax/100}: ${p.firstRate}% | $${(p.firstMax+1)/100}–$${p.secondMax/100}: ${p.secondRate}% | $${(p.secondMax+1)/100}–$${p.thirdMax/100}: ${p.thirdRate}% | $${(p.thirdMax+1)/100}+: ${p.fourthRate}%`;}catch{$("#adminDiscountPreview").textContent=translate("Enter valid discount thresholds and percentages.");}}
+    async function loadDiscounts(){if(discountBusy)return;discountBusy=true;discountReady=false;discountFields.disabled=true;discountStatus.textContent=translate("Loading discounts…");try{const raw=await storeData.readDiscountDraft();const p=pricing.validateDiscountDraft(raw?.version===2?raw:pricing.defaultDiscountDraft());const f=discountForm.elements;for(const key of tierKeys)f[key+"Rate"].value=p[key+"Rate"];for(const key of tierKeys.slice(0,3))f[key+"Max"].value=p[key+"Max"]/100;syncStarts();discountReady=true;discountFields.disabled=false;discountStatus.textContent="";previewDiscount();}catch{discountStatus.textContent=translate("Could not load discount draft.");}finally{discountBusy=false;}}
+    discountForm.addEventListener("input",e=>{if(!e.target.name.endsWith("Min")){syncStarts();previewDiscount();}});
+    discountForm.addEventListener("change",e=>{const i=tierKeys.findIndex(k=>e.target.name===k+"Min");if(i>0&&e.target.value!=="")discountForm.elements[tierKeys[i-1]+"Max"].value=((Math.round(Number(e.target.value)*100)-1)/100).toFixed(2);syncStarts();previewDiscount();});
+    discountForm.addEventListener("submit",async e=>{e.preventDefault();if(!discountReady||discountBusy)return;let p;try{p=discountInput();}catch{discountStatus.textContent=translate("Enter valid discount thresholds and percentages.");return;}discountBusy=true;discountFields.disabled=true;try{await storeData.saveDiscountDraft(p);pricing.setPolicies(p,undefined);discountStatus.textContent=translate("Discounts saved.");}catch{discountStatus.textContent=translate("Could not save discount draft.");}finally{discountFields.disabled=false;discountBusy=false;}});
     const bannerForm = $("#adminBannerForm");
     const bannerStatus = $("#adminBannerStatus");
     bannerForm.addEventListener("submit", event => {

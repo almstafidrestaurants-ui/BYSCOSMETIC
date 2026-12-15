@@ -770,7 +770,7 @@ function applyStoreProducts(overrides) {
 function consultantCartPricing(items) {
     const country = priceMarket;
     const lines = items.filter(product => priceOf(product) !== null)
-        .map(product => ({ product:{...product,prices:{[country]:priceOf(product)}}, quantity: cart[product.id] }));
+        .map(product => ({ product:{...product,prices:{...product.prices,[country]:priceOf(product)},oldPrices:{...product.oldPrices,[country]:oldPriceOf(product)}}, quantity: cart[product.id] }));
     const profile = getCustomerProfile();
     return BYS_SALES.calculate(lines, country, country===countryCode && profile.country === countryCode ? profile : {});
 }
@@ -823,7 +823,54 @@ function orderPaymentError(error) {
     if (error?.name === "AbortError" || error?.name === "TimeoutError") return "The order service timed out. Try again using the same cart.";
     return "The order could not be confirmed. Check the connection and try again.";
 }
+let invoiceState=null;
+const invoiceLabels={en:["Purchase order","Name","Address","Phone","Email","Currency","Product","Qty","Unit price","Amount","Subtotal","Discount","Offer discount","Net total","Payment pending — not a paid invoice","Send order via WhatsApp","Confirm order & show transfer details","Order number","Reviewing prices…","Order saved. Email notification could not be sent.","Transfer via Whish to"],ar:["طلب شراء","الاسم","العنوان","الهاتف","البريد الإلكتروني","العملة","المنتج","الكمية","سعر الوحدة","الإجمالي","المجموع","الحسم","حسم العروضات","صافي الفاتورة","بانتظار الدفع — ليست فاتورة مدفوعة","إرسال الطلب عبر واتساب","تأكيد الطلب وعرض تفاصيل التحويل","رقم الطلب","جارٍ مراجعة الأسعار…","تم حفظ الطلب ولكن تعذّر إرسال البريد الإلكتروني.","حوّل عبر Whish إلى"],de:["Bestellung","Name","Adresse","Telefon","E-Mail","Währung","Produkt","Menge","Stückpreis","Betrag","Zwischensumme","Rabatt","Angebotsrabatt","Nettosumme","Zahlung ausstehend — keine bezahlte Rechnung","Bestellung per WhatsApp senden","Bestellung bestätigen & Überweisung anzeigen","Bestellnummer","Preise werden geprüft…","Bestellung gespeichert. E-Mail konnte nicht gesendet werden.","Per Whish überweisen an"]};
+function invoiceFormat(q,id=""){
+    const lang=q.language||"en",l=invoiceLabels[lang]||invoiceLabels.en,esc=escapeHtml;
+    const digits=q.currency==="SYP"?0:["KWD","JOD"].includes(q.currency)?3:2;
+    const num=new Intl.NumberFormat(lang,{numberingSystem:lang==="ar"?"arab":"latn"});
+    const fmt=new Intl.NumberFormat(lang,{style:"currency",currency:q.currency,minimumFractionDigits:digits,maximumFractionDigits:digits,numberingSystem:lang==="ar"?"arab":"latn"});
+    const money=n=>fmt.format(Number(n||0)/10**digits);
+    const meta=[[l[1],q.customerName],[l[2],q.customerAddress],[l[3],q.customerPhone],[l[4],q.customerEmail],[l[5],q.currency],...(id?[[l[17],id]]:[])];
+    const totals=[[l[10],money(q.subtotal)],[l[11],"− "+money(q.discount)],[l[12],"− "+money(q.offerDiscount)],[l[13],money(q.total)]];
+    const html=`<article class="bys-invoice" dir="${lang==="ar"?"rtl":"ltr"}"><header><img src="images/bys-logo.jpeg" alt="BYS Cosmetics"><h2>BYS Cosmetics</h2><strong>${l[0]}</strong><p>${l[14]}</p></header><dl>${meta.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(String(v||""))}</dd>`).join("")}</dl><table><thead><tr>${l.slice(6,10).map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${q.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${num.format(i.quantity)}</td><td>${esc(money(i.unitPrice))}</td><td>${esc(money(i.lineTotal))}</td></tr>`).join("")}</tbody></table>${totals.map(([k,v],i)=>`<div class="invoice-total ${i===3?"invoice-net":""}"><span>${k}</span><strong>${esc(v)}</strong></div>`).join("")}</article>`;
+    const message=["*BYS Cosmetics — "+l[0]+"*",l[14],...meta.map(([k,v])=>k+": "+v),"",l.slice(6,10).join(" | "),...q.items.map(i=>`${i.name} × ${num.format(i.quantity)} | ${money(i.unitPrice)} | ${money(i.lineTotal)}`),"",...totals.map(([k,v])=>k+": "+v)].join("\n");
+    return {html,message,money,l};
+}
+function currentInvoiceLines(){return PRODUCTS.filter(p=>cart[p.id]>0).map(p=>({id:p.id,quantity:cart[p.id]}));}
+async function openInvoicePreview(button){
+    if(orderSaving||!catalogAvailable||priceMarket!==countryCode)return;
+    const user=firebaseAccount.user,country=countryCode,language=document.documentElement.lang||"en",lines=currentInvoiceLines();
+    const signature=JSON.stringify([user.uid,country,lines]);const panel=$("#paymentOptions"),preview=$("#invoicePreview");
+    invoiceState=null;button.disabled=true;panel.hidden=false;panel.querySelector(".payment-method-list").hidden=true;$("#paymentSelection").hidden=true;
+    preview.textContent=(invoiceLabels[language]||invoiceLabels.en)[18];
+    try{const q=await storeData.quoteOrder({country,lines,language,expectedTotal:0,key:""});if(!q.quoteHash||!Array.isArray(q.items))throw new Error("Invalid quote");
+        if(!panel.isConnected||firebaseAccount.user!==user||countryCode!==country||language!==(document.documentElement.lang||"en")||JSON.stringify(currentInvoiceLines())!==JSON.stringify(lines))return;
+        invoiceState={user,country,language,lines,signature,q};preview.innerHTML=invoiceFormat(q).html;panel.querySelector(".payment-method-list").hidden=false;panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+    }catch(e){preview.textContent=localText("Could not load the confirmed order. Try again.","تعذّر تحميل الفاتورة من الخادم. أعد المحاولة.","Bestellung konnte nicht geladen werden. Erneut versuchen.");}finally{button.disabled=false;}
+}
+async function confirmInvoice(button){
+    const state=invoiceState;if(!state||orderSaving||button.dataset.payment!=="Whish"||!availablePaymentMethods(state.country,state.q.currency).includes("Whish"))return;
+    const {user,country,language,lines,signature,q}=state;
+    if(firebaseAccount.user!==user||country!==countryCode||priceMarket!==country||language!==(document.documentElement.lang||"en")||JSON.stringify(lines)!==JSON.stringify(currentInvoiceLines())){invoiceState=null;renderCart();return;}
+    const panel=$("#paymentSelection"),f=invoiceFormat(q);panel.hidden=false;panel.innerHTML=`<button type="button" class="checkout" id="submitWhishOrder">${f.l[16]}</button><p role="status" id="whishOrderStatus"></p>`;
+    $("#submitWhishOrder").addEventListener("click",async e=>{
+        if(orderSaving||invoiceState!==state||firebaseAccount.user!==user||country!==countryCode||language!==(document.documentElement.lang||"en")||JSON.stringify(lines)!==JSON.stringify(currentInvoiceLines()))return;
+        orderSaving=true;const submit=e.currentTarget,status=$("#whishOrderStatus");submit.disabled=true;status.textContent=f.l[18];
+        try{const result=await storeData.saveOrder({country,lines,language,expectedTotal:q.total,quoteHash:q.quoteHash,key:requestKey(signature)});finishRequest(signature);
+            if(firebaseAccount.user!==user)return;
+            for(const line of lines){const remaining=(cart[line.id]||0)-line.quantity;if(remaining>0)cart[line.id]=remaining;else delete cart[line.id];}try{save("bys-cart",cart);}catch{}
+            renderCart();const receipt=$("#cartOrderReceipt"),saved=result.invoice||q,final=invoiceFormat(saved,result.id);
+            const whatsapp="https://wa.me/96181394916?text="+encodeURIComponent(final.message);
+            receipt.innerHTML=final.html+`<p>${final.l[20]} <b dir="ltr">+961 81 394 916</b> — ${escapeHtml(final.money(saved.total))}</p><button type="button" class="whish-copy" data-copy-whish="+96181394916">${localText("Copy Whish number","نسخ رقم Whish","Whish-Nummer kopieren")}</button><a class="bys-whatsapp" href="${escapeHtml(whatsapp)}" target="_blank" rel="noopener noreferrer">${final.l[15]}</a>`;
+            if(result.notificationSent===false){const warning=document.createElement("p");warning.textContent=final.l[19];receipt.append(warning);}receipt.hidden=false;receipt.scrollIntoView({behavior:"smooth",block:"start"});
+        }catch(error){status.textContent=error.status===409?localText("Prices changed. Review the invoice again.","تغيّرت الأسعار أو الحسومات. أعد معاينة الفاتورة.","Preise geändert. Bestellung erneut prüfen."):orderPaymentError(error);if(error.status===409){invoiceState=null;submit.disabled=true;}}
+        finally{orderSaving=false;if(invoiceState===state)submit.disabled=false;}
+    });
+    panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
 function renderCart() {
+    invoiceState=null;
     const items = PRODUCTS.filter((product) => cart[product.id] > 0);
     const count = items.reduce((sum, product) => sum + cart[product.id], 0);
     $("#cartBadge").textContent = count;
@@ -849,17 +896,12 @@ function renderCart() {
     }
     const pricing = consultantCartPricing(items);
     const money = amount => BYS_SALES.money(amount, pricing.currency);
-    const discountDetails = pricing.consultant ? `
-        ${pricing.tierRate ? `<div class="consultant-discount-line"><span><span>Tier discount</span> (${pricing.tierRate}%)</span><strong>−${money(pricing.tierDiscount)}</strong></div>` : ""}
-        ${pricing.fixedRate ? `<div class="consultant-discount-line"><span><span>Fixed brand discount</span> (${pricing.fixedRate}%)</span><strong>−${money(pricing.fixedDiscount)}</strong></div>` : ""}
-        <div class="consultant-discount-line"><span>Total discount</span><strong>−${money(pricing.discount)}</strong></div>
-        <div class="consultant-total-line"><span>Total</span><strong>${money(pricing.total)}</strong></div>` :
-        `<div class="consultant-total-line"><strong>Total</strong><strong>${money(pricing.total)}</strong></div>`;
+    const discountDetails = `<div class="consultant-discount-line"><span>${localText("Discount","الحسم","Rabatt")}</span><strong>−${money(pricing.discount)}</strong></div><div class="consultant-discount-line"><span>${localText("Offer discount","حسم العروضات","Angebotsrabatt")}</span><strong>−${money(pricing.offerDiscount)}</strong></div><div class="consultant-total-line"><strong>${localText("Estimated total","الصافي التقديري","Geschätzte Summe")}</strong><strong>${money(pricing.total)}</strong></div>`;
     $("#cartSummary").innerHTML = items.length ? `<div><span>Subtotal</span><span>${money(pricing.subtotal)}</span></div>${discountDetails}
         <p class="small-note">Complete your account before checkout.</p>
-        <button class="checkout" id="checkoutButton">Continue to payment</button>
+        <button class="checkout" id="checkoutButton">${localText("Review purchase order","معاينة طلب الشراء","Bestellung prüfen")}</button>
         <div id="paymentOptions" class="payment-options" hidden>
-          <h3>Choose payment method</h3>
+          <div id="invoicePreview"></div><h3>Choose payment method</h3>
           <p class="payment-intro">Select how you would like to pay.</p>
           <div class="payment-method-list" role="group" aria-label="Payment methods">
             ${paymentMethodsMarkup(countryCode, pricing.currency)}
@@ -1932,11 +1974,12 @@ document.addEventListener("click", event => {
 let stopProfileWatch;
 async function connectAccount(retryCount=0) {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=admin19"+(retryCount?"&retry="+retryCount:"")));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=invoice20"+(retryCount?"&retry="+retryCount:"")));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=admin19").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        storeData.watchPricing((discount,offer)=>{try{BYS_SALES.setPolicies(discount,offer);if(currentView==="cart"&&!orderSaving)renderCart();}catch(e){console.warn("Invalid pricing policy",e);}},()=>{});
+        if (!applicationPreview) import("./admin.js?v=invoice20").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -2165,11 +2208,7 @@ async function saveVerifiedProfile(user, profile, createOnly = false) {
     if (returnToCheckoutAfterProfile && profileIsComplete(savedProfile)) {
         returnToCheckoutAfterProfile = false;
         showView("cart");
-        const paymentOptions = document.getElementById("paymentOptions");
-        if (paymentOptions) {
-            paymentOptions.hidden = false;
-            paymentOptions.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
+        document.getElementById("checkoutButton")?.click();
     } else if (returnToCheckoutAfterProfile) { openShippingProfile(); } else if (currentView === "cart") {
         renderCart();
     }
@@ -2465,19 +2504,10 @@ function openSettingsOption(option) {
     }
     if(button.id==="reviewMarket") return chooseMoney(countryCode);
     if (button.id === "checkoutButton") {
-        if (canEditCatalog) return;
-        if (!profileIsComplete()) {
-            returnToCheckoutAfterProfile = true;
-            showToast("Complete your account information first");
-            if (signedInProfile.role) return openShippingProfile();
-            return showView("account");
-        }
-        if (!isVerifiedUser(firebaseAccount?.user)) {
-            showToast("Verify your email before checkout");
-            return showView("account");
-        }
-        document.getElementById("paymentOptions").hidden = false;
-        document.getElementById("paymentOptions").scrollIntoView({behavior:"smooth", block:"nearest"});
+        if (canEditCatalog || orderSaving) return;
+        if (!profileIsComplete()) {returnToCheckoutAfterProfile=true;showToast("Complete your account information first");if(signedInProfile.role)return openShippingProfile();return showView("account");}
+        if(!isVerifiedUser(firebaseAccount?.user)){showToast("Verify your email before checkout");return showView("account");}
+        openInvoicePreview(button);
         return;
     }
     if (button.dataset.copyWhish) {
@@ -2489,83 +2519,7 @@ function openSettingsOption(option) {
         }
         return;
     }
-    if (button.dataset.payment) {
-        if(priceMarket!==countryCode) return;
-        if (orderSaving) return;
-        if (!availablePaymentMethods(countryCode, BYS_SALES.currencies[countryCode]).includes(button.dataset.payment)) {
-            showToast("No payment method is currently available for this country.");
-            return;
-        }
-        const items = PRODUCTS.filter(product => cart[product.id] > 0);
-        if (!catalogAvailable || !profileIsComplete() || !isVerifiedUser(firebaseAccount?.user) ||
-            !items.length || items.some(product => priceOf(product) === null)) {
-            showToast("Check your connection, account and available prices before payment.");
-            return;
-        }
-        document.querySelectorAll(".payment-method").forEach(item => {
-            const selected = item === button;
-            item.classList.toggle("is-selected", selected);
-            item.setAttribute("aria-pressed", String(selected));
-        });
-        const panel = document.getElementById("paymentSelection");
-        button.insertAdjacentElement("afterend", panel);
-        panel.hidden = false;
-        const pricing = consultantCartPricing(items);
-        const amount = BYS_SALES.money(pricing.total, pricing.currency);
-        panel.innerHTML = `<div class="whish-manual-box">
-            <div class="whish-transfer-heading">Whish</div>
-            <div class="whish-transfer-amount">${escapeHtml(amount)}</div>
-            <button type="button" class="checkout" id="submitWhishOrder">Confirm order and show transfer details</button>
-            <p id="whishOrderStatus" role="status"></p>
-        </div>`;
-        const user = firebaseAccount.user;
-        const country = countryCode;
-        const lines = items.map(product => ({ id: product.id, quantity: cart[product.id] }));
-        const request = { country, lines, expectedTotal: pricing.total };
-        const signature = JSON.stringify([user.uid, country, lines]);
-        $("#submitWhishOrder").addEventListener("click", async event => {
-            if (orderSaving || firebaseAccount.user !== user || countryCode !== country) return;
-            const submit = event.currentTarget;
-            const status = $("#whishOrderStatus");
-            if (lines.some(line => !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999)) {
-                status.textContent = "اختر كمية بين 1 و999 لكل منتج.";
-                return;
-            }
-            orderSaving = true;
-            submit.disabled = true;
-            status.textContent = "جارٍ حفظ الطلب…";
-            try {
-                const result = await storeData.saveOrder({ ...request, key: requestKey(signature) });
-                finishRequest(signature);
-
-                if (firebaseAccount.user === user) {
-                    for (const line of lines) {
-                        const remaining = (cart[line.id] || 0) - line.quantity;
-                        if (remaining > 0) cart[line.id] = remaining;
-                        else delete cart[line.id];
-                    }
-                    try { save("bys-cart", cart); } catch {}
-                    renderCart();
-                    const receipt = $("#cartOrderReceipt");
-                    receipt.innerHTML = `<strong>تم حفظ الطلب بانتظار التحويل ومراجعته</strong>
-                        <p dir="ltr">${escapeHtml(result.id)}</p>
-                        <p>حوّل ${escapeHtml(BYS_SALES.money(result.total, result.currency))} عبر Whish إلى BYS Cosmetics على الرقم
-                            <span dir="ltr">+961 81 394 916</span> واحتفظ بالإيصال.</p>
-                        <button type="button" class="whish-copy" data-copy-whish="+96181394916">نسخ رقم Whish</button>`;
-                    if (result.notificationSent === false) { const warning = document.createElement("p"); warning.textContent = "Order saved, but the email notification could not be sent."; receipt.append(warning); }
-                    receipt.hidden = false;
-                    showToast("تم حفظ الطلب بانتظار مراجعة التحويل");
-                }
-            } catch (error) {
-                status.textContent = orderPaymentError(error);
-                if (!status.isConnected && firebaseAccount.user === user) showToast(status.textContent);
-            } finally {
-                orderSaving = false;
-                submit.disabled = false;
-            }
-        });
-        return;
-    }
+    if(button.dataset.payment){confirmInvoice(button);return;}
     if (button.dataset.settings) return openSettingsOption(button.dataset.settings);
     if (button.dataset.action === "menu") return showView("settings");
 });

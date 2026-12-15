@@ -39,7 +39,7 @@ service cloud.firestore {
     }
 
     match /storeSettings/weekendOfferDraft {
-      allow get: if admin();
+      allow get: if true;
       allow create, update: if admin()
         && request.resource.data.keys().hasAll(['version','enabled','percent','startDate','endDate'])
         && request.resource.data.keys().hasOnly(['version','enabled','percent','startDate','endDate'])
@@ -51,17 +51,18 @@ service cloud.firestore {
         && (!request.resource.data.enabled || request.resource.data.percent > 0);
     }
     match /storeSettings/consultantDiscountDraft {
-      allow get: if admin();
+      allow get: if true;
       allow create, update: if admin()
-        && request.resource.data.keys().hasAll(['version','firstMax','secondMax','firstRate','secondRate','thirdRate','fixedRate'])
-        && request.resource.data.keys().hasOnly(['version','firstMax','secondMax','firstRate','secondRate','thirdRate','fixedRate'])
-        && request.resource.data.version == 1
-        && request.resource.data.firstMax is int && request.resource.data.firstMax >= 1
-        && request.resource.data.secondMax is int && request.resource.data.secondMax > request.resource.data.firstMax && request.resource.data.secondMax <= 100000000
+        && request.resource.data.keys().hasAll(['version','firstMax','secondMax','thirdMax','firstRate','secondRate','thirdRate','fourthRate'])
+        && request.resource.data.keys().hasOnly(['version','firstMax','secondMax','thirdMax','firstRate','secondRate','thirdRate','fourthRate'])
+        && request.resource.data.version == 2
+        && request.resource.data.firstMax is int && request.resource.data.firstMax >= 0
+        && request.resource.data.secondMax is int && request.resource.data.secondMax > request.resource.data.firstMax
+        && request.resource.data.thirdMax is int && request.resource.data.thirdMax > request.resource.data.secondMax && request.resource.data.thirdMax <= 100000000
         && request.resource.data.firstRate is int && request.resource.data.firstRate >= 0 && request.resource.data.firstRate <= 100
         && request.resource.data.secondRate is int && request.resource.data.secondRate >= 0 && request.resource.data.secondRate <= 100
         && request.resource.data.thirdRate is int && request.resource.data.thirdRate >= 0 && request.resource.data.thirdRate <= 100
-        && request.resource.data.fixedRate is int && request.resource.data.fixedRate >= 0 && request.resource.data.fixedRate <= 100;
+        && request.resource.data.fourthRate is int && request.resource.data.fourthRate >= 0 && request.resource.data.fourthRate <= 100;
     }
     match /productOverrides/{id} {
       allow read: if true;

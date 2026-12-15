@@ -164,10 +164,12 @@ export const storeData = {
     saveProduct: (id, values, create = false) => setDoc(doc(overrides, id), {
         ...values, ...(create ? { createdAt: serverTimestamp() } : {})
     }, { merge: true }),
+    watchPricing: (next,error) => {const a=onSnapshot(discountDraft,x=>next(x.data()||null,undefined),error);const b=onSnapshot(offerDraft,x=>next(undefined,x.data()||null),error);return ()=>{a();b();};},
+    quoteOrder: async data=>{const user=auth.currentUser;if(!user)throw new Error("Sign in");return verificationRequest("orders-v3/quote",data,user);},
     saveOrder: async data => {
         const user = auth.currentUser;
         if (!user) throw new Error("Sign in to save an order.");
-        const result = await verificationRequest("orders-v2", data, user);
+        const result = await verificationRequest("orders-v3", data, user);
         try {
             const notice = await verificationRequest("notify-order", { orderId: result.id }, user);
             return { ...result, notificationSent: notice.sent === true };

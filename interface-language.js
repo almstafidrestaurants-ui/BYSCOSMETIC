@@ -1,5 +1,17 @@
 (() => {
     const labels = new Map(`
+Special discounts for non-customer accounts; all products. USD thresholds. Extra offers apply afterwards.|حسومات خاصة لكل الحسابات عدا الزبون العادي، لكل المنتجات. الحدود بالدولار ويطبق العرض الإضافي بعدها.|Sonderrabatte für alle Nicht-Kundenkonten und Produkte. USD-Grenzen, Zusatzangebote danach.
+From (USD)|من مبلغ (دولار)|Von (USD)
+To (USD)|إلى مبلغ (دولار)|Bis (USD)
+Discount (%)|الحسم (%)|Rabatt (%)
+Unlimited|بلا حد|Unbegrenzt
+Save discounts|حفظ الحسومات|Rabatte speichern
+Save offer|حفظ العرض|Angebot speichern
+Requires the updated order server.|يتطلب تحديث خادم الطلبات.|Erfordert den aktualisierten Bestellserver.
+Loading discounts…|جارٍ تحميل الحسومات…|Rabatte werden geladen…
+Discounts saved.|تم حفظ الحسومات.|Rabatte gespeichert.
+Offer saved.|تم حفظ العرض.|Angebot gespeichert.
+Prices changed. Confirm new total?|تغير السعر. تأكيد المبلغ الجديد؟|Preise geändert. Neue Summe bestätigen?
 New registrations|الحسابات المسجلة حديثاً|Neue Registrierungen
 Extra offer|عرض إضافي|Zusatzangebot
 Edit discounts|تعديل الحسومات|Rabatte bearbeiten
