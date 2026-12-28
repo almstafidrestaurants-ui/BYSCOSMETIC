@@ -9,29 +9,29 @@ const BYS_MARKET=(()=>{
  const t=k=>(words[document.documentElement.lang]||words.en)[k]||k;
  const h=v=>escapeHtml(v);
  let config=null,region="",products={},ready=false,unsub=null,generation=0,wallet=null,walletOwner="",walletLoading=false,walletError=false,detectBusy=false,detectedAt=0;
- let giftIndex=0,giftTimer,redeemBusy=false,lastWarning="",activeTransfer=null;
+ let redeemBusy=false,lastWarning="",activeTransfer=null,marketError=false,walletClockAt=0,walletSeq=0;
  const lang=()=>document.documentElement.lang||"en";
  const currency=c=>(c===region&&config?.currency)||legacy[c]||"USD";
  const configured=c=>!!legacy[c]||c===region&&!!config;
  const local=p=>products[p.id]||{};
  const value=(p,k,c=countryCode)=>{const entry=c===region?local(p):{};if(Object.hasOwn(entry,k))return entry[k];if(c===region&&config?.enabled===false)return null;const k2=k==="price"?"prices":"oldPrices",base=configured(c)?c:"LB";return currency(c)===(legacy[base]||"USD")?(p[k2]?.[base]??null):null;};
  const points=p=>Number.isSafeInteger(local(p).points)&&ready?local(p).points:0;
- const bp=p=>ready?'<span class="bp-badge" dir="ltr">BP '+points(p)+'</span>':'';
+ const bp=p=>ready?'<span class="bp-badge" dir="ltr"><span class="bp-mini-coin" aria-hidden="true">BP</span><strong>+'+points(p)+'</strong></span>':'';
  const label=c=>{try{return new Intl.DisplayNames([lang()],{type:"region"}).of(c)}catch{return c;}};
  const enabled=()=>config?.enabled!==false;
  const wallets=()=>ready&&enabled()?(config?.wallets||[]).filter(w=>w.enabled):[];
- function start(c){
+ function start(c,force=false){
   if(!storeData)return;
-  if(region===c&&unsub)return;
+  if(region===c&&unsub&&!force)return;
   activeTransfer=null;
-  unsub?.();const notice=document.getElementById("bpExpiryNotice");if(notice)notice.hidden=true;region=c;config=null;products={};ready=false;wallet=null;walletError=false;walletLoading=false;giftIndex=0;
+  unsub?.();const notice=document.getElementById("bpExpiryNotice");if(notice)notice.hidden=true;region=c;config=null;products={};ready=false;wallet=null;walletError=false;walletLoading=false;marketError=false;walletSeq++;
   const g=++generation;
   unsub=storeData.watchMarket(c,({config:m,products:p})=>{
    if(g!==generation)return;
-   config=m;products=p;ready=true;
+   config=m;products=p;ready=true;marketError=false;
    updateHeader();renderAll();
    if(currentView==="product"&&currentProductId)showProduct(currentProductId);
-  },()=>{if(g!==generation)return;ready=false;renderAll();});
+  },()=>{if(g!==generation)return;ready=false;marketError=true;renderAll();});
   refreshWallet();
  }
  function updateHeader(){const el=document.querySelector("#changeCountry");const country=COUNTRIES.find(x=>x.code===countryCode);if(el&&country)el.textContent=country.flag+" "+label(countryCode)+" · "+currency(countryCode)+" ▾";}
@@ -55,46 +55,78 @@ const BYS_MARKET=(()=>{
  function refreshLocale(){updateHeader();if(currentView==="gifts")renderGifts();const nav=document.querySelector('[data-view="gifts"] small');if(nav)nav.textContent=t("gifts");}
  async function refreshWallet(){
   const user=typeof firebaseAccount==="undefined"?null:firebaseAccount?.user;
-  const owner=user?.uid||"",c=countryCode,g=generation;
-  if(!user||!isVerifiedUser(user)||!storeData){activeTransfer=null;wallet=null;walletOwner="";walletLoading=false;const notice=document.getElementById("bpExpiryNotice");if(notice)notice.hidden=true;renderGifts();return;}
+  const owner=user?.uid||"",c=countryCode,g=generation,seq=++walletSeq;
+  if(!user||!isVerifiedUser(user)||!storeData){activeTransfer=null;wallet=null;walletOwner="";walletLoading=false;walletError=false;const notice=document.getElementById("bpExpiryNotice");if(notice)notice.hidden=true;renderGifts();return;}
   if(walletOwner!==owner){activeTransfer=null;wallet=null;walletOwner=owner;}
   walletLoading=true;walletError=false;renderGifts();
-  try{const result=await storeData.market("wallet",{country:c});if(g!==generation||firebaseAccount?.user?.uid!==owner)return;wallet=result;
+  try{const result=await storeData.market("wallet",{country:c});if(g!==generation||seq!==walletSeq||firebaseAccount?.user?.uid!==owner)return;wallet=result;walletClockAt=performance.now();
    if(result.expiring>0){const marker=owner+":"+c+":"+Math.floor(result.serverTime/86400000)+":"+result.nextExpiry;if(lastWarning!==marker){lastWarning=marker;showToast(t("expiry")+" · "+result.expiring+" BP");}}
    const notice=document.getElementById("bpExpiryNotice");if(notice){notice.hidden=!result.expiring;notice.textContent=t("expiry")+" · "+result.expiring+" BP";}
   }
-  catch{if(g===generation&&firebaseAccount?.user?.uid===owner){walletError=true;wallet=null;}}
-  finally{if(g===generation&&firebaseAccount?.user?.uid===owner){walletLoading=false;renderGifts();}}
+  catch{if(g===generation&&seq===walletSeq&&firebaseAccount?.user?.uid===owner){walletError=true;wallet=null;}}
+  finally{if(g===generation&&seq===walletSeq&&firebaseAccount?.user?.uid===owner){walletLoading=false;renderGifts();}}
  }
- function gifts(){return PRODUCTS.filter(p=>ready&&enabled()&&["offer","black-friday"].includes(local(p).campaign)&&Number.isInteger(local(p).giftCost)&&local(p).giftCost>0&&local(p).stock>0);}
+ const copy={
+  ar:{hero:"جمالك يستحق مكافأة",guestText:"اجمع BP مع كل عملية شراء مؤكدة، واستبدل نقاطك بمنتجات مختارة.",join:"انضم إلى مكافآت BYS",catalog:"هدايا يمكنك استبدالها",earn:"اكسب النقاط",exchange:"استبدلها بهدايا",period:"صلاحية كل دفعة",days30:"30 يوماً",daysLeft:"الأيام المتبقية",noExpiry:"لا توجد نقاط لها تاريخ انتهاء حالياً",soon:"قرب انتهاء النقاط",today:"أقل من يوم",available:"متاحة للاستبدال",all:"كل الهدايا",need:"متبقي",out:"نفدت الكمية",coming:"غير متاحة للاستبدال الآن",preview:"استكشف عروض BYS",previewText:"هذه عروض من المتجر بانتظار تخصيصها كهدايا. لا يمكن استبدالها بالنقاط حالياً.",view:"عرض المنتج",unlock:"سجّل الدخول للاستبدال",verify:"تحقّق من حسابك لرؤية الرصيد",noGifts:"ترقب الهدايا الجديدة",noGiftText:"سنضيف الهدايا هنا عند تفعيلها في بلدك.",next:"أقرب دفعة ستنتهي",updating:"جارٍ تحديث الرصيد",debtText:"الرصيد المستحق للتسوية",stockLeft:"القطع المتاحة",balance:"رصيدك من النقاط",count:"هدايا متاحة",campaign:"اختر من هدايا BYS",member:"أهلاً بك",guestCount:"استعرض الهدايا دون تسجيل",unavailable:"تعذّر تحميل بيانات الهدايا. تُعرض عروض المتجر فقط."},
+  en:{hero:"Beauty deserves a reward",guestText:"Collect BP with every confirmed purchase and exchange your points for selected beauty products.",join:"Join BYS Rewards",catalog:"Gifts you can redeem",earn:"Earn points",exchange:"Redeem gifts",period:"Each batch expires in",days30:"30 days",daysLeft:"Days remaining",noExpiry:"No points with an expiry date yet",soon:"Points expiring soon",today:"Less than one day",available:"Ready to redeem",all:"All gifts",need:"BP still needed",out:"Out of stock",coming:"Not available to redeem yet",preview:"Explore BYS offers",previewText:"These store offers have not yet been assigned as gifts. They cannot currently be redeemed with points.",view:"View product",unlock:"Sign in to redeem",verify:"Verify your account to see your balance",noGifts:"New gifts are coming",noGiftText:"Gifts will appear when they are activated in your country.",next:"Next points to expire",updating:"Updating balance",debtText:"Points adjustment outstanding",stockLeft:"Pieces available",balance:"Your points balance",count:"Gifts available",campaign:"Choose your BYS gift",member:"Welcome back",guestCount:"Browse gifts without signing in",unavailable:"Gift data could not be loaded. Store offers are shown instead."},
+  de:{hero:"Schönheit verdient eine Belohnung",guestText:"Sammle BP bei jedem bestätigten Kauf und tausche Punkte gegen ausgewählte Produkte.",join:"BYS Rewards beitreten",catalog:"Einlösbare Geschenke",earn:"Punkte sammeln",exchange:"Geschenke einlösen",period:"Jede Gutschrift gilt",days30:"30 Tage",daysLeft:"Verbleibende Tage",noExpiry:"Noch keine Punkte mit Ablaufdatum",soon:"Punkte verfallen bald",today:"Weniger als ein Tag",available:"Einlösbar",all:"Alle Geschenke",need:"BP fehlen",out:"Ausverkauft",coming:"Noch nicht einlösbar",preview:"BYS-Angebote entdecken",previewText:"Diese Angebote sind noch keine Punktegeschenke und derzeit nicht einlösbar.",view:"Produkt ansehen",unlock:"Zum Einlösen anmelden",verify:"Konto bestätigen, um Punkte zu sehen",noGifts:"Neue Geschenke folgen",noGiftText:"Geschenke erscheinen, sobald sie in deinem Land aktiviert sind.",next:"Nächster Punkteverfall",updating:"Punktestand wird aktualisiert",debtText:"Ausstehende Punktekorrektur",stockLeft:"Verfügbare Stücke",balance:"Dein Punktestand",count:"Verfügbare Geschenke",campaign:"Wähle dein BYS-Geschenk",member:"Willkommen zurück",guestCount:"Geschenke ohne Anmeldung ansehen",unavailable:"Geschenke konnten nicht geladen werden. Angebote werden stattdessen gezeigt."}
+ };
+ const r=k=>(copy[lang()]||copy.en)[k]||k;
+ const fmt=n=>new Intl.NumberFormat(lang(),{maximumFractionDigits:0}).format(n);
+ const dayMs=86400000;
+ const coin=(extra="")=>'<span class="reward-coin '+extra+'" aria-hidden="true"><b>BP</b><i>✦</i></span>';
+ const serverNow=()=>wallet?Number(wallet.serverTime)+Math.max(0,performance.now()-walletClockAt):0;
+ const remainingDays=()=>wallet?.nextExpiry?Math.max(0,Math.ceil((wallet.nextExpiry-serverNow())/dayMs)):null;
+ const giftCampaign=p=>["offer","black-friday"].includes(local(p).campaign);
+ const isGiftAvailable=p=>Number.isSafeInteger(local(p).giftCost)&&local(p).giftCost>0&&Number.isSafeInteger(local(p).stock)&&local(p).stock>0;
+ function gifts(){return PRODUCTS.filter(p=>ready&&enabled()&&giftCampaign(p)).sort((a,b)=>Number(isGiftAvailable(b))-Number(isGiftAvailable(a)));}
+ function previewOffers(){return PRODUCTS.filter(p=>!giftCampaign(p)&&matchesCatalogCategory(p,"Offers")).slice(0,8);}
  function renderGifts(){
   const root=document.getElementById("giftsContent");if(!root)return;
   const user=typeof firebaseAccount==="undefined"?null:firebaseAccount?.user;
-  const profile=typeof signedInProfile==="undefined"?{}:signedInProfile;
-  const valid=wallet&&walletOwner===user?.uid;
-  const giftsList=gifts(),balance=valid?wallet.balance:0;
+  const signed=!!user&&isVerifiedUser(user);
+  const profile=(typeof signedInProfile==="undefined"?{}:signedInProfile)||{};
+  const valid=signed&&wallet&&walletOwner===user.uid&&!walletError;
+  const stale=valid&&wallet.nextExpiry&&wallet.nextExpiry<=serverNow();
+  const usable=valid&&!walletLoading&&!stale;
+  const giftList=gifts(),available=giftList.filter(isGiftAvailable),balance=valid?Math.max(0,Number(wallet.balance)||0):0;
   const flag=COUNTRIES.find(x=>x.code===countryCode)?.flag||"";
-  const total=valid?new Intl.NumberFormat(lang()).format(balance):"—";
-  const name=user?(profile.fullName||user.displayName||t("member")):t("signin");
-  const expiry=valid&&wallet.nextExpiry?new Date(wallet.nextExpiry).toLocaleDateString(lang()):"";
-  const warning=valid&&wallet.expiring>0?'<div class="reward-warning" role="status"><i data-lucide="clock-3"></i><div><strong>'+h(t("expiry"))+'</strong><span>'+h(wallet.expiring)+' BP · '+h(expiry)+'</span></div></div>':"";
-  const card=p=>{const l=local(p),eligible=valid&&!wallet.debt&&balance>=l.giftCost&&!redeemBusy;
-   return '<article class="gift-item"><button class="gift-photo" data-product="'+h(p.id)+'"><img src="'+h(cardImageOf(imageOf(p)))+'" data-fallback="'+h(imageOf(p))+'" alt="'+h(p.name)+'" loading="lazy"></button><div class="gift-meta"><span class="gift-campaign">'+h(t(l.campaign==="black-friday"?"black":"offer"))+'</span><h3>'+h(p.name)+'</h3><p><strong dir="ltr">'+h(l.giftCost)+' BP</strong><span>'+h(t("stock"))+' · '+h(l.stock)+'</span></p><button class="reward-redeem" type="button" data-redeem="'+h(p.id)+'" '+(eligible?"":"disabled")+'>'+h(eligible?t("redeem"):user?t("notEnough"):t("signin"))+'</button></div></article>';
+  const locationText=flag+" "+label(countryCode)+" · "+currency(countryCode);
+  const total=valid&&!stale?fmt(balance):"—";
+  const name=profile.fullName||user?.displayName||r("member");
+  const days=valid?remainingDays():null;
+  const date=valid&&wallet.nextExpiry?new Date(wallet.nextExpiry).toLocaleDateString(lang(),{day:"numeric",month:"short",year:"numeric"}):"";
+  const photo=(p,cls="")=>'<img class="'+cls+'" src="'+h(imageOf(p))+'" data-fallback="'+h(sampleOf(p))+'" alt="'+h(p.name)+'" loading="lazy" decoding="async">';
+  const campaignLabel=p=>t(local(p).campaign==="black-friday"?"black":"offer");
+  const progress=(p,cost)=>{
+   if(!usable||wallet.debt||!cost||!isGiftAvailable(p))return "";
+   const need=Math.max(0,cost-balance),ratio=Math.min(100,Math.floor(balance/cost*100));
+   return '<div class="gift-progress"><div class="gift-progress-label"><span>'+h(need?fmt(need)+" BP · "+r("need"):r("available"))+'</span><b>'+fmt(ratio)+'%</b></div><div class="gift-meter" role="progressbar" aria-label="'+h(r("balance"))+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+ratio+'"><i style="width:'+ratio+'%"></i></div></div>';
   };
-  if(giftIndex>=giftsList.length)giftIndex=0;
-  const featured=giftsList[giftIndex],campaign=featured?local(featured):null;
-  root.innerHTML='<div class="reward-member"><div class="reward-avatar"><img src="images/bys-logo.jpeg" alt="BYS"></div><div class="reward-identity"><small>'+h(t("member"))+' · '+h(flag+" "+label(countryCode))+'</small><strong>'+h(name)+'</strong>'+(profile.consultantCode?'<span dir="ltr">'+h(profile.consultantCode)+'</span>':user?'<span>'+h(profile.phone||user.email||"")+'</span>':'<button data-view="account" class="reward-link">'+h(t("login"))+'</button>')+'</div><button data-view="account" aria-label="'+h(t("member"))+'" class="reward-account"><i data-lucide="user-round"></i></button></div>'+
-   '<div class="reward-stats"><div><i data-lucide="shopping-bag"></i><strong dir="ltr">'+h(total)+' <small>BP</small></strong><span>'+h(t("balance"))+'</span></div><div><i data-lucide="gift"></i><strong>'+giftsList.length+'</strong><span>'+h(t("list"))+'</span></div></div>'+
-   (walletLoading?'<p class="reward-status">'+h(t("loading"))+'</p>':walletError?'<p class="reward-status">'+h(t("unavailable"))+'</p>':"")+warning+
-   (featured?'<div class="reward-feature"><div class="reward-feature-copy"><span>'+h(t(campaign.campaign==="black-friday"?"black":"offer"))+'</span><h2>'+h(featured.name)+'</h2><strong dir="ltr">'+campaign.giftCost+' BP</strong><button data-product="'+h(featured.id)+'" aria-label="'+h(featured.name)+'">›</button></div><img src="'+h(imageOf(featured))+'" alt="'+h(featured.name)+'" data-fallback="'+h(sampleOf(featured))+'"></div><div class="reward-dots" aria-label="Offers">'+giftsList.slice(0,10).map((p,i)=>'<button type="button" data-gift-slide="'+i+'" aria-label="'+h(p.name)+'" class="'+(i===giftIndex?"active":"")+'"></button>').join("")+'</div>':'<div class="reward-empty"><i data-lucide="gift"></i><p>'+h(ready?t("none"):t("unavailable"))+'</p></div>')+
-   '<div class="reward-list-heading"><h2>'+h(t("list"))+'</h2><button data-reward-refresh class="reward-link"><i data-lucide="refresh-cw"></i>'+h(t("refresh"))+'</button></div>'+
-   (giftsList.length?'<div class="reward-grid">'+giftsList.map(card).join("")+'</div>':"")+
-   '<div class="reward-balance-footer"><span>'+h(t("balance"))+'</span><strong dir="ltr">'+h(total)+' BP</strong>'+(expiry?'<small>'+h(t("expires"))+' · '+h(expiry)+'</small>':"")+(valid&&wallet.debt?'<small>'+h(t("debt"))+' · '+wallet.debt+' BP</small>':"")+'</div>';
+  const giftCard=p=>{
+   const l=local(p),cost=Number.isSafeInteger(l.giftCost)&&l.giftCost>0?l.giftCost:0,stock=Number.isSafeInteger(l.stock)?Math.max(0,l.stock):0;
+   const canRedeem=usable&&!wallet.debt&&balance>=cost&&isGiftAvailable(p)&&!redeemBusy;
+   let action;
+   if(!isGiftAvailable(p))action='<button class="reward-redeem muted" disabled>'+h(stock? r("coming"):cost?r("out"):r("coming"))+'</button>';
+   else if(!signed)action='<button class="reward-redeem" data-view="account">'+h(user?r("verify"):r("unlock"))+'</button>';
+   else if(!usable)action='<button class="reward-redeem muted" disabled>'+h(walletError?t("unavailable"):r("updating"))+'</button>';
+   else if(canRedeem)action='<button class="reward-redeem" data-redeem="'+h(p.id)+'" type="button">'+h(t("redeem"))+' <span aria-hidden="true">›</span></button>';
+   else action='<button class="reward-redeem muted" disabled>'+h(redeemBusy?r("updating"):wallet.debt?r("debtText"):t("notEnough"))+'</button>';
+   return '<article class="gift-item"><button type="button" class="gift-photo" data-product="'+h(p.id)+'" aria-label="'+h(r("view")+" · "+p.name)+'">'+photo(p)+'<span class="gift-campaign '+(l.campaign==="black-friday"?"black":"")+'">'+h(campaignLabel(p))+'</span></button><div class="gift-meta"><h3>'+h(p.name.trim())+'</h3><div class="gift-pricing"><span class="gift-cost">'+coin("small")+'<strong dir="ltr">'+h(cost?fmt(cost)+" BP":"—")+'</strong></span><span class="gift-stock '+(!stock?"out":"")+'">'+h(stock?fmt(stock)+" · "+r("stockLeft"):r("out"))+'</span></div>'+progress(p,cost)+action+'</div></article>';
+  };
+  const offers=previewOffers(),feature=available[0]||giftList[0]||offers[0];
+  const art=feature?'<div class="reward-art" aria-hidden="true"><div class="art-halo"></div>'+photo(feature,"hero-product")+'<span class="art-gift"><i data-lucide="gift"></i></span></div>':'<div class="reward-art" aria-hidden="true"><div class="art-halo"></div><span class="art-gift large"><i data-lucide="gift"></i></span></div>';
+  const expiryHtml=signed?'<div class="reward-expiry '+(valid&&wallet.expiring>0?"urgent":"")+'"><span class="reward-expiry-icon"><i data-lucide="calendar-clock"></i></span><div><small>'+h(r("next"))+'</small><strong data-reward-days>'+h(days!==null?r("daysLeft"):walletError?t("unavailable"):walletLoading?r("updating"):r("noExpiry"))+'</strong>'+(date?'<span>'+h(date)+(wallet.expiring>0?" · "+fmt(wallet.expiring)+" BP":"")+'</span>':'')+'</div>'+(days!==null?'<div class="expiry-count"><span data-reward-day-number>'+fmt(days)+'</span><small>'+h(lang()==="ar"?"يوم":lang()==="de"?"Tage":"days")+'</small></div>':'')+'</div>':"";
+  const hero=signed?'<div class="reward-hero member-hero"><div class="reward-hero-copy"><div class="reward-member-line"><img src="images/bys-logo.jpeg" alt="BYS"><div><small>'+h(r("member"))+'</small><strong dir="auto">'+h(name)+'</strong></div></div><span class="reward-country">'+h(locationText)+'</span><div class="reward-balance-label">'+h(r("balance"))+'</div><div class="reward-number">'+coin()+'<strong dir="ltr">'+h(total)+'</strong><small>BP</small></div><div class="reward-hero-meta"><span><i data-lucide="gift"></i>'+h(fmt(available.length)+" · "+r("count"))+'</span><button type="button" class="hero-refresh" data-reward-refresh aria-label="'+h(t("refresh"))+'"><i data-lucide="refresh-cw"></i></button></div></div>'+art+'</div>'+expiryHtml:
+   '<div class="reward-hero guest-hero"><div class="reward-hero-copy"><img class="reward-wordmark" src="images/bys-logo.jpeg" alt="BYS Cosmetics"><span class="reward-country">'+h(locationText)+'</span><h2>'+h(r("hero"))+'</h2><p>'+h(r("guestText"))+'</p><button type="button" class="reward-cta" data-view="account">'+h(user?r("verify"):r("join"))+' <span aria-hidden="true">›</span></button></div>'+art+'</div><div class="reward-how"><div>'+coin("how")+'<strong>'+h(r("earn"))+'</strong></div><div><span class="how-icon"><i data-lucide="gift"></i></span><strong>'+h(r("exchange"))+'</strong></div><div><span class="how-icon"><i data-lucide="calendar-days"></i></span><strong>'+h(r("days30"))+'</strong><small>'+h(r("period"))+'</small></div></div>';
+  const status=(!ready&&marketError?'<p class="reward-status" role="status">'+h(r("unavailable"))+'</p>':!ready?'<p class="reward-status" role="status">'+h(lang()==="ar"?"جارٍ تحميل الهدايا…":lang()==="de"?"Geschenke werden geladen…":"Loading gifts…")+'</p>':'')+(signed&&walletError?'<p class="reward-status" role="status">'+h(t("unavailable"))+'</p>':'')+(valid&&wallet.debt?'<p class="reward-warning" role="status"><i data-lucide="alert-circle"></i>'+h(r("debtText")+" · "+fmt(wallet.debt)+" BP")+'</p>':'');
+  const preview=offers.length&&!available.length?'<section class="reward-preview"><div class="reward-list-heading"><div><h2>'+h(r("preview"))+'</h2><p>'+h(r("previewText"))+'</p></div></div><div class="reward-grid preview-grid">'+offers.map(p=>'<article class="gift-item preview-item"><button type="button" class="gift-photo" data-product="'+h(p.id)+'" aria-label="'+h(r("view")+" · "+p.name)+'">'+photo(p)+'<span class="gift-campaign">'+h(t("offer"))+'</span></button><div class="gift-meta"><h3>'+h(p.name.trim())+'</h3><button type="button" class="reward-redeem preview-button" data-product="'+h(p.id)+'">'+h(r("view"))+' <span aria-hidden="true">›</span></button></div></article>').join("")+'</div></section>':"";
+  root.innerHTML=hero+status+'<section class="gift-collection"><div class="reward-list-heading"><div><h2>'+h(r("catalog"))+'</h2><p>'+h(signed?fmt(available.length)+" · "+r("count"):r("guestCount"))+'</p></div><button type="button" data-reward-refresh class="reward-link"><i data-lucide="refresh-cw"></i><span>'+h(t("refresh"))+'</span></button></div>'+(giftList.length?'<div class="reward-grid">'+giftList.map(giftCard).join("")+'</div>':ready?'<div class="reward-empty"><div class="empty-gift-icon"><i data-lucide="gift"></i></div><div><strong>'+h(r("noGifts"))+'</strong><p>'+h(r("noGiftText"))+'</p></div></div>':'')+'</section>'+preview;
   if(window.lucide&&currentView==="gifts")lucide.createIcons();
  }
  async function redemption(id){
   if(redeemBusy)return;
-  const p=PRODUCTS.find(p=>p.id===id);if(!p||!window.confirm(t("confirm")+" "+local(p).giftCost+" BP?"))return;
+  const p=PRODUCTS.find(p=>p.id===id);if(!p||!ready||!enabled()||!giftCampaign(p)||!isGiftAvailable(p)||!wallet||walletLoading||walletError||(wallet.nextExpiry&&wallet.nextExpiry<=serverNow())||wallet.debt||wallet.balance<local(p).giftCost||walletOwner!==firebaseAccount?.user?.uid||!window.confirm(t("confirm")+" "+local(p).giftCost+" BP?"))return;
   const c=countryCode,user=firebaseAccount?.user;if(!user)return;
   const signature=JSON.stringify([user.uid,c,id,"redeem"]),k=requestKey(signature);
   redeemBusy=true;renderGifts();
@@ -152,12 +184,11 @@ const BYS_MARKET=(()=>{
  document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.redeem)redemption(b.dataset.redeem);
-  if(b.hasAttribute("data-reward-refresh")){refreshWallet();}
-  if(b.dataset.giftSlide!==undefined){giftIndex=Number(b.dataset.giftSlide);renderGifts();}
+  if(b.hasAttribute("data-reward-refresh")){if(!ready&&marketError)start(countryCode,true);else refreshWallet();}
   if(b.dataset.copyReceiver){if(!navigator.clipboard){showToast(b.dataset.copyReceiver);return;}navigator.clipboard.writeText(b.dataset.copyReceiver).then(()=>showToast(t("copy"))).catch(()=>showToast(b.dataset.copyReceiver));}
  });
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){detect();if(currentView==="gifts")refreshWallet();}});
  new MutationObserver(refreshLocale).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
- setInterval(()=>{if(currentView==="gifts"&&!document.hidden&&gifts().length>1&&!matchMedia("(prefers-reduced-motion: reduce)").matches){giftIndex=(giftIndex+1)%Math.min(10,gifts().length);renderGifts();}},6500);
+ setInterval(()=>{if(currentView!=="gifts"||document.hidden||!wallet||walletLoading||!wallet.nextExpiry)return;const days=remainingDays();if(days===0){refreshWallet();return;}const numberEl=document.querySelector("[data-reward-day-number]");if(numberEl)numberEl.textContent=fmt(days);},60000);
  return {start,detect,value,points,bp,currency,ready:()=>ready,renderGifts,refreshWallet,updateHeader,refreshLocale,t,methods,choosePayment,pending};
 })();

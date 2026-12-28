@@ -1816,6 +1816,7 @@ function showView(name, addHistory = true) {
     if (name !== currentView) closeDirectProductEditor();
     currentView = name;
     document.body.classList.toggle("bys-settings-open", name === "settings");
+    document.body.classList.toggle("bys-gifts-open", name === "gifts");
     document.body.classList.toggle("bys-cart-open", name === "cart");
     document.body.classList.toggle("bys-account-open", name === "account");
     document.querySelectorAll(".view").forEach((view) => view.classList.add("hidden"));
