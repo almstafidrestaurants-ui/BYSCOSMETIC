@@ -1,108 +1,8 @@
 (() => {
     const labels = new Map(`
-Executive Director|مدير تنفيذي|Geschäftsführer
-Extra offer / Black Friday|العرض الإضافي / Black Friday|Zusatzangebot / Black Friday
-Offer scope|نطاق العرض|Angebotsumfang
-All products|جميع المنتجات|Alle Produkte
-Selected products|المنتجات المحددة|Ausgewählte Produkte
-Search products|البحث عن المنتجات|Produkte suchen
-Select visible products|تحديد المنتجات الظاهرة|Sichtbare Produkte auswählen
-Clear selection|إلغاء التحديد|Auswahl löschen
-Extra discount applies after existing discounts, only to eligible products. Active offer products appear in Black Friday. Dates use Beirut time.|يطبق الحسم الإضافي بعد الحسومات الحالية على المنتجات المشمولة فقط. تظهر منتجات العرض الفعّال في Black Friday. التواريخ بتوقيت بيروت.|Der Zusatzrabatt gilt nach bestehenden Rabatten nur für berechtigte Produkte. Aktive Angebote erscheinen in Black Friday. Datumsangaben in Beiruter Zeit.
-Enter valid offer dates, percentage and product selection.|أدخل تواريخ ونسبة عرض صحيحة وحدد المنتجات المطلوبة.|Gültige Angebotsdaten, Prozentsatz und Produktauswahl eingeben.
-
-Checking payment status…|جارٍ التحقق من حالة الدفع…|Zahlungsstatus wird geprüft…
-Check payment status again|إعادة التحقق من حالة الدفع|Zahlungsstatus erneut prüfen
-Payment confirmed by the server.|تم تأكيد الدفع من الخادم.|Zahlung vom Server bestätigt.
-Payment was not completed. Your cart has been kept.|لم تكتمل عملية الدفع. تم الاحتفاظ بسلة مشترياتكم.|Die Zahlung wurde nicht abgeschlossen. Ihr Warenkorb bleibt erhalten.
-Prices changed. Review the invoice again.|تغيّرت الأسعار أو الحسومات. أعد معاينة الفاتورة.|Preise geändert. Bitte die Bestellung erneut prüfen.
-Online payments|الدفع الإلكتروني|Online-Zahlungen
-Enable Visa / Mastercard (Revolut)|تفعيل Visa / Mastercard عبر Revolut|Visa / Mastercard (Revolut) aktivieren
-Enable PayPal|تفعيل PayPal|PayPal aktivieren
-These switches request activation only. The payment server must also be ready for the country and currency.|هذه الخيارات تطلب التفعيل فقط. يجب أن يكون خادم الدفع جاهزاً أيضاً للدولة والعملة.|Diese Schalter fordern nur die Aktivierung an. Der Zahlungsserver muss für Land und Währung bereit sein.
-Save payment settings|حفظ إعدادات الدفع|Zahlungseinstellungen speichern
-Loading payment settings…|جارٍ تحميل إعدادات الدفع…|Zahlungseinstellungen werden geladen…
-Could not load payment settings.|تعذّر تحميل إعدادات الدفع.|Zahlungseinstellungen konnten nicht geladen werden.
-Could not save payment settings.|تعذّر حفظ إعدادات الدفع.|Zahlungseinstellungen konnten nicht gespeichert werden.
-Payment settings saved. Server activation is still required.|تم حفظ إعدادات الدفع. لا يزال تفعيل خادم الدفع مطلوباً.|Zahlungseinstellungen gespeichert. Serveraktivierung weiterhin erforderlich.
-Check payment availability|التحقق من توفر الدفع|Verfügbarkeit der Zahlung prüfen
-Pay by card|الدفع بالبطاقة المصرفية|Mit Karte bezahlen
-Pay with PayPal|الدفع عبر PayPal|Mit PayPal bezahlen
-Checking payment availability…|جارٍ التحقق من توفر الدفع…|Zahlungsverfügbarkeit wird geprüft…
-Online payment is currently unavailable. Please try again later or contact BYS Cosmetics support. Thank you.|خدمة الدفع الإلكتروني غير متاحة حالياً. يرجى إعادة المحاولة لاحقاً أو التواصل مع خدمة عملاء BYS Cosmetics. شكراً لكم.|Die Online-Zahlung ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut oder kontaktieren Sie den BYS Cosmetics Kundendienst. Vielen Dank.
-If your bank declines your card, please contact your bank to confirm that online and, if necessary, international payments are enabled. Thank you.|إذا رفض المصرف بطاقتكم، يرجى التواصل مع المسؤول عن حسابكم المصرفي للتأكد من تفعيل الدفع الإلكتروني والدولي عند الحاجة. شكراً لكم.|Wenn Ihre Bank die Karte ablehnt, wenden Sie sich bitte an Ihre Bank, um Online- und gegebenenfalls Auslandszahlungen freischalten zu lassen. Vielen Dank.
-If PayPal declines your payment, please check your PayPal account or contact PayPal support. Thank you.|إذا رفض PayPal عملية الدفع، يرجى التحقق من حسابكم أو التواصل مع دعم PayPal. شكراً لكم.|Wenn PayPal die Zahlung ablehnt, prüfen Sie bitte Ihr PayPal-Konto oder kontaktieren Sie den PayPal-Support. Vielen Dank.
-Continue to secure payment|المتابعة إلى الدفع الآمن|Weiter zur sicheren Zahlung
-Preparing secure payment…|جارٍ تجهيز الدفع الآمن…|Sichere Zahlung wird vorbereitet…
-Contact BYS Cosmetics support|التواصل مع خدمة عملاء BYS Cosmetics|BYS Cosmetics Kundendienst kontaktieren
-Payment was not confirmed. Please contact support before paying again.|لم يتم تأكيد الدفع. يرجى التواصل مع الدعم قبل إعادة الدفع.|Die Zahlung wurde nicht bestätigt. Bitte kontaktieren Sie den Support, bevor Sie erneut bezahlen.
-Special discounts for non-customer accounts; all products. USD thresholds. Extra offers apply afterwards.|حسومات خاصة لكل الحسابات عدا الزبون العادي، لكل المنتجات. الحدود بالدولار ويطبق العرض الإضافي بعدها.|Sonderrabatte für alle Nicht-Kundenkonten und Produkte. USD-Grenzen, Zusatzangebote danach.
-From (USD)|من مبلغ (دولار)|Von (USD)
-To (USD)|إلى مبلغ (دولار)|Bis (USD)
-Discount (%)|الحسم (%)|Rabatt (%)
-Unlimited|بلا حد|Unbegrenzt
-Save discounts|حفظ الحسومات|Rabatte speichern
-Save offer|حفظ العرض|Angebot speichern
-Requires the updated order server.|يتطلب تحديث خادم الطلبات.|Erfordert den aktualisierten Bestellserver.
-Loading discounts…|جارٍ تحميل الحسومات…|Rabatte werden geladen…
-Discounts saved.|تم حفظ الحسومات.|Rabatte gespeichert.
-Offer saved.|تم حفظ العرض.|Angebot gespeichert.
-Prices changed. Confirm new total?|تغير السعر. تأكيد المبلغ الجديد؟|Preise geändert. Neue Summe bestätigen?
-New registrations|الحسابات المسجلة حديثاً|Neue Registrierungen
-Extra offer|عرض إضافي|Zusatzangebot
-Edit discounts|تعديل الحسومات|Rabatte bearbeiten
-Edit prices|تعديل الأسعار|Preise bearbeiten
-Edit product details|تعديل بيانات المنتج|Produktdetails bearbeiten
-Save prices|حفظ الأسعار|Preise speichern
-Consultant discount rules|قواعد حسم المستشار|Rabattregeln für Berater
-Tier brands: Loofah, Mega, Jomeer, Lumera. Thresholds are in USD; other currencies keep the existing rule. Fixed brands: Magic Aura, Loreve, Medicube.|ماركات الحسم حسب الشرائح: Loofah وMega وJomeer وLumera. الحدود بالدولار؛ تبقى قاعدة العملات الأخرى كما هي. ماركات الحسم الثابت: Magic Aura وLoreve وMedicube.|Staffelmarken: Loofah, Mega, Jomeer, Lumera. Grenzen in USD; andere Währungen bleiben unverändert. Feste Rabatte: Magic Aura, Loreve, Medicube.
-First tier maximum (USD)|الحد الأعلى للشريحة الأولى (دولار)|Obergrenze der ersten Stufe (USD)
-First tier discount (%)|حسم الشريحة الأولى (%)|Rabatt der ersten Stufe (%)
-Second tier maximum (USD)|الحد الأعلى للشريحة الثانية (دولار)|Obergrenze der zweiten Stufe (USD)
-Second tier discount (%)|حسم الشريحة الثانية (%)|Rabatt der zweiten Stufe (%)
-Above second threshold (%)|الحسم فوق الحد الثاني (%)|Rabatt oberhalb der zweiten Grenze (%)
-Fixed brand discount (%)|حسم الماركات الثابت (%)|Fester Markenrabatt (%)
-Save discount draft|حفظ مسودة الحسومات|Rabattentwurf speichern
-Enter valid discount thresholds and percentages.|أدخل حدوداً ونسب حسم صحيحة.|Gültige Rabattgrenzen und Prozentsätze eingeben.
-Loading discount draft…|جارٍ تحميل مسودة الحسومات…|Rabattentwurf wird geladen…
-Could not load discount draft.|تعذّر تحميل مسودة الحسومات.|Rabattentwurf konnte nicht geladen werden.
-Discount draft saved. Not live.|تم حفظ مسودة الحسومات، غير مفعّلة.|Rabattentwurf gespeichert, nicht aktiv.
-Could not save discount draft.|تعذّر حفظ مسودة الحسومات.|Rabattentwurf konnte nicht gespeichert werden.
-New registrations default to the last seven days, Beirut time. Accounts without a recorded registration date appear only in All accounts.|تعرض الحسابات الجديدة خلال آخر سبعة أيام افتراضياً بتوقيت بيروت. الحسابات دون تاريخ تسجيل تظهر في جميع الحسابات فقط.|Standardmäßig die letzten sieben Tage in Beiruter Zeit. Konten ohne Registrierungsdatum erscheinen nur unter Alle Konten.
-Enter a valid date range.|أدخل نطاق تاريخ صحيحاً.|Gültigen Zeitraum eingeben.
-Loading accounts…|جارٍ تحميل الحسابات…|Konten werden geladen…
-Could not load accounts.|تعذّر تحميل الحسابات.|Konten konnten nicht geladen werden.
-
-Refresh accounts|تحديث الحسابات|Konten aktualisieren
-Other accounts|حسابات أخرى|Andere Konten
-No accounts|لا توجد حسابات|Keine Konten
-Name|الاسم|Name
-Account code|كود الحساب|Kontocode
-Registration date|تاريخ التسجيل|Registrierungsdatum
-Name unavailable|الاسم غير متوفر|Name nicht verfügbar
-Date unavailable|التاريخ غير متوفر|Datum nicht verfügbar
-Extra offer on all products|عرض إضافي على جميع البضائع|Zusatzangebot auf alle Produkte
-Schedule extra offer|جدولة عرض إضافي|Zusatzangebot planen
-Extra discount (%)|الحسم الإضافي (%)|Zusatzrabatt (%)
-Offer start date|تاريخ بدء العرض|Angebotsbeginn
-Offer end date|تاريخ انتهاء العرض|Angebotsende
-Extra discount is calculated after existing discounts. All products and account types. Dates include both days in Beirut time.|يحسب الحسم الإضافي بعد الحسومات الحالية لجميع البضائع وأنواع الحسابات. يشمل العرض اليومين بتوقيت بيروت.|Zusatzrabatt nach bestehenden Rabatten für alle Produkte und Kontotypen. Beide Tage zählen in Beiruter Zeit.
-Save offer draft|حفظ مسودة العرض|Angebotsentwurf speichern
-Draft only. Live invoices will not change until the order server is updated.|مسودة فقط، لا تتغير الفواتير حتى تحديث خادم الطلبات.|Nur Entwurf. Rechnungen bleiben bis zum Serverupdate unverändert.
-Enter valid offer dates and percentage.|أدخل نسبة وتواريخ عرض صحيحة.|Gültigen Rabattsatz und Zeitraum eingeben.
-Loading offer draft…|جارٍ تحميل مسودة العرض…|Angebotsentwurf wird geladen…
-Could not load offer draft.|تعذّر تحميل مسودة العرض.|Angebotsentwurf konnte nicht geladen werden.
-Offer draft saved. Not live.|تم حفظ مسودة العرض، غير مفعّلة.|Entwurf gespeichert, nicht aktiv.
-Could not save offer draft.|تعذّر حفظ مسودة العرض.|Entwurf konnte nicht gespeichert werden.
 Welcome to BYS Cosmetics|أهلًا بك في BYS Cosmetics|Willkommen bei BYS Cosmetics
 Your beauty destination, wherever you are.|وجهتك للجمال أينما كنت.|Dein Ziel für Schönheit, wo immer du bist.
 Select your country|اختر بلدك|Land auswählen
-Price coming soon|السعر قريباً|Preis folgt
-Price coming soon (EUR)|السعر باليورو قريباً (EUR)|Preis in Euro folgt (EUR)
-Old price|السعر القديم|Alter Preis
-Current price|السعر الحالي|Aktueller Preis
-Search countries|البحث عن البلدان|Länder suchen
-Name, country code or +961|الاسم أو رمز البلد أو +961|Name, Ländercode oder +961
 Phone number|رقم الهاتف|Telefonnummer
 Continue|متابعة|Weiter
 Continue ›|متابعة ›|Weiter ›
@@ -159,7 +59,6 @@ Confirm code and save profile|تأكيد الرمز وحفظ الملف|Code bes
 Resend code|إعادة إرسال الرمز|Code erneut senden
 Return to registration|العودة إلى التسجيل|Zurück zur Registrierung
 Change account type|تغيير نوع الحساب|Kontotyp ändern
-Edit profile|تعديل بيانات الحساب|Profil bearbeiten
 Full Name *|الاسم الكامل *|Vollständiger Name *
 Contact Person *|اسم جهة الاتصال *|Kontaktperson *
 Phone number *|رقم الهاتف *|Telefonnummer *
@@ -219,24 +118,6 @@ About BYS Cosmetics|عن BYS Cosmetics|Über BYS Cosmetics
 Privacy policy|سياسة الخصوصية|Datenschutzerklärung
 Terms & Conditions|الشروط والأحكام|Allgemeine Geschäftsbedingungen
 Rate us|قيّمنا|Bewerte uns
-Rate the app|قيّم التطبيق|App bewerten
-Share your experience with BYS Cosmetics|شاركنا تجربتك مع BYS Cosmetics|Teile deine Erfahrung mit BYS Cosmetics
-Choose your app store|اختر متجر تطبيقك|Wähle deinen App-Store
-Social confirmation requires the updated BYS app. You can also use the email code.|يتطلب التسجيل الاجتماعي تحديث تطبيق BYS. يمكنك أيضاً استخدام رمز البريد الإلكتروني.|Die soziale Registrierung erfordert die aktuelle BYS-App. Du kannst auch den E-Mail-Code verwenden.
-Select your consultant type to view the next number.|اختر نوع المستشار لعرض الرقم التالي.|Wähle deinen Beratertyp, um die nächste Nummer zu sehen.
-Loading the next automatic number…|جارٍ تحميل الرقم التلقائي التالي…|Nächste automatische Nummer wird geladen…
-Expected code (confirmed after verification):|الكود المتوقع (يُعتمد بعد التحقق):|Voraussichtlicher Code (nach Überprüfung bestätigt):
-Number will be assigned automatically after verification.|سيُعيّن الرقم تلقائياً بعد التحقق.|Die Nummer wird nach der Überprüfung automatisch zugewiesen.
-Personal account code|كود الحساب الشخصي|Persönlicher Kontocode
-Confirm registration with Google|تأكيد التسجيل باستخدام Google|Registrierung mit Google bestätigen
-or verify with|أو التأكيد بواسطة|oder verifizieren mit
-Use the same email as your Google account. No password is needed when confirming with Google.|استخدم نفس بريد حساب Google. لا تحتاج كلمة مرور عند التأكيد باستخدام Google.|Verwende dieselbe E-Mail-Adresse wie bei Google. Bei Google-Bestätigung ist kein Passwort nötig.
-Choose the Google account matching your registration email.|اختر حساب Google المطابق لبريد التسجيل.|Wähle das Google-Konto mit deiner Registrierungs-E-Mail.
-Google confirmation requires the updated BYS app or Chrome/Safari. You can also use the email code.|يتطلب تأكيد Google تطبيق BYS المحدّث أو Chrome/Safari. يمكنك أيضاً استخدام رمز البريد.|Google-Bestätigung erfordert die aktuelle BYS-App oder Chrome/Safari. Alternativ nutze den E-Mail-Code.
-Google registration confirmed.|تم تأكيد التسجيل باستخدام Google.|Registrierung mit Google bestätigt.
-Signed in. Your existing account was not changed.|تم تسجيل الدخول دون تغيير حسابك الحالي.|Angemeldet. Dein bestehendes Konto wurde nicht geändert.
-Old price|السعر القديم|Alter Preis
-Current price|السعر الحالي|Aktueller Preis
 Product Details|تفاصيل المنتج|Produktdetails
 Home|الرئيسية|Startseite
 Brands|العلامات التجارية|Marken
@@ -250,6 +131,7 @@ Remove|إزالة|Entfernen
 Checkout|إتمام الطلب|Zur Kasse
 or continue with|أو تابع باستخدام|Oder weiter mit
 Continue with Google|المتابعة باستخدام Google|Mit Google fortfahren
+Continue with Facebook|المتابعة باستخدام Facebook|Mit Facebook fortfahren
 Verify your email address|تحقق من بريدك الإلكتروني|E-Mail-Adresse bestätigen
 Check your inbox and spam folder. Confirm the verification link before completing your profile.|تحقق من الوارد والبريد غير المرغوب فيه. افتح رابط التحقق قبل إكمال ملفك.|Prüfe den Posteingang und Spam-Ordner. Bestätige den Link vor dem Ausfüllen des Profils.
 Send verification link|إرسال رابط التحقق|Bestätigungslink senden
@@ -273,10 +155,6 @@ Your email address is not verified yet.|لم يتم تأكيد بريدك الإ
 Email verified. Complete your profile.|تم تأكيد البريد الإلكتروني. أكمل ملفك.|E-Mail bestätigt. Vervollständige dein Profil.
 Could not check verification. Try again.|تعذر فحص التحقق. حاول مجدداً.|Bestätigung konnte nicht geprüft werden. Versuche es erneut.
 Could not sign in. Try again in your browser.|تعذر الدخول. حاول مجدداً في المتصفح.|Anmeldung fehlgeschlagen. Versuche es im Browser erneut.
-Consultant personal code (automatic)|الكود الشخصي للمستشار (تلقائي)|Persönlicher Beratercode (automatisch)
-Assigned automatically after email verification|يُنشأ تلقائياً بعد تأكيد البريد|Wird nach E-Mail-Bestätigung automatisch vergeben
-Automatic|تلقائي|Automatisch
-Business Name (optional)|اسم النشاط التجاري (اختياري)|Unternehmensname (optional)
 Consultant personal code *|الكود الشخصي للمستشار *|Persönlicher Beratercode *
 Prefix|البادئة|Präfix
 Six-digit number|رقم من 6 خانات|Sechsstellige Nummer
@@ -288,6 +166,7 @@ Register manually with email|التسجيل اليدوي بالبريد الإل
 Create account|إنشاء حساب|Konto erstellen
 Delivery details|بيانات التوصيل|Lieferdaten
 Complete delivery details|استكمال بيانات التوصيل|Lieferdaten ergänzen
+For Google and Facebook, open this store in Chrome or Safari. Sign in there or use email in this app.|للدخول عبر Google وFacebook افتح المتجر في Chrome أو Safari. سجّل هناك أو استخدم البريد في التطبيق.|Öffne den Shop für Google oder Facebook in Chrome oder Safari. Nutze dort die Anmeldung oder E-Mail in der App.
 Open store in browser|فتح المتجر في المتصفح|Shop im Browser öffnen
 Enter six digits from 000001 to 999999.|أدخل ستة أرقام من 000001 إلى 999999.|Gib sechs Ziffern von 000001 bis 999999 ein.
 Select your registered account country before checkout.|اختر بلد تسجيل حسابك قبل الشراء.|Wähle vor dem Kauf dein registriertes Kontoland.
@@ -319,9 +198,6 @@ Hydration|الترطيب|Feuchtigkeitspflege
 Brightening|الإشراق|Strahlender Teint
 Firming|الشد|Straffung
 Your shopping bag is empty.|سلة التسوق فارغة.|Dein Warenkorb ist leer.
-Tier discount|حسم مستوى الفاتورة|Rabatt nach Bestellstufe
-Fixed brand discount|حسم العلامات الثابت|Fester Markenrabatt
-Total discount|إجمالي الحسم|Gesamtrabatt
 Consultant discounts|خصومات المستشار|Beraterrabatte
 Complete your account before checkout.|أكمل بيانات حسابك قبل الدفع.|Vervollständige dein Konto vor dem Bezahlen.
 Continue to payment|متابعة إلى الدفع|Weiter zur Zahlung
@@ -378,35 +254,6 @@ Email verified and profile saved, but the notice could not be sent. Press Save p
 Email verified. Your profile was not saved; press Save profile to try again.|تم تأكيد البريد. اضغط حفظ الملف للمحاولة مجددًا.|E-Mail bestätigt. Wähle Profil speichern, um es erneut zu versuchen.
 Email verified and profile saved ✓|تم تأكيد البريد وحفظ الملف ✓|E-Mail bestätigt und Profil gespeichert ✓
 Profile saved.|تم حفظ الملف.|Profil gespeichert.
-No payment method is currently available for this country.|لا توجد طريقة دفع متاحة حالياً لهذه الدولة.|Für dieses Land ist derzeit keine Zahlungsmethode verfügbar.
-Prices or account details have changed. Review your cart before trying again.|تغيّرت الأسعار أو بيانات الحساب. راجع السلة قبل إعادة المحاولة.|Preise oder Kontodaten haben sich geändert. Überprüfe deinen Warenkorb.
-The order service is not available. Contact support (HTTP 404/405).|خدمة حفظ الطلبات غير متاحة. تواصل مع الدعم (HTTP 404/405).|Der Bestelldienst ist nicht verfügbar. Kontaktiere den Support (HTTP 404/405).
-Order authorization failed. Sign in again and verify your email.|تعذّر التحقق من صلاحية الطلب. سجّل الدخول مجدداً وأكّد بريدك.|Die Bestellautorisierung ist fehlgeschlagen. Melde dich erneut an und bestätige deine E-Mail.
-The order service rejected the account or product details. Review your account and cart.|رفض الخادم بيانات الحساب أو المنتجات. راجع حسابك وسلة المشتريات.|Der Bestelldienst hat Konto- oder Produktdaten abgelehnt. Überprüfe Konto und Warenkorb.
-The order server encountered an error. Please contact support.|حدث خطأ في خادم الطلبات. يرجى التواصل مع الدعم.|Der Bestellserver ist auf einen Fehler gestoßen. Kontaktiere den Support.
-The order service timed out. Try again using the same cart.|انتهت مهلة الاتصال بخادم الطلبات. أعد المحاولة بالسلة نفسها.|Zeitüberschreitung beim Bestelldienst. Versuche es mit demselben Warenkorb erneut.
-The order could not be confirmed. Check the connection and try again.|تعذّر تأكيد حفظ الطلب. تحقق من الاتصال وأعد المحاولة.|Die Bestellung konnte nicht bestätigt werden. Überprüfe die Verbindung und versuche es erneut.
-Confirm order and show transfer details|تثبيت الطلب وعرض بيانات التحويل|Bestellung bestätigen und Überweisungsdaten anzeigen.
-Please correct the following fields:|يرجى تصحيح الحقول التالية:|Bitte korrigiere die folgenden Felder:
-Select an account type.|يرجى اختيار نوع الحساب.|Bitte wähle einen Kontotyp.
-Full name: enter at least 3 characters.|الاسم الكامل: أدخل 3 أحرف على الأقل.|Vollständiger Name: Mindestens 3 Zeichen eingeben.
-Phone number: enter a valid number for the selected country.|رقم الهاتف: أدخل رقماً صالحاً للدولة المحددة.|Telefonnummer: Gib eine gültige Nummer für das ausgewählte Land ein.
-Governorate / State: this field is required.|المحافظة: هذا الحقل مطلوب.|Bundesland / Region: Dieses Feld ist erforderlich.
-Country: select the correct country.|الدولة: اختر الدولة الصحيحة.|Land: Wähle das richtige Land aus.
-Address: enter at least 8 characters, including your area and street.|العنوان: أدخل 8 أحرف على الأقل مع اسم المنطقة والشارع.|Adresse: Gib mindestens 8 Zeichen einschließlich Ort und Straße ein.
-Field of work: this field is required.|مجال العمل: هذا الحقل مطلوب.|Tätigkeitsbereich: Dieses Feld ist erforderlich.
-Specialization: this field is required.|الاختصاص: هذا الحقل مطلوب.|Fachgebiet: Dieses Feld ist erforderlich.
-Years of experience: enter a whole number from 0 to 100.|سنوات الخبرة: أدخل عدداً صحيحاً من 0 إلى 100.|Berufserfahrung: Gib eine ganze Zahl von 0 bis 100 ein.
-Previous company: enter a name or None.|الشركة السابقة: أدخل الاسم أو كلمة لا يوجد.|Früheres Unternehmen: Gib einen Namen oder Keine ein.
-Responsible person code: this field is required.|كود المسؤول: هذا الحقل مطلوب.|Code der verantwortlichen Person: Dieses Feld ist erforderlich.
-Type: select your consultant type.|النوع: اختر نوع المستشار.|Typ: Wähle deinen Beratertyp.
-Consultant code: invalid code. Select your type again.|كود المستشار: غير صالح. اختر النوع مجدداً.|Beratercode: Ungültig. Wähle deinen Typ erneut.
-Business name: this field is required.|اسم النشاط التجاري: هذا الحقل مطلوب.|Firmenname: Dieses Feld ist erforderlich.
-Email: enter a valid email address.|البريد الإلكتروني: أدخل بريداً إلكترونياً صالحاً.|E-Mail: Gib eine gültige E-Mail-Adresse ein.
-Password: enter at least 6 characters.|كلمة المرور: أدخل 6 أحرف على الأقل.|Passwort: Gib mindestens 6 Zeichen ein.
-Please check this field.|يرجى التحقق من هذا الحقل.|Bitte überprüfe dieses Feld.
-Social sign-in requires the updated BYS app. You can use email instead.|يتطلب تسجيل الدخول الاجتماعي تحديث تطبيق BYS. يمكنك استخدام البريد الإلكتروني بدلاً منه.|Die soziale Anmeldung erfordert die aktualisierte BYS-App. Du kannst stattdessen E-Mail verwenden.
-Google confirmation requires the updated BYS app. You can also use the email code.|يتطلب تأكيد Google تحديث تطبيق BYS. يمكنك أيضاً استخدام رمز البريد الإلكتروني.|Die Google-Bestätigung erfordert die aktualisierte BYS-App. Du kannst auch den E-Mail-Code verwenden.
 Please complete all required fields and enter a valid phone number and email.|أكمل الحقول المطلوبة وأدخل هاتفًا وبريدًا صالحين.|Fülle alle Pflichtfelder aus und gib eine gültige Telefonnummer und E-Mail-Adresse ein.
 Your profile could not be saved. Please try again.|تعذّر حفظ الملف. حاول مجددًا.|Das Profil konnte nicht gespeichert werden. Versuche es erneut.
 Please enter a valid phone number.|أدخل رقم هاتف صالحًا.|Gib eine gültige Telefonnummer ein.
@@ -551,9 +398,9 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
         if (!key || productNames.has(key)) return value;
         const digits = text => language === "ar" ? text.replace(/[0-9]/g, digit => "٠١٢٣٤٥٦٧٨٩"[digit]) : text;
         let replacement = labels.get(key)?.[language] ?? arabicLabels.get(key)?.[language];
-        const market = /^(لبنان|سوريا|الأردن|الكويت|مصر|ألمانيا|الإمارات العربية المتحدة) \((USD|SYP|JOD|KWD|EGP|EUR|AED)\)$/.exec(key);
+        const market = /^(لبنان|سوريا|الأردن|الكويت|مصر) \((USD|SYP|JOD|KWD|EGP)\)$/.exec(key);
         if (market) {
-            const regions = { USD: "LB", SYP: "SY", JOD: "JO", KWD: "KW", EGP: "EG", EUR: "DE", AED: "AE" };
+            const regions = { USD: "LB", SYP: "SY", JOD: "JO", KWD: "KW", EGP: "EG" };
             replacement = new Intl.DisplayNames([language], { type: "region" }).of(regions[market[2]]) + " (" + market[2] + ")";
         }
         if (/^[+−-]?\d[\d:+% \u00a0.-]*$/.test(key)) replacement = digits(key);
@@ -578,7 +425,7 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
 
     function applyText(node) {
         const parent = node.parentElement;
-        if (!parent || parent.closest("[data-no-translate],script,style,textarea,#openingSkip,.product-title,.product-detail h2,.store-product-description")) return;
+        if (!parent || parent.closest("script,style,textarea,#openingSkip,.product-title,.product-detail h2,.store-product-description")) return;
         const previous = textRecords.get(node);
         const original = previous?.rendered === node.data ? previous.original : node.data;
         const rendered = translated(original);
@@ -620,7 +467,6 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
         document.documentElement.lang = language;
         document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
         buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.interfaceLanguage === language)));
-        document.querySelectorAll(".active-language-code").forEach(node => node.textContent = language.toUpperCase());
         try { if (remember) localStorage.setItem("bys-interface-language", language); } catch {}
         walk(document.body);
         document.dispatchEvent(new Event("bys-language-change"));
@@ -629,10 +475,8 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
     const picker = document.querySelector(".interface-language-picker");
     buttons.forEach(button => button.addEventListener("click", () => {
         select(button.dataset.interfaceLanguage);
-        if (button.closest(".interface-language-picker")) {
-            picker.open = false;
-            picker.querySelector("summary").focus();
-        }
+        picker.open = false;
+        picker.querySelector("summary").focus();
     }));
     document.addEventListener("click", event => {
         if (picker.open && !picker.contains(event.target)) picker.open = false;

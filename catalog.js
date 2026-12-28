@@ -14,8 +14,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -30,8 +29,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -46,8 +44,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -62,8 +59,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -78,8 +74,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -94,8 +89,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -110,8 +104,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -126,8 +119,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -142,8 +134,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -158,8 +149,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -174,8 +164,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -190,8 +179,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -206,8 +194,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -222,8 +209,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -238,8 +224,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -254,8 +239,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -270,8 +254,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -286,8 +269,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -302,8 +284,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -318,8 +299,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
 
@@ -335,8 +315,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -351,8 +330,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -367,8 +345,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -383,8 +360,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -399,8 +375,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -415,8 +390,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -431,8 +405,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -447,8 +420,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -463,8 +435,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -479,8 +450,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -495,8 +465,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -511,8 +480,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -527,8 +495,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -543,8 +510,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -559,8 +525,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -575,8 +540,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -591,8 +555,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -607,8 +570,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
 
@@ -624,8 +586,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -640,8 +601,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -656,8 +616,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -672,8 +631,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -688,8 +646,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -704,8 +661,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -720,8 +676,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -736,8 +691,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -752,8 +706,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -768,8 +721,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -784,8 +736,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -800,8 +751,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -816,8 +766,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -832,8 +781,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -848,8 +796,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -864,8 +811,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -880,8 +826,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -896,8 +841,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -912,8 +856,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -928,8 +871,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
      {
@@ -944,8 +886,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
      {
@@ -960,8 +901,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -976,8 +916,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -992,8 +931,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -1008,8 +946,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
     {
@@ -1024,8 +961,7 @@ const PRODUCTS = [
             "SY": null,
             "KW": null,
             "JO": null,
-            "EG": null,
-            "DE": null
+            "EG": null
         }
     },
 ];

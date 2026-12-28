@@ -1,6 +1,6 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-blackfriday-v22";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=blackfriday22", "./edit-products-language.js?v=blackfriday22", "./admin.js?v=blackfriday22", "./style.css?v=blackfriday22", "./script.js?v=blackfriday22", "./interface-language.js?v=blackfriday22", "./firebase-account.js?v=blackfriday22", "./catalog-products.js?v=aed14", "./images/ui/all-categories.svg", "./catalog.js?v=aed14", "./sale-pricing.js?v=blackfriday22", "./admin.css?v=blackfriday22", "./manifest.webmanifest",
+const CACHE_NAME = "bys-native-auth-v1";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=native-auth1", "./edit-products-language.js?v=native-auth1", "./admin.js?v=native-auth1", "./style.css?v=native-auth1", "./script.js?v=native-auth1", "./interface-language.js?v=native-auth1", "./firebase-account.js?v=native-auth1", "./catalog-products.js?v=native-auth1", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=2", "./admin.css?v=labels5", "./manifest.webmanifest",
   "./opening.js?v=3",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",
@@ -16,7 +16,6 @@ const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-prod
   "./images/opening/opening-10.webp",
   "./images/categories/bundle.webp",
   "./images/categories/offers.webp",
-  "./images/categories/black-friday.svg",
   "./images/categories/glow-skin.png",
   "./images/categories/bbl-weight-gain.png",
   "./images/categories/hair-nails.png",
@@ -32,7 +31,7 @@ self.addEventListener("install", event => {
 });
 self.addEventListener("activate", event => {
   event.waitUntil(Promise.all([
-    caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith("bys-") && key !== CACHE_NAME).map(key => caches.delete(key)))),
+    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))),
     self.clients.claim()
   ]));
 });
@@ -40,7 +39,7 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
   const url = new URL(request.url);
-  if (request.destination === "image" || /\.(?:png|jpe?g|webp|svg|gif|ico|avif)$/i.test(url.pathname)) {
+  if (url.pathname.includes("/images/")) {
     event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
       if (response.ok) {
         const copy = response.clone();

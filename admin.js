@@ -1,7 +1,4 @@
 const roleNames = { customer: "زبائن", consultant: "مستشارات", merchant: "جملة" };
-const accountSections = {"executive-director":"Executive Director","zone-manager":"Zone Manager","sales-manager":"Sales Manager","sales-coordinator":"Sales Coordinator","team-leader":"Team Leader","consultant":"Consultant",customer:"Customer",merchant:"Wholesale",other:"Other accounts"};
-const sectionOf = p => { const k=p.role === "consultant" ? p.consultantType : p.role; return Object.hasOwn(accountSections,k)?k:"other"; };
-const registrationTime = p => { const d=p.registeredAt?.toDate?.(); return d instanceof Date && Number.isFinite(d.getTime()) ? d : null; };
 const statusNames = { pending: "قيد المراجعة", confirmed: "مؤكّد", cancelled: "ملغى" };
 const beirut = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Beirut", year: "numeric", month: "2-digit", day: "2-digit",
@@ -165,13 +162,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         <nav class="admin-tabs" aria-label="أقسام الإدارة">
             <button type="button" data-tab="sales" aria-pressed="true">المبيعات</button>
             <button type="button" data-tab="people" aria-pressed="false">الحسابات وتسجيل بيع</button>
-            <button type="button" data-tab="new-people" aria-pressed="false">New registrations</button>
-            <button type="button" data-tab="offer" aria-pressed="false">Extra offer</button>
-            <button type="button" data-tab="discounts" aria-pressed="false">Edit discounts</button>
-            <button type="button" data-tab="payments" aria-pressed="false">Online payments</button>
-            <button type="button" data-tab="add-product" aria-pressed="false">إضافة منتج</button>
-            <button type="button" data-tab="prices" aria-pressed="false">Edit prices</button>
-            <button type="button" data-tab="products" aria-pressed="false">Edit product details</button>
+            <button type="button" data-tab="products" aria-pressed="false">المنتجات</button>
             <button type="button" data-tab="banner" aria-pressed="false">شريط الإعلان</button>
         </nav>
         <section data-panel="sales">
@@ -191,14 +182,11 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         </section>
         <section data-panel="people" hidden>
             <label>البحث بالاسم أو البريد أو كود المستشارة<input id="adminPeopleSearch" type="search"></label>
-            <label>Account type<select id="adminPeopleRole"><option value="">All accounts</option>${Object.entries(accountSections).map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label>
-            <button type="button" id="adminRefreshPeople">Refresh accounts</button>
-            <div id="adminPeopleList" class="admin-people-list" aria-live="polite"></div>
             <label>الحساب<select id="adminPeopleSelect"></select></label>
             <p id="adminPeopleStatus" role="status"></p>
             <p id="adminPersonInfo"></p>
             <form id="adminCodeForm" class="admin-fields" hidden>
-                <label>كود الحساب<input name="code" maxlength="60" required dir="ltr"></label>
+                <label>كود المستشارة<input name="code" maxlength="60"></label>
                 <button type="submit" class="admin-primary">حفظ الكود</button>
             </form>
             <form id="adminManualForm" hidden>
@@ -210,67 +198,9 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
                 <button type="submit" class="admin-primary">حفظ البيع</button>
             </form>
         </section>
-        <section data-panel="new-people" hidden>
-            <h3>New registrations</h3>
-            <div class="admin-fields">
-                <label>من تاريخ<span class="admin-date-field"><input id="adminNewFrom" type="date" required><span class="admin-date-display" aria-hidden="true"></span></span></label>
-                <label>إلى تاريخ<span class="admin-date-field"><input id="adminNewTo" type="date" required><span class="admin-date-display" aria-hidden="true"></span></span></label>
-                <label>Account type<select id="adminNewRole"><option value="">All accounts</option>${Object.entries(accountSections).map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label>
-                <button type="button" id="adminRefreshNew">Refresh accounts</button>
-            </div>
-            <p class="admin-note">New registrations default to the last seven days, Beirut time. Accounts without a recorded registration date appear only in All accounts.</p>
-            <p id="adminNewStatus" role="status"></p>
-            <div id="adminNewList" class="admin-people-list" aria-live="polite"></div>
+        <section data-panel="products" hidden>
+            ${productEditorMarkup()}
         </section>
-        <section data-panel="offer" hidden>
-            <form id="adminWeekendForm" class="admin-weekend">
-                <fieldset disabled><legend>Extra offer / Black Friday</legend>
-                <label class="admin-checkbox"><input type="checkbox" name="enabled">Schedule extra offer</label>
-                <div class="admin-fields">
-                <label>Extra discount (%)<input name="percent" type="number" min="0" max="100" step="1" required value="0"></label>
-                <label>Offer start date<input name="start" type="date" min="2000-01-01" max="2099-12-31"></label>
-                <label>Offer end date<input name="end" type="date" min="2000-01-01" max="2099-12-31"></label></div>
-                <label>Offer scope<select name="scope"><option value="all">All products</option><option value="selected">Selected products</option></select></label>
-                <div id="offerProductPicker" hidden>
-                    <label>Search products<input id="offerProductSearch" type="search" autocomplete="off"></label>
-                    <div class="admin-offer-actions"><button type="button" id="offerSelectVisible">Select visible products</button><button type="button" id="offerClear">Clear selection</button><span id="offerSelectedCount" aria-live="polite"></span></div>
-                    <div id="offerProductList" class="admin-offer-list"></div>
-                </div>
-                <p class="admin-note">Extra discount applies after existing discounts, only to eligible products. Active offer products appear in Black Friday. Dates use Beirut time.</p>
-                <p id="adminWeekendPreview" dir="ltr" aria-live="polite"></p>
-                <button class="admin-primary" type="submit">Save offer</button></fieldset>
-                <p class="admin-note">Requires the updated order server.</p>
-                <p id="adminWeekendStatus" role="status"></p>
-            </form>
-        </section>
-        <section data-panel="discounts" hidden>
-            <form id="adminDiscountForm" class="admin-weekend">
-                <fieldset disabled><legend>Consultant discount rules</legend>
-                <p class="admin-note">Special discounts for non-customer accounts; all products. USD thresholds. Extra offers apply afterwards.</p>
-                <div class="admin-discount-table">
-                    <span>From (USD)</span><span>To (USD)</span><span>Discount (%)</span>
-                    ${["first","second","third","fourth"].map((k,i)=>`<input aria-label="From (USD)" name="${k}Min" type="number" min="0" step="0.01" ${i===0?'value="0" readonly':''} required dir="ltr">${i===3?'<span>Unlimited</span>':`<input aria-label="To (USD)" name="${k}Max" type="number" min="0" max="1000000" step="0.01" required dir="ltr">`}<input aria-label="Discount (%)" name="${k}Rate" type="number" min="0" max="100" step="1" required dir="ltr">`).join("")}
-                </div>
-                <p id="adminDiscountPreview" dir="ltr" aria-live="polite"></p>
-                <button type="submit" class="admin-primary">Save discounts</button></fieldset>
-                <p class="admin-note">Requires the updated order server.</p>
-                <p id="adminDiscountStatus" role="status"></p>
-            </form>
-        </section>
-        <section data-panel="payments" hidden>
-            <form id="adminPaymentForm" class="admin-weekend">
-                <fieldset disabled><legend>Online payments</legend>
-                    <label class="admin-checkbox"><input type="checkbox" name="cardEnabled">Enable Visa / Mastercard (Revolut)</label>
-                    <label class="admin-checkbox"><input type="checkbox" name="paypalEnabled">Enable PayPal</label>
-                    <p class="admin-note">These switches request activation only. The payment server must also be ready for the country and currency.</p>
-                    <button type="submit" class="admin-primary">Save payment settings</button>
-                </fieldset>
-                <p id="adminPaymentStatus" role="status"></p>
-            </form>
-        </section>
-        <section data-panel="add-product" hidden><h3>إضافة منتج</h3></section>
-        <section data-panel="prices" hidden><h3>Edit prices</h3></section>
-        <section data-panel="products" hidden><h3>Edit product details</h3><div id="adminProductWorkspace">${productEditorMarkup()}</div></section>
         <section data-panel="banner" hidden>
             <form id="adminBannerForm">
                 <label>نص الشريط الأحمر<textarea name="message" rows="4" dir="auto" maxlength="240"
@@ -339,7 +269,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
                     <p dir="ltr">${html(order.id)}<br>${html(order.customerEmail)} · ${html(order.customerPhone)}</p>
                     <ul>${order.items.map(item => `<li><span dir="auto">${html(item.name)}</span>
                         × <span>${item.quantity}</span> · ${html(pricing.money(item.unitPrice, order.currency))}</li>`).join("")}</ul>
-                    <p><span>قبل الخصم</span> ${html(pricing.money(order.subtotal, order.currency))} · <span>الخصم</span> ${html(pricing.money(order.discount, order.currency))} · <span>حسم العروضات</span> ${html(pricing.money(order.offerDiscount||0, order.currency))}</p>
+                    <p><span>قبل الخصم</span> ${html(pricing.money(order.subtotal, order.currency))} · <span>الخصم</span> ${html(pricing.money(order.discount, order.currency))}</p>
                 </details>
                 <div class="admin-order-actions">
                     ${order.status === "pending" ? `<button type="button" class="admin-primary" data-status="confirmed" data-order="${html(order.id)}">تأكيد التحويل</button>` : ""}
@@ -424,7 +354,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         try {
             const quote = pricing.calculate(lines.map(line => ({
                 product: products.find(product => product.id === line.id), quantity: line.quantity
-            })), person.country, person);
+            })), person.country, person.role);
             return { lines, quote, person };
         } catch {
             return undefined;
@@ -433,7 +363,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
 
     function updateManualQuote() {
         const result = manualQuote();
-        $("#adminManualTotal").textContent = result ? pricing.money(result.quote.total, result.quote.currency) + (result.quote.discount ? " · " + pricing.money(result.quote.discount, result.quote.currency) + " خصم" : "") : "";
+        $("#adminManualTotal").textContent = result ? pricing.money(result.quote.total, result.quote.currency) : "";
     }
 
     function addManualLine() {
@@ -449,8 +379,8 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
 
     function showPerson() {
         const person = personSelected();
-        $("#adminPersonInfo").textContent = person ? [person.email, person.phone, person.country, person.address || person.businessAddress, person.occupation || person.businessType || person.specialization, person.responsiblePersonCode, roleNames[person.role]].filter(Boolean).join(" · ") : "";
-        codeForm.hidden = !person;
+        $("#adminPersonInfo").textContent = person ? [person.email, person.phone, person.country, roleNames[person.role]].filter(Boolean).join(" · ") : "";
+        codeForm.hidden = person?.role !== "consultant" || !!person.consultantCode;
         codeForm.elements.code.value = person?.code || "";
         manualForm.hidden = !person || !Object.hasOwn(pricing.currencies, person.country);
         updateManualQuote();
@@ -459,9 +389,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     function renderPeople() {
         const selected = peopleSelect.value;
         const term = normalize($("#adminPeopleSearch").value);
-        const section = $("#adminPeopleRole").value;
-        const matches = profiles.filter(person => (!section || sectionOf(person)===section) && [person.fullName, person.email, person.code].some(value => normalize(value).includes(term)));
-        renderAccountList($("#adminPeopleList"), matches, section, p=>{peopleSelect.value=p.id;showPerson();peopleSelect.focus();});
+        const matches = profiles.filter(person => [person.fullName, person.email, person.code].some(value => normalize(value).includes(term)));
         peopleSelect.replaceChildren(new Option("اختر حساباً", ""),
             ...matches.map(person => new Option(
                 [person.fullName, person.code, person.email].filter(Boolean).join(" · "), person.id
@@ -471,68 +399,21 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         showPerson();
     }
 
-    function renderAccountList(list,matches,section,onSelect) {
-        list.replaceChildren();
-        const groups=section?[section]:Object.keys(accountSections);
-        for(const key of groups){
-            const rows=matches.filter(p=>sectionOf(p)===key).sort((a,b)=>(registrationTime(b)?.getTime()??0)-(registrationTime(a)?.getTime()??0)||String(a.fullName||"").localeCompare(String(b.fullName||""),language()));
-            const heading=document.createElement("h3"); heading.textContent=translate(accountSections[key])+" ("+displayNumber(rows.length)+")"; list.append(heading);
-            if(!rows.length){const empty=document.createElement("p");empty.textContent=translate("No accounts");list.append(empty);continue;}
-            const table=document.createElement("table"); const header=table.createTHead().insertRow();
-            for(const label of ["Name","Account code","Registration date"]){const th=document.createElement("th");th.scope="col";th.textContent=translate(label);header.append(th);}
-            const body=table.createTBody();
-            for(const p of rows){const tr=body.insertRow(); const d=registrationTime(p); const b=document.createElement("button");b.type="button";b.dataset.noTranslate="";b.textContent=p.fullName||p.email||translate("Name unavailable");if(onSelect){b.addEventListener("click",()=>onSelect(p));tr.insertCell().append(b);}else{const n=tr.insertCell();n.dataset.noTranslate="";n.textContent=b.textContent;}const c=tr.insertCell();c.dir="ltr";c.dataset.noTranslate="";c.textContent=p.code||"—";tr.insertCell().textContent=d?new Intl.DateTimeFormat(language(),{timeZone:"Asia/Beirut",dateStyle:"medium",timeStyle:"short"}).format(d):translate("Date unavailable");}
-            list.append(table);
-        }
-    }
-
-    const newFrom=$("#adminNewFrom"),newTo=$("#adminNewTo"),newRole=$("#adminNewRole"),newStatus=$("#adminNewStatus"),newList=$("#adminNewList");
-    let newProfiles=[],newLoaded=false,newGeneration=0;
-    newTo.value=today;newFrom.value=new Date(Date.parse(today+"T00:00:00Z")-6*86400000).toISOString().slice(0,10);
-    for(const input of [newFrom,newTo]){updateDateDisplay(input);input.addEventListener("input",()=>updateDateDisplay(input));input.addEventListener("change",()=>{updateDateDisplay(input);if(newLoaded)renderNewPeople();});}
-    function renderNewPeople(){
-        newList.replaceChildren();
-        if(!newFrom.value||!newTo.value||newFrom.value>newTo.value){newStatus.textContent=translate("Enter a valid date range.");return;}
-        const start=dayBoundary(newFrom.value),end=dayBoundary(newTo.value,1),section=newRole.value;
-        const matches=newProfiles.filter(p=>{const d=registrationTime(p);return d&&d>=start&&d<end&&(!section||sectionOf(p)===section);});
-        newStatus.textContent=translate("New registrations")+": "+displayNumber(matches.length);
-        renderAccountList(newList,matches,section);
-    }
-    async function loadNewPeople(){
-        const generation=++newGeneration;newLoaded=false;newList.replaceChildren();newStatus.textContent=translate("Loading accounts…");$("#adminRefreshNew").disabled=true;
-        try{const rows=await storeData.listProfiles();if(generation!==newGeneration||!dialog.isConnected)return;newProfiles=rows;newLoaded=true;renderNewPeople();}
-        catch{if(generation===newGeneration){newProfiles=[];newStatus.textContent=translate("Could not load accounts.");}}
-        finally{if(generation===newGeneration)$("#adminRefreshNew").disabled=false;}
-    }
-    newRole.addEventListener("change",()=>{if(newLoaded)renderNewPeople();});
-    $("#adminRefreshNew").addEventListener("click",loadNewPeople);
-    document.addEventListener("bys-language-change",()=>{if(dialog.isConnected){[newFrom,newTo].forEach(updateDateDisplay);if(newLoaded)renderNewPeople();}});
-
     $("#adminPeopleSearch").addEventListener("input", renderPeople);
-    $("#adminPeopleRole").addEventListener("change", renderPeople);
-    document.addEventListener("bys-language-change",()=>{if(dialog.isConnected && $("#adminPeopleList").children.length)renderPeople();});
-    async function loadPeople(){
-        const refresh=$("#adminRefreshPeople"); refresh.disabled=true;
-        peopleStatus.textContent="جارٍ تحميل الحسابات…";
-        try { profiles=await storeData.listProfiles(); if(!dialog.isConnected)return; renderPeople();peopleStatus.textContent=""; }
-        catch { profiles=[]; $("#adminPeopleList").replaceChildren();peopleSelect.replaceChildren();showPerson();peopleStatus.textContent="تعذّر تحميل الحسابات."; }
-        finally {refresh.disabled=false;}
-    }
-    $("#adminRefreshPeople").addEventListener("click",loadPeople);
     peopleSelect.addEventListener("change", showPerson);
     $("#adminAddLine").addEventListener("click", addManualLine);
     manualLines.addEventListener("input", updateManualQuote);
     codeForm.addEventListener("submit", event => {
         event.preventDefault();
         const person = personSelected();
-        if (!person) return;
+        if (person?.role !== "consultant") return;
         const code = codeForm.elements.code.value.trim();
         withSave(codeForm, peopleStatus, async () => {
             await storeData.saveCode(person.id, code);
-            profiles = await storeData.listProfiles();
+            person.code = code;
             renderPeople();
             if (reportLoaded) renderSales();
-        }, "تم حفظ الكود.");
+        }, "تم حفظ كود المستشارة.");
     });
     manualForm.addEventListener("submit", event => {
         event.preventDefault();
@@ -546,9 +427,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         const signature = JSON.stringify([person.id, person.country, lines]);
         if (manualRequest?.signature !== signature) manualRequest = { signature, key: crypto.randomUUID() };
         withSave(manualForm, peopleStatus, async () => {
-            const authoritative=await storeData.quoteOrder({...request,language:document.documentElement.lang});
-            if(authoritative.total!==quote.total && !confirm(translate("Prices changed. Confirm new total?")+" "+pricing.money(authoritative.total,authoritative.currency)))throw new Error("Order not confirmed");
-            const savedOrder = await storeData.saveOrder({ ...request, expectedTotal:authoritative.total, quoteHash:authoritative.quoteHash, language:authoritative.language, key: manualRequest.key });
+            const savedOrder = await storeData.saveOrder({ ...request, key: manualRequest.key });
             if (savedOrder.notificationSent === false) alert("تم حفظ البيع، لكن تعذّر إرسال إشعار البريد.");
             manualRequest = null;
             manualLines.replaceChildren();
@@ -559,79 +438,8 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     });
     addManualLine();
 
-    const workspace=$("#adminProductWorkspace"),productForm=$("#adminProductForm"),productSubmit=productForm.querySelector("[type=submit]");
-    let productMode="products";
-    const showEditProduct = bindProductEditor({ root: workspace, products, originalProducts, pricing, storeData,
-        getMode:()=>productMode
-    });
-    function openProductMode(mode){
-        // The same bound form moves between three independent screens; no duplicate IDs.
-        productMode=mode;dialog.querySelector(`[data-panel="${mode}"]`).append(workspace);
-        const add=mode==="add-product",prices=mode==="prices";
-        $("#addProduct").hidden=!add;
-        productForm.elements.product.closest("label").hidden=add;
-        for(const name of ["name","brand","category","unit","description"])productForm.elements[name].closest("label").hidden=prices;
-        for(const name of ["name","brand","category"])productForm.elements[name].required=!prices;
-        productForm.querySelector(".admin-photo").hidden=prices;
-        $("#adminPriceFields").hidden=mode==="products";
-        $("#adminPriceFields").nextElementSibling.hidden=mode==="products";
-        productSubmit.textContent=prices?"Save prices":"حفظ المنتج";
-        showEditProduct();if(add)$("#addProduct").click();
-    }
+    const showEditProduct = bindProductEditor({ root: dialog, products, originalProducts, pricing, storeData });
 
-    const weekendForm=$("#adminWeekendForm"), weekendFields=weekendForm.querySelector("fieldset"), weekendStatus=$("#adminWeekendStatus");
-    let weekendBusy=false,weekendReady=false;
-    const selectedOfferIds=new Set();
-    const offerSearch=$("#offerProductSearch"),offerList=$("#offerProductList");
-    const matchingOfferProducts=()=>products.filter(p=>normalize(`${p.name} ${p.brand} ${p.id}`).includes(normalize(offerSearch.value)));
-    function updateOfferCount(){ $("#offerSelectedCount").textContent=translate("Selected products")+": "+displayNumber(selectedOfferIds.size); }
-    function renderOfferPicker(){
-        $("#offerProductPicker").hidden=weekendForm.elements.scope.value!=="selected";
-        offerList.innerHTML=matchingOfferProducts().map(p=>`<label class="admin-checkbox"><input type="checkbox" data-offer-id="${html(p.id)}" ${selectedOfferIds.has(p.id)?"checked":""}><span data-no-translate>${html(p.name)} — ${html(p.brand)}</span></label>`).join("");
-        updateOfferCount();
-    }
-    weekendForm.elements.scope.addEventListener("change",renderOfferPicker);
-    offerSearch.addEventListener("input",renderOfferPicker);
-    offerList.addEventListener("change",e=>{const id=e.target.dataset.offerId;if(!id)return;if(e.target.checked)selectedOfferIds.add(id);else selectedOfferIds.delete(id);updateOfferCount();previewWeekend();});
-    $("#offerSelectVisible").addEventListener("click",()=>{matchingOfferProducts().forEach(p=>selectedOfferIds.add(p.id));renderOfferPicker();previewWeekend();});
-    $("#offerClear").addEventListener("click",()=>{selectedOfferIds.clear();renderOfferPicker();previewWeekend();});
-    const weekendInput=()=>{const f=weekendForm.elements;const base={version:1,enabled:f.enabled.checked,percent:Number(f.percent.value),startDate:Number(f.start.value.replaceAll("-","")),endDate:Number(f.end.value.replaceAll("-",""))};return pricing.validateOffer(f.scope.value==="selected"?{...base,version:2,scope:"selected",productIds:[...selectedOfferIds]}:base);};
-    function previewWeekend(){
-        try{const p=weekendInput(); const after=pricing.extraDiscount(8000,p.enabled?p.percent:0);$("#adminWeekendPreview").textContent=`$100 − 20% = $80; $80 − ${p.enabled?p.percent:0}% = ${pricing.money(8000-after,"USD")}`;}
-        catch{$("#adminWeekendPreview").textContent=translate("Enter valid offer dates, percentage and product selection.");}
-    }
-    async function loadWeekend(){
-        if(weekendBusy)return; weekendBusy=true;weekendReady=false;weekendFields.disabled=true;
-        weekendStatus.textContent=translate("Loading offer draft…");
-        try{const p=pricing.validateOffer(await storeData.readOfferDraft()||{version:1,enabled:false,percent:0,startDate:0,endDate:0});const f=weekendForm.elements;const iso=n=>n?String(n).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3"):"";f.enabled.checked=p.enabled;f.scope.value=p.scope||"all";selectedOfferIds.clear();(p.productIds||[]).forEach(id=>selectedOfferIds.add(id));offerSearch.value="";renderOfferPicker();f.percent.value=p.percent;f.start.value=iso(p.startDate);f.end.value=iso(p.endDate);weekendReady=true;weekendFields.disabled=false;weekendStatus.textContent="";previewWeekend();}
-        catch{weekendStatus.textContent=translate("Could not load offer draft.");}finally{weekendBusy=false;}
-    }
-    weekendForm.addEventListener("input",previewWeekend);
-    weekendForm.addEventListener("submit",async e=>{e.preventDefault();if(!weekendReady||weekendBusy)return;let p;try{p=weekendInput();}catch{weekendStatus.textContent=translate("Enter valid offer dates, percentage and product selection.");return;}weekendBusy=true;weekendFields.disabled=true;try{await storeData.saveOfferDraft(p);pricing.setPolicies(undefined,p);weekendStatus.textContent=translate("Offer saved.");}catch{weekendStatus.textContent=translate("Could not save offer draft.");}finally{weekendFields.disabled=false;weekendBusy=false;}});
-    const paymentForm=$("#adminPaymentForm"),paymentFields=paymentForm.querySelector("fieldset"),paymentStatus=$("#adminPaymentStatus");
-    let paymentBusy=false,paymentReady=false;
-    async function loadPaymentSettings(){
-        if(paymentBusy)return;paymentBusy=true;paymentReady=false;paymentFields.disabled=true;
-        paymentStatus.textContent="Loading payment settings…";
-        try{const p=await storeData.readPaymentSettings();paymentForm.elements.cardEnabled.checked=p?.cardEnabled===true;paymentForm.elements.paypalEnabled.checked=p?.paypalEnabled===true;paymentReady=true;paymentFields.disabled=false;paymentStatus.textContent="";}
-        catch{paymentStatus.textContent="Could not load payment settings.";}finally{paymentBusy=false;}
-    }
-    paymentForm.addEventListener("submit",async e=>{
-        e.preventDefault();if(paymentBusy||!paymentReady)return;paymentBusy=true;paymentFields.disabled=true;
-        const p={version:1,cardEnabled:paymentForm.elements.cardEnabled.checked,paypalEnabled:paymentForm.elements.paypalEnabled.checked};
-        try{await storeData.savePaymentSettings(p);paymentStatus.textContent="Payment settings saved. Server activation is still required.";}
-        catch{paymentStatus.textContent="Could not save payment settings.";}finally{paymentFields.disabled=false;paymentBusy=false;}
-    });
-    const discountForm=$("#adminDiscountForm"),discountFields=discountForm.querySelector("fieldset"),discountStatus=$("#adminDiscountStatus");
-    let discountBusy=false,discountReady=false;
-    const tierKeys=["first","second","third","fourth"];
-    function discountInput(){const f=discountForm.elements;const p={version:2};for(const k of tierKeys){p[k+"Rate"]=Number(f[k+"Rate"].value);if(k!=="fourth")p[k+"Max"]=Math.round(Number(f[k+"Max"].value)*100);}return pricing.validateDiscountDraft(p);}
-    function syncStarts(){const f=discountForm.elements;for(let i=1;i<4;i++)f[tierKeys[i]+"Min"].value=((Math.round(Number(f[tierKeys[i-1]+"Max"].value)*100)+1)/100).toFixed(2);}
-    function previewDiscount(){try{const p=discountInput();$("#adminDiscountPreview").textContent=`$0–$${p.firstMax/100}: ${p.firstRate}% | $${(p.firstMax+1)/100}–$${p.secondMax/100}: ${p.secondRate}% | $${(p.secondMax+1)/100}–$${p.thirdMax/100}: ${p.thirdRate}% | $${(p.thirdMax+1)/100}+: ${p.fourthRate}%`;}catch{$("#adminDiscountPreview").textContent=translate("Enter valid discount thresholds and percentages.");}}
-    async function loadDiscounts(){if(discountBusy)return;discountBusy=true;discountReady=false;discountFields.disabled=true;discountStatus.textContent=translate("Loading discounts…");try{const raw=await storeData.readDiscountDraft();const p=pricing.validateDiscountDraft(raw?.version===2?raw:pricing.defaultDiscountDraft());const f=discountForm.elements;for(const key of tierKeys)f[key+"Rate"].value=p[key+"Rate"];for(const key of tierKeys.slice(0,3))f[key+"Max"].value=p[key+"Max"]/100;syncStarts();discountReady=true;discountFields.disabled=false;discountStatus.textContent="";previewDiscount();}catch{discountStatus.textContent=translate("Could not load discount draft.");}finally{discountBusy=false;}}
-    discountForm.addEventListener("input",e=>{if(!e.target.name.endsWith("Min")){syncStarts();previewDiscount();}});
-    discountForm.addEventListener("change",e=>{const i=tierKeys.findIndex(k=>e.target.name===k+"Min");if(i>0&&e.target.value!=="")discountForm.elements[tierKeys[i-1]+"Max"].value=((Math.round(Number(e.target.value)*100)-1)/100).toFixed(2);syncStarts();previewDiscount();});
-    discountForm.addEventListener("submit",async e=>{e.preventDefault();if(!discountReady||discountBusy)return;let p;try{p=discountInput();}catch{discountStatus.textContent=translate("Enter valid discount thresholds and percentages.");return;}discountBusy=true;discountFields.disabled=true;try{await storeData.saveDiscountDraft(p);pricing.setPolicies(p,undefined);discountStatus.textContent=translate("Discounts saved.");}catch{discountStatus.textContent=translate("Could not save discount draft.");}finally{discountFields.disabled=false;discountBusy=false;}});
     const bannerForm = $("#adminBannerForm");
     const bannerStatus = $("#adminBannerStatus");
     bannerForm.addEventListener("submit", event => {
@@ -639,8 +447,9 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         withSave(bannerForm, bannerStatus, () => storeData.saveAnnouncement(bannerForm.elements.message.value.trim()), "تم تحديث الشريط.");
     });
     dialog.addEventListener("bys-admin-open", event => {
-        const requested=event.detail?.add?"add-product":event.detail?.tab;
-        const selected = [...dialog.querySelectorAll("button[data-tab]")].find(b=>b.dataset.tab===requested) || $('button[data-tab][aria-pressed="true"]');
+        const selected = event.detail?.tab === "products"
+            ? $('button[data-tab="products"]')
+            : $('button[data-tab][aria-pressed="true"]');
         selected.click();
         if (event.detail?.productId) showEditProduct(event.detail.productId);
         if (event.detail?.add) {
@@ -650,7 +459,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     });
     dialog.addEventListener("click", async event => {
         const tab = event.target.closest("button[data-tab]");
-        if (!tab || productForm.dataset.saving === "true") return;
+        if (!tab) return;
         dialog.querySelectorAll("[data-tab]").forEach(button => button.setAttribute("aria-pressed", String(button === tab)));
         dialog.querySelectorAll("[data-panel]").forEach(section => { section.hidden = section.dataset.panel !== tab.dataset.tab; });
         if (tab.dataset.tab === "sales") await loadReport();
@@ -662,13 +471,18 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             }
             updateManualQuote();
         }
-        if (["products","add-product","prices"].includes(tab.dataset.tab)) openProductMode(tab.dataset.tab);
-        if (tab.dataset.tab === "offer") await loadWeekend();
-        if (tab.dataset.tab === "discounts") await loadDiscounts();
-        if (tab.dataset.tab === "payments") await loadPaymentSettings();
-        if (tab.dataset.tab === "new-people") await loadNewPeople();
+        if (tab.dataset.tab === "products") showEditProduct();
         if (tab.dataset.tab === "banner") bannerForm.elements.message.value = document.querySelector("#storeAnnouncement").dataset.message;
-        if (tab.dataset.tab === "people") await loadPeople();
+        if (tab.dataset.tab === "people") {
+            peopleStatus.textContent = "جارٍ تحميل الحسابات…";
+            try {
+                profiles = await storeData.listProfiles();
+                renderPeople();
+                peopleStatus.textContent = "";
+            } catch {
+                peopleStatus.textContent = "تعذّر تحميل الحسابات.";
+            }
+        }
     });
     return dialog;
 }
@@ -718,7 +532,7 @@ export function mountDirectProductEditor({ root, productId, category, onClose, .
     root.querySelector('[name="name"]').focus({ preventScroll: true });
 }
 
-export function bindProductEditor({ root, products, originalProducts, pricing, storeData, locale, prefix = "", onSaved, getMode = () => "legacy" }) {
+export function bindProductEditor({ root, products, originalProducts, pricing, storeData, locale, prefix = "", onSaved }) {
     const $ = selector => root.querySelector("#" + prefix + selector.slice(1));
     const productForm = $("#adminProductForm");
     const productStatus = $("#adminProductStatus");
@@ -736,7 +550,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
     if (addButton) {
         fields.category.replaceChildren(new Option("", ""), ...CATEGORIES.map(category => new Option(category.name, category.name)));
     }
-    const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر", DE: "ألمانيا", AE: "الإمارات العربية المتحدة" };
+    const countryLabels = { LB: "لبنان", SY: "سوريا", JO: "الأردن", KW: "الكويت", EG: "مصر" };
     $("#adminPriceFields").innerHTML = Object.entries(pricing.currencies).map(([code, currency]) =>
         `<label><span data-price-region="${code}" data-currency="${currency}">${countryLabels[code]} (${currency})</span><small data-text="currentPrice">${locale?.t("currentPrice") ?? "السعر الحالي"}</small><input name="${code}" type="text" inputmode="decimal" data-localized-number dir="ltr"><small data-text="oldPrice">${locale?.t("oldPrice") ?? "السعر القديم (اختياري)"}</small><input name="old_${code}" type="text" inputmode="decimal" data-localized-number dir="ltr"></label>`).join("");
 
@@ -761,13 +575,13 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
 
     function refreshPicker(selected) {
         picker.replaceChildren(...products.map(product => new Option(product.name, product.id)));
-        if (addButton && (["add-product","legacy"].includes(getMode()) || prefix)) picker.prepend(new Option("", ""));
+        if (addButton) picker.prepend(new Option("", ""));
         if (prefix) {
             for (const option of [...picker.options]) {
                 if (option.value && option.value !== selected) option.remove();
             }
         }
-        if ((!addButton || (!prefix && ["products","prices"].includes(getMode()))) && !selected) selected = products[0]?.id;
+        if (!addButton && !selected) selected = products[0]?.id;
         picker.value = selected || "";
         localizeOptions();
     }
@@ -821,28 +635,21 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
     });
     productForm.addEventListener("submit", async event => {
         event.preventDefault();
-        const mode=getMode();
         const values = Object.fromEntries(new FormData(productForm));
         const product = products.find(item => item.id === values.product);
-        if((mode==="prices"&&!product)||(mode==="add-product"&&product))return;
         if (submit.disabled || (!product && !draftId)) return;
         const id = product?.id ?? draftId;
-        const details = addButton && mode!=="prices" ? {
+        const details = addButton ? {
             name: values.name.trim(), brand: values.brand.trim(),
             category: values.category, unit: values.unit.trim()
         } : {};
-        if (addButton && mode!=="prices" && (!details.name || !details.brand)) {
+        if (addButton && (!details.name || !details.brand)) {
             setProductStatus("detailsError", "أدخل اسم المنتج والعلامة التجارية.");
             return;
         }
         const prices = Object.fromEntries(Object.keys(pricing.currencies).map(code =>
             [code, values[code].trim() === "" ? null : readNumber(values[code])]));
         const oldPrices = Object.fromEntries(Object.keys(pricing.currencies).map(code => [code, values["old_" + code].trim() === "" ? null : readNumber(values["old_" + code])]));
-        for(const code of Object.keys(prices)){
-            const previous=product?.prices?.[code];
-            if(Number.isFinite(previous) && prices[code]!==null && prices[code]<previous &&
-               oldPrices[code]===null && product.oldPrices?.[code]==null) oldPrices[code]=previous;
-        }
         if (Object.keys(oldPrices).some(code => oldPrices[code] !== null && (!Number.isFinite(oldPrices[code]) || oldPrices[code] > 100000000 || prices[code] === null || oldPrices[code] <= prices[code]))) {
             setProductStatus("invalidOldPrice", "السعر القديم يجب أن يكون أكبر من السعر الحالي."); return;
         }
@@ -852,7 +659,6 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
             return;
         }
         const controls = Array.from(productForm.elements).filter(element => !element.disabled);
-        productForm.dataset.saving="true";
         controls.forEach(element => { element.disabled = true; });
         if (addButton) addButton.disabled = true;
         setProductStatus("saving", "جارٍ الحفظ…");
@@ -861,23 +667,19 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
             if (values.resetPhoto) image = "";
             if (values.photo.size) image = await productPhoto(values.photo);
             const description = values.description.trim();
-            if(prices.AE===null && product?.prices?.AE==null && product?.oldPrices?.AE==null){delete prices.AE; delete oldPrices.AE;}
-            if(mode==="prices")await storeData.saveProductPrices(id,{prices,oldPrices},{image,description});
-            else if(mode==="products")await storeData.saveProductDetails(id,{...details,image,description},{prices,oldPrices});
-            else await storeData.saveProduct(id, { ...details, image, description, prices, oldPrices }, !product);
-            const saved = mode==="prices"?{...product,id,prices,oldPrices}:{ ...details, id, image: image || originalProducts.get(id)?.image, description, prices, oldPrices };
+            await storeData.saveProduct(id, { ...details, image, description, prices, oldPrices }, !product);
+            const saved = { ...details, id, image: image || originalProducts.get(id)?.image, description, prices, oldPrices };
             const existing = products.find(item => item.id === id);
             if (existing) Object.assign(existing, saved);
             else products.push(saved);
-            draftId = mode==="add-product"?"new-"+crypto.randomUUID():undefined;
-            refreshPicker(mode==="add-product"?"":id);
+            draftId = undefined;
+            refreshPicker(id);
             fillForm();
             setProductStatus("saved", "تم حفظ المنتج.");
             onSaved?.(saved);
         } catch (error) {
             setProductStatus(error.code ? "saveError" : "photoError", error.code ? "تعذّر حفظ المنتج. راجع الاتصال والصلاحيات." : error.message);
         } finally {
-            delete productForm.dataset.saving;
             controls.forEach(element => { element.disabled = false; });
             if (addButton) addButton.disabled = false;
             submit.disabled = !picker.value && !draftId;

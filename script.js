@@ -4,9 +4,7 @@ const STORE_COUNTRIES = [
     { code: "SY", name: "Syria", flag: "🇸🇾", currency: "SYP", dial: "+963" },
     { code: "JO", name: "Jordan", flag: "🇯🇴", currency: "JOD", dial: "+962" },
     { code: "KW", name: "Kuwait", flag: "🇰🇼", currency: "KWD", dial: "+965" },
-    { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", dial: "+20" },
-    { code: "DE", name: "Germany", flag: "🇩🇪", currency: "EUR", dial: "+49" },
-    { code: "AE", name: "United Arab Emirates", flag: "🇦🇪", currency: "AED", dial: "+971" }
+    { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", dial: "+20" }
 ];
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
@@ -266,87 +264,31 @@ function escapeHtml(value) {
     })[character]);
 }
 
-// سعر العرض مستقل عن بلد الحساب
+// سعر المنتج حسب الدولة المختارة، بدون أي تحويل للعملة
+function priceOf(product) {
+    const value = product.prices?.[countryCode];
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
 
-const moneyChoice = $("#moneyChoice");
-const symbols = {USD:"$",EUR:"€",AED:"د.إ",SYP:"ل.س",KWD:"د.ك",JOD:"د.أ",EGP:"ج.م"};
-let priceMarket = loadSaved("bys-display-market",countryCode);
-if (!STORE_COUNTRIES.some(c=>c.code===priceMarket)) priceMarket="LB";
-const currencyOf = code => BYS_SALES.currencies[code];
-const localText = (en,ar,de) => ({ar,de})[document.documentElement.lang] || en;
-let fx = loadSaved("bys-fx-v1",null), fetchingRates=false, rateError=false;
-function rateFor(code) {
-    if(code==="LB") return 1;
-    const value=fx?.rates?.[currencyOf(code)];
-    return fx?.time > Date.now()-48*3600000 && Number.isFinite(value) && value>0 ? value : null;
+function formatPrice(product, price = priceOf(product)) {
+    if (price === null) return "Price coming soon";
+    const currency = COUNTRIES.find((c) => c.code === countryCode)?.currency || "USD";
+    return new Intl.NumberFormat(document.documentElement.lang || "en", {
+        numberingSystem: document.documentElement.lang === "ar" ? "arab" : "latn",
+        style: "currency", currency: currency, maximumFractionDigits: currency === "KWD" ? 3 : 2
+    }).format(price);
 }
-function quote(product) {
-    const direct=product.prices?.[priceMarket];
-    const source=Number.isFinite(direct) ? priceMarket : "LB";
-    const factor=source===priceMarket ? 1 : rateFor(priceMarket);
-    const digits=({KWD:3,JOD:3,SYP:0})[currencyOf(priceMarket)] ?? 2;
-    const convert=value=>Number.isFinite(value)&&value>=0&&factor ? Math.round((value*factor+Number.EPSILON)*10**digits)/10**digits : null;
-    const current=convert(product.prices?.[source]), old=convert(product.oldPrices?.[source]);
-    return {current,old:current!==null && old>current ? old:null, estimated:source!==priceMarket && current!==null};
+
+function oldPriceOf(product) {
+    const old = product.oldPrices?.[countryCode], current = priceOf(product);
+    return Number.isFinite(old) && current !== null && old > current ? old : null;
 }
-function priceOf(product){return quote(product).current}
-function oldPriceOf(product){return quote(product).old}
-function priceDisplay(product){
-    const {current,old,estimated}=quote(product);
-    if(current===null) return "Price coming soon";
-    const currency=currencyOf(priceMarket);
-    const format=value=>escapeHtml(new Intl.NumberFormat(document.documentElement.lang||"en",{
-        style:"currency",currency,...(currency==="SYP"?{maximumFractionDigits:0,minimumFractionDigits:0}:{})
-    }).format(value));
-    const percent=old===null?0:Math.min(current>0?99.9:100,Math.round((old-current)*1000/old)/10);
-    return (old===null?"":'<del class="old-price"><span>'+format(old)+'</span></del>' +
-        (percent>0?'<b class="sale-badge" dir="ltr">−'+percent+'%</b>':""))+
-        '<span class="current-price"><bdi>'+(estimated?"≈ ":"")+format(current)+'</bdi></span>';
+function priceDisplay(product) {
+    const old = oldPriceOf(product);
+    return (old === null ? "" : '<del class="old-price">' + escapeHtml(formatPrice(product, old)) + '</del>') +
+        '<span class="current-price">' + escapeHtml(formatPrice(product)) + '</span>';
 }
-function refreshMoney(){
-    renderAll();
-    if(currentView==="product" && currentProductId) showProduct(currentProductId);
-}
-async function getRates(){
-    fetchingRates=true;
-    const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),9000);
-    try{
-        const response=await fetch("https://open.er-api.com/v6/latest/USD",{signal:ctl.signal,credentials:"omit"});
-        const data=await response.json();
-        if(!response.ok || data.result!=="success" || data.base_code!=="USD" || !data.rates) throw Error("rates");
-        fx={rates:data.rates,time:data.time_last_update_unix*1000};
-        try{ save("bys-fx-v1",fx); }catch{}
-    }catch{rateError=true}
-    finally{clearTimeout(timer);fetchingRates=false;rateError=!rateFor(priceMarket);if(priceMarket!=="LB") refreshMoney()}
-}
-function updateMoneyPicker(){
-    $("#moneyLabel").textContent=localText("Currency","العملة","Währung");
-    moneyChoice.value=priceMarket;
-    const note=$("#rateNote");
-    note.hidden=priceMarket==="LB" || !PRODUCTS.some(p=>!Number.isFinite(p.prices?.[priceMarket])&&Number.isFinite(p.prices?.LB));
-    if(note.hidden)return;
-    if(!rateFor(priceMarket)&&!fetchingRates&&!rateError) getRates();
-    note.querySelector("span").textContent=rateFor(priceMarket)
-      ?localText("≈ Estimated prices","≈ أسعار تقريبية","≈ Geschätzte Preise")
-      :fetchingRates?localText("Updating rates…","جارٍ تحديث الصرف…","Kurse werden geladen…")
-      :localText("Rates unavailable","تعذّر تحميل أسعار الصرف","Kurse nicht verfügbar");
-}
-for(const code of Object.keys(symbols)){
-    moneyChoice.add(new Option(code+" "+symbols[code],COUNTRIES.find(c=>c.currency===code).code));
-}
-function chooseMoney(code){
-    if(orderSaving){moneyChoice.value=priceMarket;return}
-    priceMarket=code;
-    rateError=false;
-    try{save("bys-display-market",code)}catch{}
-    refreshMoney();
-}
-moneyChoice.onchange=()=>chooseMoney(moneyChoice.value);
-window.addEventListener("online",()=>{if(rateError&&!rateFor(priceMarket)){rateError=false;updateMoneyPicker()}});
-const blackFridayCategory={name:"Black Friday",image:"images/categories/black-friday.svg"};
-function storeCategories(){return [blackFridayCategory,...CATEGORIES];}
 function matchesCatalogCategory(product, name) {
-    if(name==="Black Friday")return BYS_SALES.offerApplies(product.id);
     return categoryOf(product) === name || (name === "Offers" && oldPriceOf(product) !== null);
 }
 // معرفة تصنيف المنتج من اسمه (توزيع مبدئي قابل للتعديل)
@@ -369,22 +311,19 @@ function sampleOf(product) {
 }
 
 function isValidPhone(phone, country) {
-    const number = normalizeNationalPhone(phone, country);
-    const dial = COUNTRIES.find(entry => entry.code === country)?.dial;
-    if (!dial || !number || /^(\d)\1+$/.test(number)) return false;
-    // Lebanon: area code or 03 mobile + six digits; 70/71/76/78/79/81 + six digits.
-    // An optional national trunk zero is accepted. Other countries retain their
-    // existing mobile rules; the international fallback is a format check only.
+    const number = String(phone || "").replace(/\D/g, "");
+    // National numbers, without the international dial prefix.
     const patterns = {
-        LB: /^(?:0?[13456789]\d{6}|0?(?:70|71|76|78|79|81)\d{6})$/,
-        SY: /^0?9\d{8}$/,
-        JO: /^0?7[789]\d{7}$/,
-        KW: /^[569]\d{7}$/,
-        EG: /^0?1[0125]\d{8}$/
+        LB: /^(?:0?[13789]\d{6}|0?[3467]\d{7})$/, // Lebanon: 7 or 8 digits depending on prefix
+        SY: /^0?9\d{8}$/, // Syria mobile
+        JO: /^0?7[789]\d{7}$/, // Jordan mobile
+        KW: /^[569]\d{7}$/, // Kuwait mobile
+        EG: /^0?1[0125]\d{8}$/ // Egypt mobile
     };
-    if (patterns[country]) return patterns[country].test(number);
-    const significant = nationalSignificantPhone(number, country);
-    return /^\d{4,15}$/.test(significant) && significant.length + dial.length - 1 <= 15;
+    const dial = COUNTRIES.find(entry => entry.code === country)?.dial;
+    if (!dial || /^(\d)\1+$/.test(number)) return false;
+    const pattern = patterns[country] || new RegExp(`^\\d{4,${16 - dial.length}}$`);
+    return pattern.test(number);
 }
 
 function showToast(message) {
@@ -416,29 +355,21 @@ function renderWelcomeShowcase() {
     });
 }
 
-function localizedCountryName(country) {
-    if (!country) return "";
-    return new Intl.DisplayNames([document.documentElement.lang || "en"], {type: "region"}).of(country.code);
-}
-function countryHeader(country) {
-    return `${country.flag} ${localizedCountryName(country)} ▾`;
-}
 // تحديث علم البلد ورمز الاتصال فور تغيير القائمة
 function updateWelcomeCountry(code) {
     const selected = COUNTRIES.find((country) => country.code === code) || STORE_COUNTRIES[0];
     $("#welcomeFlag").textContent = selected.flag;
     $("#welcomeDial").textContent = selected.dial;
     $("#welcomeCountry").value = selected.code;
-    $("#welcomeCountryName").textContent = localizedCountryName(selected) + (selected.currency === "EUR" ? " · EUR €" : selected.code==="AE" ? " · AED د.إ" : "");
+    $("#welcomeCountryName").textContent = selected.name;
 }
 
 // شاشة الدخول تظهر أول زيارة، أو عند طلب تغيير البلد من المتجر
 function showCountryScreen() {
-    if(orderSaving || pendingRegistration || socialSignInPending) return;
-    pickingRegistration=false;
-    countrySearch.value="";
-    renderCountryResults();
-    countryPicker.showModal();
+    $("#app").classList.add("hidden");
+    $("#countryScreen").classList.remove("hidden");
+    $("#roleScreen").classList.add("hidden");
+    updateWelcomeCountry(countryCode || "LB");
 }
 
 // حفظ اختيار المستخدم محلياً على نفس الجهاز
@@ -480,7 +411,6 @@ function selectCountry(code) {
     if (!COUNTRIES.some((country) => country.code === code)) return;
     const changed = countryCode && countryCode !== code;
     countryCode = code;
-    if(!loadSaved("bys-display-market",null)) priceMarket=Object.hasOwn(BYS_SALES.currencies,code)?code:"LB";
     save("bys-country", code);
     // تفريغ السلة عند تغيير البلد لأن الأسعار تختلف
     if (changed) {
@@ -491,9 +421,9 @@ function selectCountry(code) {
     $("#roleScreen").classList.add("hidden");
     $("#app").classList.remove("hidden");
     const selected = COUNTRIES.find((country) => country.code === code);
-    $("#changeCountry").textContent = countryHeader(selected);
+    $("#changeCountry").textContent = `${selected.flag} ${selected.name} ▾`;
     renderAll();
-    if (["customer","consultant","merchant"].includes(userRole)) {
+    if (userRole === "customer" || userRole === "consultant") {
         showView("home");
     } else {
         showRoleScreen();
@@ -507,7 +437,6 @@ const countryPicker = $("#countryPicker");
 const countrySearch = $("#countrySearch");
 const countryResults = $("#countryResults");
 const arabicCountryNames = new Intl.DisplayNames(["ar"], { type: "region" });
-const germanCountryNames = new Intl.DisplayNames(["de"], { type: "region" });
 
 function renderCountryResults() {
     const query = countrySearch.value.trim().toLowerCase()
@@ -517,39 +446,17 @@ function renderCountryResults() {
     const matches = COUNTRIES.filter(country =>
         country.name.toLowerCase().includes(query) ||
         arabicCountryNames.of(country.code).includes(query) ||
-        germanCountryNames.of(country.code).toLowerCase().includes(query) ||
         country.code.toLowerCase().includes(query) ||
         country.dial.startsWith(dialQuery.startsWith("+") ? dialQuery : "+" + dialQuery)
     );
-    matches.sort((a,b)=>localizedCountryName(a).localeCompare(localizedCountryName(b),document.documentElement.lang||"en"));
     countryResults.innerHTML = matches.map(country => `
-        <button type="button" data-pick-country="${country.code}" aria-pressed="${country.code===(countryCode)}">
-            <span>${country.flag} ${escapeHtml(localizedCountryName(country))}</span><small>${country.code} · ${country.dial}${country.currency ? " · " + country.currency : ""}</small>
+        <button type="button" data-pick-country="${country.code}">
+            <span>${country.flag} ${escapeHtml(country.name)}</span><small>${country.code} · ${country.dial}</small>
         </button>`).join("") || '<p role="status">No countries found.</p>';
     countryResults.scrollTop = 0;
 }
 
-let pickingRegistration=false;
-function showProfileCountry(){
-    const c=COUNTRIES.find(item=>item.code===countryCode);
-    $("#profileCountryName").textContent=c.flag+" "+localizedCountryName(c)+" · "+c.dial+" ▾";
-    $("#profileDial").textContent=c.dial+" ▾";
-    for(const id of ["#consultantCountry","#quickCountry"]) $(id).textContent=c.code+" ▾";
-    for(const id of ["#consultantCountry","#quickCountry","#profileDial"]){
-        $(id).setAttribute("aria-label",localText("Select country","اختر الدولة","Land auswählen")+" · "+localizedCountryName(c)+" "+c.code+" "+c.dial);
-        $(id).disabled=Boolean(signedInProfile?.role || pendingRegistration);
-    }
-    $("#profileCountryName").disabled=Boolean(signedInProfile?.role || pendingRegistration || socialSignInPending);
-}
-for(const id of ["#profileCountryName","#profileDial","#consultantCountry","#quickCountry"]) $(id).addEventListener("click",()=>{
-    if(signedInProfile?.role || pendingRegistration || socialSignInPending) return;
-    pickingRegistration=true;
-    countrySearch.value="";
-    renderCountryResults();
-    countryPicker.showModal();
-});
 $("#openCountryPicker").addEventListener("click", () => {
-    pickingRegistration=false;
     countrySearch.value = "";
     renderCountryResults();
     countryPicker.showModal();
@@ -559,24 +466,8 @@ countrySearch.addEventListener("input", renderCountryResults);
 countryResults.addEventListener("click", event => {
     const option = event.target.closest("[data-pick-country]");
     if (!option) return;
-    const registration=pickingRegistration;
-    pickingRegistration=false;
+    updateWelcomeCountry(option.dataset.pickCountry);
     countryPicker.close();
-    if(orderSaving || pendingRegistration || socialSignInPending || (registration && signedInProfile?.role)) return;
-    const country=COUNTRIES.find(c=>c.code===option.dataset.pickCountry);
-    if(!country) return;
-    countryCode=country.code;
-    try{save("bys-country",countryCode)}catch{}
-    if(!loadSaved("bys-display-market",null)) priceMarket=currencyOf(countryCode)?countryCode:"LB";
-    $("#changeCountry").textContent=countryHeader(country);
-    updateWelcomeCountry(countryCode);
-    if(!signedInProfile?.role){
-        showProfileCountry();
-        if(entryStage==="methods") updateQuickCode();
-        syncConsultantCode();
-        if(registration) clearRegistrationErrors(profileForm);
-    }
-    refreshMoney();
 });
 
 // استرجاع رقم الهاتف المحفوظ
@@ -621,7 +512,7 @@ if (error) error.remove();
 
 
     // حفظ الرقم ورمز الاتصال
-    save("bys-phone-local", normalizeNationalPhone(phone, code));
+    save("bys-phone-local", phone);
     save(
         "bys-phone-dial",
         COUNTRIES.find((country) => country.code === code).dial
@@ -662,7 +553,6 @@ function productCard(product, showcase = false) {
             <span class="product-brand">${escapeHtml(product.brand)}</span>
             <div class="product-title">${escapeHtml(product.name)}</div>
             ${unit ? `<p class="product-unit">${escapeHtml(unit)}</p>` : ""}
-            ${BYS_SALES.offerApplies(product.id)?`<span class="black-friday-tag" dir="ltr">Black Friday · −${BYS_SALES.activeOffer()}% ${localText("extra","إضافي","extra")}</span>`:""}
             ${productEditLink(product)}
             <div class="product-bottom">
                 <span class="${available ? "price" : "unavailable"}">${priceDisplay(product)}</span>
@@ -673,7 +563,7 @@ function productCard(product, showcase = false) {
 }
 
 function renderHome() {
-    const categories = storeCategories().map(categoryCard).join("");
+    const categories = CATEGORIES.map(categoryCard).join("");
     const allCategoriesCard = (action) => `
         <button type="button" class="category-item all-categories-item" ${action}>
             <img src="images/ui/all-categories.svg" alt="" width="80" height="80">
@@ -696,7 +586,7 @@ if (window.lucide) {
     // قوائم العرض مؤقتة حتى يحدد المدير الأكثر مبيعاً والجديد فعلاً
     $("#bestProducts").innerHTML = PRODUCTS.slice(0, 8).map((product) => productCard(product, true)).join("");
     $("#newProducts").innerHTML = PRODUCTS.slice(-8).map((product) => productCard(product, true)).join("");
-    $("#categoryShowcases").innerHTML = storeCategories().map(category => {
+    $("#categoryShowcases").innerHTML = CATEGORIES.map(category => {
         const products = PRODUCTS.filter(product => matchesCatalogCategory(product, category.name)).slice(0, 8);
         if (!products.length) return "";
         return `<section class="category-showcase"><div class="section-heading"><h2>${escapeHtml(category.name)}</h2><button data-category="${escapeHtml(category.name)}">View All <span>›</span></button></div><div class="product-grid home-products">${products.map(product => productCard(product, true)).join("")}</div></section>`;
@@ -713,7 +603,7 @@ if (window.lucide) {
 
 function renderProducts() {
     $("#addCatalogProduct").hidden = !canEditCatalog || !CATEGORIES.some(item => item.name === activeFilter);
-    const filters = ["All", ...storeCategories().map((category) => category.name)];
+    const filters = ["All", ...CATEGORIES.map((category) => category.name)];
     $("#filterBar").innerHTML = filters.map((name) => `
         <button class="${activeFilter === name ? "active" : ""}" data-filter="${escapeHtml(name)}">${escapeHtml(name)}</button>
     `).join("");
@@ -772,11 +662,11 @@ function applyStoreProducts(overrides) {
 }
 
 function consultantCartPricing(items) {
-    const country = priceMarket;
+    const country = Object.hasOwn(BYS_SALES.currencies, countryCode) ? countryCode : "LB";
     const lines = items.filter(product => priceOf(product) !== null)
-        .map(product => ({ product:{...product,prices:{...product.prices,[country]:priceOf(product)},oldPrices:{...product.oldPrices,[country]:oldPriceOf(product)}}, quantity: cart[product.id] }));
-    const profile = getCustomerProfile();
-    return BYS_SALES.calculate(lines, country, country===countryCode && profile.country === countryCode ? profile : {});
+        .map(product => ({ product, quantity: cart[product.id] }));
+    const role = getCustomerProfile().role;
+    return { ...BYS_SALES.calculate(lines, country, role), consultant: role === "consultant" && country === "LB" && countryCode === "LB" };
 }
 
 // Reuse the same request key if a response is lost.
@@ -805,168 +695,7 @@ function finishRequest(signature) {
     }
 }
 
-// Whish remains local. Online choices are visible but never operational without
-// a fresh admin setting AND positive authenticated server availability.
-function availablePaymentMethods(country, currency) {
-    return [...(country === "LB" && currency === "USD" ? ["Whish"] : []),"Card","PayPal"];
-}
-function paymentMethodsMarkup(country, currency) {
-    return availablePaymentMethods(country,currency).map(method => {
-        const labels={Whish:["W","Whish","Manual transfer"],Card:["VISA","Visa / Mastercard","Check payment availability"],PayPal:["PP","PayPal","Check payment availability"]};
-        const [mark,name,detail]=labels[method];
-        return `<button class="payment-method" data-payment="${method}" type="button" aria-pressed="false"><span class="payment-mark payment-mark-${method.toLowerCase()}" aria-hidden="true">${mark}</span><span class="payment-label"><span dir="auto">${name}</span><small>${detail}</small></span><span class="payment-chevron" aria-hidden="true">›</span></button>`;
-    }).join("");
-}
-function onlinePaymentAllowed(settings,method){
-    return settings?.version===1&&(method==="Card"?settings.cardEnabled===true:method==="PayPal"&&settings.paypalEnabled===true);
-}
-function safeOnlineCheckoutUrl(value,method){
-    try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port)return null;
-        const allowed=method==="Card"?u.hostname==="checkout.revolut.com"&&u.pathname.startsWith("/payment-link/"):method==="PayPal"&&u.hostname==="www.paypal.com"&&u.pathname==="/checkoutnow";
-        return allowed?u.href:null;
-    }catch{return null;}
-}
-function validPaymentId(id){return typeof id==="string"&&/^[A-Za-z0-9_-]{16,128}$/.test(id);}
-function returnedPaymentId(){
-    const id=new URLSearchParams(location.search).get("bysPayment");if(validPaymentId(id))return id;
-    try{const pending=JSON.parse(sessionStorage.getItem("bys-online-payment"));if(firebaseAccount?.user?.uid===pending?.uid&&validPaymentId(pending?.id))return pending.id;}catch{}
-    return null;
-}
-let checkingReturnedPayment=false;
-async function checkReturnedPayment(user){
-    const id=returnedPaymentId();if(!id||checkingReturnedPayment||!user||!isVerifiedUser(user)||canEditCatalog)return;
-    checkingReturnedPayment=true;showView("cart",false);
-    const receipt=$("#cartOrderReceipt");receipt.hidden=false;receipt.textContent="Checking payment status…";
-    const current=()=>firebaseAccount.user===user&&returnedPaymentId()===id;
-    try{
-        const result=await storeData.onlinePaymentStatus({paymentId:id});if(!current())return;
-        if(result?.paymentId!==id)throw new Error("Invalid payment status");
-        if(result.status==="paid"&&typeof result.orderId==="string"&&result.orderId&&Number.isSafeInteger(result.total)&&result.total>0&&typeof result.currency==="string"){
-            let pending;try{pending=JSON.parse(sessionStorage.getItem("bys-online-payment"));}catch{}
-            if(pending?.id===id&&pending.uid===user.uid&&pending.total===result.total&&pending.currency===result.currency&&pending.country===countryCode&&JSON.stringify(pending.lines)===JSON.stringify(currentInvoiceLines())){
-                for(const line of pending.lines)delete cart[line.id];try{save("bys-cart",cart);}catch{}renderCart();
-            }
-            if(pending?.id===id&&pending.uid===user.uid){try{sessionStorage.removeItem("bys-online-payment");}catch{}}
-            const url=new URL(location.href);url.searchParams.delete("bysPayment");try{history.replaceState(history.state,"",url);}catch{}
-            receipt.replaceChildren();const heading=document.createElement("strong");heading.textContent="Payment confirmed by the server.";const number=document.createElement("p");number.textContent="Order number: "+result.orderId;receipt.append(heading,number);
-        }else if(result.status==="failed"||result.status==="cancelled"){
-            receipt.replaceChildren();const message=document.createElement("p");message.textContent="Payment was not completed. Your cart has been kept.";receipt.append(message);
-            if(result.reason==="card_declined"){const advice=document.createElement("p");advice.textContent=paymentCardAdvice;receipt.append(advice);}
-            if(result.reason==="paypal_declined"){const advice=document.createElement("p");advice.textContent=paymentPayPalAdvice;receipt.append(advice);}
-            try{const pending=JSON.parse(sessionStorage.getItem("bys-online-payment"));if(pending?.id===id&&pending.uid===user.uid)sessionStorage.removeItem("bys-online-payment");}catch{}
-            const url=new URL(location.href);url.searchParams.delete("bysPayment");try{history.replaceState(history.state,"",url);}catch{}
-        }else throw new Error("Payment not confirmed");
-    }catch{if(current()){receipt.textContent="Payment was not confirmed. Please contact support before paying again.";const retry=document.createElement("button");retry.type="button";retry.className="checkout";retry.textContent="Check payment status again";retry.addEventListener("click",()=>checkReturnedPayment(user));receipt.append(retry);}}
-    finally{checkingReturnedPayment=false;}
-}
-function invoiceStillCurrent(state){
-    return invoiceState===state&&firebaseAccount.user===state.user&&countryCode===state.country&&priceMarket===state.country&&state.language===(document.documentElement.lang||"en")&&JSON.stringify(currentInvoiceLines())===JSON.stringify(state.lines);
-}
-const paymentUnavailableText="Online payment is currently unavailable. Please try again later or contact BYS Cosmetics support. Thank you.";
-const paymentCardAdvice="If your bank declines your card, please contact your bank to confirm that online and, if necessary, international payments are enabled. Thank you.";
-const paymentPayPalAdvice="If PayPal declines your payment, please check your PayPal account or contact PayPal support. Thank you.";
-function onlinePaymentNotice(panel,method,message=paymentUnavailableText){
-    panel.replaceChildren();const p=document.createElement("p");p.textContent=message;panel.append(p);
-    const advice=document.createElement("p");advice.textContent=method==="Card"?paymentCardAdvice:paymentPayPalAdvice;panel.append(advice);
-    const link=document.createElement("a");link.href="mailto:cosmetic@bysgroups.com";link.textContent="Contact BYS Cosmetics support";panel.append(link);
-}
-async function selectOnlinePayment(state,method){
-    if(orderSaving||!invoiceStillCurrent(state))return;
-    const panel=$("#paymentSelection");panel.hidden=false;
-    if(returnedPaymentId()){onlinePaymentNotice(panel,method,"Payment was not confirmed. Please contact support before paying again.");return;}
-    panel.textContent="Checking payment availability…";
-    const token={};state.paymentSelectionToken=token;
-    const current=()=>invoiceStillCurrent(state)&&state.paymentSelectionToken===token&&panel.isConnected;
-    try{
-        const settings=await storeData.readPaymentSettings();if(!current())return;
-        if(!onlinePaymentAllowed(settings,method)||state.q.total<=0){onlinePaymentNotice(panel,method);return;}
-        const payload={method,country:state.country,currency:state.q.currency};
-        const result=await storeData.onlinePaymentAvailability(payload);if(!current())return;
-        if(result?.available!==true||result.method!==method||result.country!==payload.country||result.currency!==payload.currency){onlinePaymentNotice(panel,method);return;}
-        panel.replaceChildren();const submit=document.createElement("button");submit.type="button";submit.className="checkout";submit.textContent="Continue to secure payment";panel.append(submit);
-        const status=document.createElement("p");status.setAttribute("role","status");panel.append(status);
-        submit.addEventListener("click",async()=>{
-            if(orderSaving||!current())return;orderSaving=true;submit.disabled=true;status.textContent="Preparing secure payment…";
-            try{
-                // Backend must re-quote, check settings, enforce idempotency and confirm settlement itself.
-                const result=await storeData.startOnlinePayment({...payload,lines:state.lines,language:state.language,expectedTotal:state.q.total,quoteHash:state.q.quoteHash,key:requestKey(JSON.stringify([state.signature,method,state.q.quoteHash]))});
-                if(!current())return;
-                const url=safeOnlineCheckoutUrl(result?.checkoutUrl,method);
-                if(result?.method!==method||!url||!validPaymentId(result.paymentId)){onlinePaymentNotice(panel,method,"Payment was not confirmed. Please contact support before paying again.");return;}
-                try{sessionStorage.setItem("bys-online-payment",JSON.stringify({id:result.paymentId,uid:state.user.uid,lines:state.lines,country:state.country,currency:state.q.currency,total:state.q.total}));}catch{}
-                location.assign(url);
-            }catch(error){if(current())onlinePaymentNotice(panel,method,error.status===409?"Prices changed. Review the invoice again.":"Payment was not confirmed. Please contact support before paying again.");}
-            finally{orderSaving=false;}
-        });
-    }catch{if(current())onlinePaymentNotice(panel,method);}
-    finally{if(current())panel.scrollIntoView({behavior:"smooth",block:"nearest"});}
-}
-function orderPaymentError(error) {
-    if (error?.status === 409) return "Prices or account details have changed. Review your cart before trying again.";
-    if (error?.status === 404 || error?.status === 405) return "The order service is not available. Contact support (HTTP 404/405).";
-    if (error?.status === 401 || error?.status === 403) return "Order authorization failed. Sign in again and verify your email.";
-    if (error?.status === 400) return "The order service rejected the account or product details. Review your account and cart.";
-    if (error?.status >= 500) return "The order server encountered an error. Please contact support.";
-    if (error?.name === "AbortError" || error?.name === "TimeoutError") return "The order service timed out. Try again using the same cart.";
-    return "The order could not be confirmed. Check the connection and try again.";
-}
-let invoiceState=null;
-const invoiceLabels={en:["Purchase order","Name","Address","Phone","Email","Currency","Product","Qty","Unit price","Amount","Subtotal","Discount","Offer discount","Net total","Payment pending — not a paid invoice","Send order via WhatsApp","Confirm order & show transfer details","Order number","Reviewing prices…","Order saved. Email notification could not be sent.","Transfer via Whish to"],ar:["طلب شراء","الاسم","العنوان","الهاتف","البريد الإلكتروني","العملة","المنتج","الكمية","سعر الوحدة","الإجمالي","المجموع","الحسم","حسم العروضات","صافي الفاتورة","بانتظار الدفع — ليست فاتورة مدفوعة","إرسال الطلب عبر واتساب","تأكيد الطلب وعرض تفاصيل التحويل","رقم الطلب","جارٍ مراجعة الأسعار…","تم حفظ الطلب ولكن تعذّر إرسال البريد الإلكتروني.","حوّل عبر Whish إلى"],de:["Bestellung","Name","Adresse","Telefon","E-Mail","Währung","Produkt","Menge","Stückpreis","Betrag","Zwischensumme","Rabatt","Angebotsrabatt","Nettosumme","Zahlung ausstehend — keine bezahlte Rechnung","Bestellung per WhatsApp senden","Bestellung bestätigen & Überweisung anzeigen","Bestellnummer","Preise werden geprüft…","Bestellung gespeichert. E-Mail konnte nicht gesendet werden.","Per Whish überweisen an"]};
-function invoiceFormat(q,id=""){
-    const lang=q.language||"en",l=invoiceLabels[lang]||invoiceLabels.en,esc=escapeHtml;
-    const digits=q.currency==="SYP"?0:["KWD","JOD"].includes(q.currency)?3:2;
-    const num=new Intl.NumberFormat(lang,{numberingSystem:lang==="ar"?"arab":"latn"});
-    const fmt=new Intl.NumberFormat(lang,{style:"currency",currency:q.currency,minimumFractionDigits:digits,maximumFractionDigits:digits,numberingSystem:lang==="ar"?"arab":"latn"});
-    const money=n=>fmt.format(Number(n||0)/10**digits);
-    const meta=[[l[1],q.customerName],[l[2],q.customerAddress],[l[3],q.customerPhone],[l[4],q.customerEmail],[l[5],q.currency],...(id?[[l[17],id]]:[])];
-    const totals=[[l[10],money(q.subtotal)],[l[11],"− "+money(q.discount)],[l[12],"− "+money(q.offerDiscount)],[l[13],money(q.total)]];
-    const html=`<article class="bys-invoice" dir="${lang==="ar"?"rtl":"ltr"}"><header><img src="images/bys-logo.jpeg" alt="BYS Cosmetics"><h2>BYS Cosmetics</h2><strong>${l[0]}</strong><p>${l[14]}</p></header><dl>${meta.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(String(v||""))}</dd>`).join("")}</dl><table><thead><tr>${l.slice(6,10).map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${q.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${num.format(i.quantity)}</td><td>${esc(money(i.unitPrice))}</td><td>${esc(money(i.lineTotal))}</td></tr>`).join("")}</tbody></table>${totals.map(([k,v],i)=>`<div class="invoice-total ${i===3?"invoice-net":""}"><span>${k}</span><strong>${esc(v)}</strong></div>`).join("")}</article>`;
-    const message=["*BYS Cosmetics — "+l[0]+"*",l[14],...meta.map(([k,v])=>k+": "+v),"",l.slice(6,10).join(" | "),...q.items.map(i=>`${i.name} × ${num.format(i.quantity)} | ${money(i.unitPrice)} | ${money(i.lineTotal)}`),"",...totals.map(([k,v])=>k+": "+v)].join("\n");
-    return {html,message,money,l};
-}
-function currentInvoiceLines(){return PRODUCTS.filter(p=>cart[p.id]>0).map(p=>({id:p.id,quantity:cart[p.id]}));}
-async function openInvoicePreview(button){
-    if(orderSaving||!catalogAvailable||priceMarket!==countryCode)return;
-    const user=firebaseAccount.user,country=countryCode,language=document.documentElement.lang||"en",lines=currentInvoiceLines();
-    const signature=JSON.stringify([user.uid,country,lines]);const panel=$("#paymentOptions"),preview=$("#invoicePreview");
-    invoiceState=null;button.disabled=true;panel.hidden=false;panel.querySelector(".payment-method-list").hidden=true;$("#paymentSelection").hidden=true;
-    preview.textContent=(invoiceLabels[language]||invoiceLabels.en)[18];
-    try{const q=await storeData.quoteOrder({country,lines,language,expectedTotal:0,key:""});if(!q.quoteHash||!Array.isArray(q.items))throw new Error("Invalid quote");
-        if(!panel.isConnected||firebaseAccount.user!==user||countryCode!==country||language!==(document.documentElement.lang||"en")||JSON.stringify(currentInvoiceLines())!==JSON.stringify(lines))return;
-        if(BYS_SALES.isSelectedOffer()){
-            const estimate=consultantCartPricing(PRODUCTS.filter(p=>cart[p.id]>0));
-            if(q.currency!==estimate.currency||q.total!==estimate.total||q.offerDiscount!==estimate.offerDiscount){preview.textContent=localText("Black Friday offer could not be verified by the order server. Please contact support.","تعذّر تأكيد عرض Black Friday من خادم الطلبات. يرجى التواصل مع الدعم.","Black Friday-Angebot konnte nicht vom Bestellserver bestätigt werden. Bitte den Support kontaktieren.");return;}
-        }
-        invoiceState={user,country,language,lines,signature,q};preview.innerHTML=invoiceFormat(q).html;panel.querySelector(".payment-method-list").hidden=false;panel.scrollIntoView({behavior:"smooth",block:"nearest"});
-    }catch(e){preview.textContent=localText("Could not load the confirmed order. Try again.","تعذّر تحميل الفاتورة من الخادم. أعد المحاولة.","Bestellung konnte nicht geladen werden. Erneut versuchen.");}finally{button.disabled=false;}
-}
-async function confirmInvoice(button){
-    const state=invoiceState,method=button.dataset.payment;if(!state||orderSaving||!availablePaymentMethods(state.country,state.q.currency).includes(method))return;
-    if(!invoiceStillCurrent(state)){invoiceState=null;renderCart();return;}
-    if(returnedPaymentId()){checkReturnedPayment(state.user);return;}
-    document.querySelectorAll("#paymentOptions [data-payment]").forEach(b=>{const selected=b===button;b.setAttribute("aria-pressed",String(selected));b.classList.toggle("is-selected",selected);});
-    if(method!=="Whish")return selectOnlinePayment(state,method);
-    state.paymentSelectionToken=null;
-    const {user,country,language,lines,signature,q}=state;
-    if(firebaseAccount.user!==user||country!==countryCode||priceMarket!==country||language!==(document.documentElement.lang||"en")||JSON.stringify(lines)!==JSON.stringify(currentInvoiceLines())){invoiceState=null;renderCart();return;}
-    const panel=$("#paymentSelection"),f=invoiceFormat(q);panel.hidden=false;panel.innerHTML=`<button type="button" class="checkout" id="submitWhishOrder">${f.l[16]}</button><p role="status" id="whishOrderStatus"></p>`;
-    $("#submitWhishOrder").addEventListener("click",async e=>{
-        if(orderSaving||invoiceState!==state||firebaseAccount.user!==user||country!==countryCode||language!==(document.documentElement.lang||"en")||JSON.stringify(lines)!==JSON.stringify(currentInvoiceLines()))return;
-        orderSaving=true;const submit=e.currentTarget,status=$("#whishOrderStatus");submit.disabled=true;status.textContent=f.l[18];
-        try{const result=await storeData.saveOrder({country,lines,language,expectedTotal:q.total,quoteHash:q.quoteHash,key:requestKey(signature)});finishRequest(signature);
-            if(firebaseAccount.user!==user)return;
-            for(const line of lines){const remaining=(cart[line.id]||0)-line.quantity;if(remaining>0)cart[line.id]=remaining;else delete cart[line.id];}try{save("bys-cart",cart);}catch{}
-            renderCart();const receipt=$("#cartOrderReceipt"),saved=result.invoice||q,final=invoiceFormat(saved,result.id);
-            const whatsapp="https://wa.me/96181394916?text="+encodeURIComponent(final.message);
-            receipt.innerHTML=final.html+`<p>${final.l[20]} <b dir="ltr">+961 81 394 916</b> — ${escapeHtml(final.money(saved.total))}</p><button type="button" class="whish-copy" data-copy-whish="+96181394916">${localText("Copy Whish number","نسخ رقم Whish","Whish-Nummer kopieren")}</button><a class="bys-whatsapp" href="${escapeHtml(whatsapp)}" target="_blank" rel="noopener noreferrer">${final.l[15]}</a>`;
-            if(result.notificationSent===false){const warning=document.createElement("p");warning.textContent=final.l[19];receipt.append(warning);}receipt.hidden=false;receipt.scrollIntoView({behavior:"smooth",block:"start"});
-        }catch(error){status.textContent=error.status===409?localText("Prices changed. Review the invoice again.","تغيّرت الأسعار أو الحسومات. أعد معاينة الفاتورة.","Preise geändert. Bestellung erneut prüfen."):orderPaymentError(error);if(error.status===409){invoiceState=null;submit.disabled=true;}}
-        finally{orderSaving=false;if(invoiceState===state)submit.disabled=false;}
-    });
-    panel.scrollIntoView({behavior:"smooth",block:"nearest"});
-}
 function renderCart() {
-    invoiceState=null;
     const items = PRODUCTS.filter((product) => cart[product.id] > 0);
     const count = items.reduce((sum, product) => sum + cart[product.id], 0);
     $("#cartBadge").textContent = count;
@@ -980,27 +709,22 @@ function renderCart() {
                     <span>${cart[product.id]}</span><button data-qty="${escapeHtml(product.id)}" data-delta="1">+</button></div>
             </div>
         </div>`).join("") : `<p class="empty">Your shopping bag is empty.</p>`;
-    const missing=items.some(p=>priceOf(p)===null);
-    const preview=priceMarket!==countryCode || items.some(p=>quote(p).estimated);
-    if(items.length && (missing || preview)){
-        const sum=missing?"":BYS_SALES.money(consultantCartPricing(items).subtotal,currencyOf(priceMarket));
-        const label=missing?localText("Some prices are unavailable","بعض الأسعار غير متاحة","Einige Preise fehlen"):localText("Display subtotal","المجموع بعملة العرض","Anzeigesumme");
-        const action=localText("Review before payment in","مراجعة الطلب قبل الدفع بعملة","Bestellung prüfen in");
-        $("#cartSummary").innerHTML='<div><span>'+label+'</span><strong>'+escapeHtml(sum)+'</strong></div>'+
-          (!currencyOf(countryCode)?localText("Checkout unavailable for this country","الدفع غير متاح لهذا البلد","Zahlung für dieses Land nicht verfügbar"):priceMarket!==countryCode?'<button class="checkout" id="reviewMarket">'+action+' '+currencyOf(countryCode)+'</button>':'<p>'+localText("Local price required for checkout","يلزم توفر سعر البلد لإتمام الطلب","Landespreis für Zahlung erforderlich")+'</p>');
-        return;
-    }
     const pricing = consultantCartPricing(items);
     const money = amount => BYS_SALES.money(amount, pricing.currency);
-    const discountDetails = `<div class="consultant-discount-line"><span>${localText("Discount","الحسم","Rabatt")}</span><strong>−${money(pricing.discount)}</strong></div><div class="consultant-discount-line"><span>${localText("Offer discount","حسم العروضات","Angebotsrabatt")}</span><strong>−${money(pricing.offerDiscount)}</strong></div><div class="consultant-total-line"><strong>${localText("Estimated total","الصافي التقديري","Geschätzte Summe")}</strong><strong>${money(pricing.total)}</strong></div>`;
+    const discountDetails = pricing.consultant ? `
+        <div class="consultant-discount-line"><span>Consultant discounts</span><strong>−${money(pricing.discount)}</strong></div>
+        <div class="consultant-total-line"><span>Total</span><strong>${money(pricing.total)}</strong></div>` :
+        `<div class="consultant-total-line"><strong>Total</strong><strong>${money(pricing.total)}</strong></div>`;
     $("#cartSummary").innerHTML = items.length ? `<div><span>Subtotal</span><span>${money(pricing.subtotal)}</span></div>${discountDetails}
         <p class="small-note">Complete your account before checkout.</p>
-        <button class="checkout" id="checkoutButton">${localText("Review purchase order","معاينة طلب الشراء","Bestellung prüfen")}</button>
+        <button class="checkout" id="checkoutButton">Continue to payment</button>
         <div id="paymentOptions" class="payment-options" hidden>
-          <div id="invoicePreview"></div><h3>Choose payment method</h3>
+          <h3>Choose payment method</h3>
           <p class="payment-intro">Select how you would like to pay.</p>
           <div class="payment-method-list" role="group" aria-label="Payment methods">
-            ${paymentMethodsMarkup(countryCode, pricing.currency)}
+            <button class="payment-method" type="button" disabled><span class="payment-mark">VISA</span><span class="payment-label">Visa / Card<small>Temporarily unavailable</small></span><span class="payment-chevron" aria-hidden="true">🔒</span></button>
+            <button class="payment-method" data-payment="Whish" type="button" aria-pressed="false"><span class="payment-mark">W</span><span class="payment-label">Whish<small>Manual transfer</small></span><span class="payment-chevron">›</span></button>
+            <button class="payment-method" type="button" disabled><span class="payment-mark">P</span><span class="payment-label">PayPal<small>Temporarily unavailable</small></span><span class="payment-chevron" aria-hidden="true">🔒</span></button>
           </div>
           <div id="paymentSelection" class="payment-selection" role="status" aria-live="polite" hidden></div>
         </div>` : "";
@@ -1009,29 +733,14 @@ function renderCart() {
 
 // Registration details stay in the browser until the email code is confirmed.
 function normalizeNationalPhone(value, code) {
-    const raw = String(value ?? "")
-        .replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) - (d <= "٩" ? 0x660 : 0x6f0)))
-        .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
-        .trim();
-    // Allow familiar separators but do not silently discard letters or a second +.
-    if (!/^\+?[0-9\s().-]+$/.test(raw)) return "";
+    let digits = String(value || "").replace(/\D/g, "");
     const dial = (COUNTRIES.find(c => c.code === code)?.dial || "").replace(/\D/g, "");
-    if (!dial) return "";
-    const compact = raw.replace(/[\s().-]/g, "");
-    if (compact.startsWith("+") || compact.startsWith("00")) {
-        const prefix = compact.startsWith("+") ? "+" + dial : "00" + dial;
-        if (!compact.startsWith(prefix)) return "";
-        const national = compact.slice(prefix.length);
-        return /^\d+$/.test(national) && !national.startsWith("00") ? national : "";
-    }
-    return /^\d+$/.test(compact) ? compact : "";
+    const input = String(value || "").trim();
+    if (dial && input.startsWith("+") && digits.startsWith(dial)) digits = digits.slice(dial.length);
+    else if (dial && input.startsWith("00") && digits.startsWith("00" + dial)) digits = digits.slice(dial.length + 2);
+    return digits;
 }
-function nationalSignificantPhone(number, country) {
-    // Italy and Vatican landline numbers retain the leading zero internationally.
-    return ["IT", "VA"].includes(country) ? number : number.replace(/^0/, "");
-}
-
-const PHONE_HINTS = {LB:"03 123 456 or 81 123 456", SY:"9XXXXXXXX", JO:"7XXXXXXXX", KW:"5XXXXXXX", EG:"1XXXXXXXXX", DE:"15XXXXXXXXX"};
+const PHONE_HINTS = {LB:"03 123 456 or 71 123 456", SY:"9XXXXXXXX", JO:"7XXXXXXXX", KW:"5XXXXXXX", EG:"1XXXXXXXXX"};
 let firebaseAccount;
 let accountReady = false;
 let signedInProfile = {};
@@ -1044,7 +753,7 @@ let quickSaveBusy = false;
 let profileLoaded = false;
 let socialIntent = null;
 function readSocialIntent() {
-    try { const value = JSON.parse(sessionStorage.getItem("bys-social-intent") || "null"); return value && (!value.provider || value.provider === "google") && value.expires > Date.now() ? value : null; } catch { return null; }
+    try { const value = JSON.parse(sessionStorage.getItem("bys-social-intent") || "null"); return value && value.expires > Date.now() ? value : null; } catch { return null; }
 }
 function storeSocialIntent(value) {
     socialIntent = value;
@@ -1057,8 +766,7 @@ let addressVerificationBusy = false;
 const isVerifiedUser = user => Boolean(user?.emailVerified || user?.phoneNumber);
 function internationalPhone(phone, country) {
     const dial = COUNTRIES.find(c => c.code === country)?.dial || "";
-    const national = normalizeNationalPhone(phone, country);
-    return dial && national ? dial + nationalSignificantPhone(national, country) : "";
+    return dial + normalizeNationalPhone(phone, country).replace(/^0+/, "");
 }
 let passwordSignInPending = false;
 let registrationNoticePending = false;
@@ -1069,104 +777,36 @@ const profileForm = $("#customerProfileForm");
 const registrationChoices = $("#registrationChoices");
 const registrationRoles = { customer: "Customer", consultant: "Consultant", merchant: "Wholesale" };
 const consultantNoticeRoles = new Map([
-    ["executive-director", "Executive Director"],
-    ["zone-manager", "Zone Manager"],
-    ["sales-manager", "Sales Manager"],
-    ["sales-coordinator", "Sales Coordinator"],
+    ["consultant", "Consultant"],
     ["team-leader", "Team Leader"],
-    ["consultant", "Consultant"]
+    ["zone-manager", "Zone Manager"],
+    ["sales-coordinator", "Sales Coordinator"],
+    ["sales-manager", "Sales Manager"]
 ]);
 
-const CONSULTANT_PREFIXES = { "consultant": "S", "team-leader": "ST", "zone-manager": "STZ", "sales-coordinator": "SC", "sales-manager": "SM", "executive-director": "ED" };
+const CONSULTANT_PREFIXES = { "consultant": "S", "team-leader": "ST", "zone-manager": "STZ", "sales-coordinator": "SC", "sales-manager": "SM" };
 function consultantCodeFor(type, serial, country) {
     const prefix = CONSULTANT_PREFIXES[type];
     return prefix && /^[0-9]{6}$/.test(serial) && serial !== "000000" && /^[A-Z]{2}$/.test(country)
         ? prefix + serial + country : "";
 }
-// The next sequence is only a preview. The verified Firestore transaction
-// remains the sole allocator and ignores any code supplied by the browser.
-const consultantPreviewCache = new Map();
-const consultantPreviewPending = new Map();
-function applyConsultantCodePreview(type, numberEl, previewEl, isCurrent) {
-    if (!type || !CONSULTANT_PREFIXES[type]) {
-        numberEl.value = "";
-        previewEl.textContent = "Select your consultant type to view the next number.";
-        return;
-    }
-    const country = countryCode;
-    const cached = consultantPreviewCache.get(type);
-    if (cached && cached.until > Date.now()) {
-        numberEl.value = String(cached.number);
-        previewEl.textContent = "Expected code (confirmed after verification):";
-        const code = document.createElement("span");
-        code.dir = "ltr";
-        code.textContent = " " + consultantCodeFor(type, numberEl.value, country);
-        previewEl.append(code);
-        return;
-    }
-    numberEl.value = "";
-    previewEl.textContent = "Loading the next automatic number…";
-    if (!consultantPreviewPending.has(type)) {
-        const request = fetchConsultantNumber(type).finally(() => consultantPreviewPending.delete(type));
-        consultantPreviewPending.set(type, request);
-    }
-    consultantPreviewPending.get(type).then(number => {
-        if (!isCurrent() || countryCode !== country) return;
-        if (number === null) {
-            numberEl.value = "";
-            previewEl.textContent = "Number will be assigned automatically after verification.";
-            return;
-        }
-        // Reuse the cache to render the preview; no second network request.
-        applyConsultantCodePreview(type, numberEl, previewEl, isCurrent);
-    });
-}
-async function fetchConsultantNumber(type) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
-    try {
-        const response = await fetch("https://almstafid.com/bysauthapi/registration-code-preview", {
-            method: "POST", headers: {"Content-Type":"application/json"},
-            body: JSON.stringify({kind:type}), signal: controller.signal, cache:"no-store"
-        });
-        if (!response.ok) return null;
-        const {number} = await response.json();
-        if (!Number.isInteger(number) || number < 100000 || number > 999999) return null;
-        consultantPreviewCache.set(type,{number,until:Date.now()+15000});
-        return number;
-    } catch { return null; }
-    finally { clearTimeout(timer); }
-}
 function syncConsultantCode() {
     const type = profileForm.elements.consultantType.value;
     const number = $("#consultantNumber");
-    const note = $("#consultantCodePreview");
-    if (profileForm.elements.role.value !== "consultant") {
-        number.value = "";
-        note.textContent = "";
-        profileForm.elements.consultantCode.value = "";
-        return;
-    }
+    number.value = number.value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/[^0-9]/g, "").slice(0,6);
     $("#consultantPrefix").value = CONSULTANT_PREFIXES[type] || "";
-    showProfileCountry();
-    const saved = signedInProfile?.role === "consultant" && signedInProfile.consultantType === type && signedInProfile.country === countryCode
-        ? signedInProfile.consultantCode || "" : "";
-    const match = saved.match(/^[A-Z]+([0-9]{6})[A-Z]{2}$/);
-    number.readOnly = true;
-    number.setCustomValidity("");
-    profileForm.elements.consultantCode.value = saved;
-    if (match && consultantCodeFor(type, match[1], countryCode) === saved) {
-        number.value = match[1];
-        note.textContent = saved;
-        return;
-    }
-    applyConsultantCodePreview(type, number, note, () =>
-        profileForm.elements.role.value === "consultant" &&
-        profileForm.elements.consultantType.value === type &&
-        !signedInProfile?.consultantCode);
+    $("#consultantCountry").value = countryCode;
+    const code = consultantCodeFor(type, number.value, countryCode);
+    profileForm.elements.consultantCode.value = code;
+    number.setCustomValidity(number.value && !code ? "Enter six digits from 000001 to 999999." : "");
+    $("#consultantCodePreview").textContent = code || "";
 }
 profileForm.elements.consultantType.addEventListener("change", syncConsultantCode);
+$("#consultantNumber").addEventListener("input", syncConsultantCode);
 function restoreConsultantCode(profile) {
+    const code = profile?.consultantCode || "";
+    const match = code.match(/^[A-Z]+([0-9]{6})[A-Z]{2}$/);
+    $("#consultantNumber").value = match?.[1] || "";
     syncConsultantCode();
 }
 
@@ -1178,18 +818,21 @@ function setEntryStage(stage) {
 function updateQuickCode() {
     const type = $("#quickType").value;
     const n = $("#quickNumber");
-    n.readOnly = true;
+    n.value = n.value.replace(/[٠-٩۰-۹]/g, d=>String(d.charCodeAt(0)&15)).replace(/[^0-9]/g,"").slice(0,6);
     $("#quickPrefix").value = CONSULTANT_PREFIXES[type] || "";
-    showProfileCountry();
-    applyConsultantCodePreview(type, n, $("#quickPreview"), () => $("#quickType").value === type && entryStage === "methods");
+    $("#quickCountry").value = countryCode;
+    const code = consultantCodeFor(type,n.value,countryCode);
+    $("#quickPreview").textContent = code;
+    return code;
 }
 $("#quickType").addEventListener("change",updateQuickCode);
+$("#quickNumber").addEventListener("input",updateQuickCode);
 function chooseQuickRole(role) {
     if (!registrationRoles[role]) return;
     quickRole = role;
     $("#quickRoleTitle").textContent = registrationRoles[role] + " registration";
     $("#quickConsultantFields").hidden = role !== "consultant";
-    $("#quickType").value = "consultant";
+    $("#quickType").value = "";
     $("#quickNumber").value = "";
     updateQuickCode();
     setEntryStage("methods");
@@ -1197,11 +840,11 @@ function chooseQuickRole(role) {
 function selectRegistrationRole(role) {
     profileForm.elements.role.value = role;
     $("#registrationTitle").textContent = entryStage === "checkout" ? "Delivery details" : role ? registrationRoles[role] + " registration" : "";
-    $("#registrationNameLabel").textContent = "Full Name *";
+    $("#registrationNameLabel").textContent = role === "merchant" ? "Contact Person *" : "Full Name *";
     for (const fields of profileForm.querySelectorAll("[data-profile-role]")) {
         fields.disabled = fields.hidden = fields.dataset.profileRole !== role;
     }
-    const quickCheckout = false;
+    const quickCheckout = entryStage === "checkout" && signedInProfile.registrationMode === "quick";
     for (const name of ["specialization","experienceYears","previousCompany","responsiblePersonCode","consultantType","occupation","businessName","businessType"]) {
         const field = profileForm.elements[name];
         // Fieldset handles inactive roles; only hide non-delivery fields for quick checkout.
@@ -1209,22 +852,17 @@ function selectRegistrationRole(role) {
         field.closest("label").hidden = quickCheckout;
     }
     $("#consultantCodeFields").hidden = quickCheckout;
-    const typeField = profileForm.elements.consultantType;
-    // Every consultant type is available at registration; existing profiles keep their assigned type and code.
-    const savedType = role === "consultant" && signedInProfile?.role === "consultant" ? signedInProfile.consultantType : "";
-    typeField.value = consultantNoticeRoles.has(savedType) ? savedType : "consultant";
-    typeField.disabled = !!savedType;
-    $("#consultantNumber").disabled = false;
+    $("#consultantNumber").disabled = quickCheckout;
     profileForm.elements.consultantCode.disabled = quickCheckout;
-    $("#consultantDeliveryAddress").hidden = role !== "consultant";
-    profileForm.elements.shippingAddress.disabled = role !== "consultant";
-    profileForm.elements.shippingAddress.required = role === "consultant";
+    $("#consultantDeliveryAddress").hidden = !quickCheckout || role !== "consultant";
+    profileForm.elements.shippingAddress.disabled = !quickCheckout || role !== "consultant";
+    profileForm.elements.shippingAddress.required = quickCheckout && role === "consultant";
     syncConsultantCode();
     refreshAccountPresentation(firebaseAccount?.user);
 }
 registrationChoices.addEventListener("click", event => {
     const role = event.target.closest("[data-register-role]")?.dataset.registerRole;
-    if (role) { quickRole = role; setEntryStage("manual"); selectRegistrationRole(role); fillCustomerProfile(); updateAccountControls(firebaseAccount?.user); }
+    if (role) chooseQuickRole(role);
 });
 $("#chooseLogin").addEventListener("click",()=>setEntryStage("login"));
 $("#chooseCreate").addEventListener("click",()=>setEntryStage("choose"));
@@ -1237,6 +875,7 @@ $("#manualRegistration").addEventListener("click",()=>{
     selectRegistrationRole(quickRole);
     if (quickRole === "consultant") {
         profileForm.elements.consultantType.value = $("#quickType").value;
+        $("#consultantNumber").value = $("#quickNumber").value;
         syncConsultantCode();
     }
     refreshAccountPresentation(firebaseAccount?.user);
@@ -1287,12 +926,7 @@ function updateVerificationTime() {
 }
 document.addEventListener("visibilitychange", updateVerificationTime);
 
-function codeFields(visible){
-    for(const el of document.querySelectorAll('#verificationCode,#checkVerification,label[for="verificationCode"]')) el.hidden=!visible;
-}
 async function sendVerification(attempt) {
-    codeFields(true);
-    setVerificationPurpose(attempt.login);
     const button = $("#resendVerification");
     button.disabled = true;
     $("#closeVerification").disabled = true;
@@ -1302,7 +936,6 @@ async function sendVerification(attempt) {
     try {
         const result = await firebaseAccount.sendVerification(attempt.email, attempt.challengeId, attempt.login === true);
         if (pendingRegistration !== attempt) return;
-        if(!result?.challengeId || !Number.isFinite(Date.parse(result.expiresAt))) throw Object.assign(new Error("Invalid API response"),{status:502});
         if (result.existingAccount === true && !attempt.login) {
             attempt.login = attempt.existingAccount = true;
             $("#useNativeEmailLink").hidden = true;
@@ -1328,16 +961,10 @@ async function sendVerification(attempt) {
         $("#verificationStatus").textContent = attempt.existingAccount
             ? "This email is already registered. We sent a code to sign in to your existing account."
             : status;
-        attempt.sent=true;
         $("#verificationCode").focus();
     } catch (failure) {
         if (pendingRegistration === attempt) {
-            if(!attempt.sent) codeFields(false);
-            $("#verificationInstructions").textContent=attempt.login
-              ? localText("Cancel and sign in with your password, or retry.","ألغِ العملية وسجّل الدخول بكلمة المرور أو أعد المحاولة.","Abbrechen und mit Passwort anmelden oder erneut versuchen.")
-              : localText("Try the verification link below or resend the code.","اختر رابط التحقق أدناه أو أعد إرسال الرمز.","Bestätigungslink unten verwenden oder Code erneut senden.");
-            $("#verificationStatus").textContent=localText("Code delivery could not be confirmed.","تعذّر تأكيد إرسال الرمز.","Codeversand nicht bestätigt.");
-            if(!attempt.login && attempt.password) $("#useNativeEmailLink").focus();
+            $("#verificationStatus").textContent = "Could not send the code. Check your email address or try again in one minute.";
             const diagnostic = $("#verificationDiagnostic");
             diagnostic.textContent = Number.isInteger(failure.status) ? "SEND " + failure.status : (/^auth\/[a-z0-9-]+$/.test(failure.code || "") ? failure.code : "SEND CONNECTION");
             diagnostic.hidden = false;
@@ -1425,11 +1052,10 @@ $("#checkVerification").addEventListener("click", async event => {
                 for (const [field, value] of Object.entries(profile)) {
                     const input = profileForm.elements.namedItem(field);
                     if (input && !input.readOnly) input.value = value;
-                    if (field === "address" && profile.role === "consultant") profileForm.elements.shippingAddress.value = value;
                 }
                 restoreConsultantCode(profile);
-                accountStatus.textContent = failure.message === "Code already reserved; contact administrator."
-                    ? "Code already reserved. Please contact the administrator."
+                accountStatus.textContent = failure.message === "Consultant code already in use"
+                    ? "This consultant code is already in use. Enter another code."
                     : "Email verified. Your profile was not saved; press Save profile to try again.";
             }
         } else {
@@ -1473,19 +1099,13 @@ $("#checkVerification").addEventListener("click", async event => {
 });
 
 function refreshAccountPresentation(user) {
-    showProfileCountry();
-    $("#directLink").hidden=Boolean(user || pendingRegistration);
     const active = Boolean(isVerifiedUser(user) && (signedInProfile.role || canEditCatalog));
     const incomplete = isVerifiedUser(user) && active && !profileIsComplete(signedInProfile);
     const checkout = entryStage === "checkout" && !!user && !!signedInProfile.role;
     const verify = !!user && !isVerifiedUser(user);
     $("#activeProfile").hidden = !active || checkout;
-    const visibleCode = signedInProfile.accountCode || signedInProfile.consultantCode || "";
-    $("#accountCodeReadOnly").hidden = !visibleCode;
-    $("#accountCodeReadOnlyValue").textContent = visibleCode;
-    $("#activeProfileCode").textContent = [user?.email].filter(Boolean).join(" · ");
-    $("#showShippingProfile").hidden = !active || canEditCatalog;
-    $("#showShippingProfile").textContent = incomplete ? "Complete delivery details" : "Edit profile";
+    $("#activeProfileCode").textContent = [user?.email, signedInProfile.consultantCode].filter(Boolean).join(" · ");
+    $("#showShippingProfile").hidden = !incomplete || canEditCatalog;
     $("#openDeleteAccount").hidden = !user || !$("#deleteAccountForm [name=confirmation]");
     $(".settings-login span").textContent = user ? "My Account" : "Create account";
     $("#accountEntry").hidden = active && !checkout;
@@ -1497,12 +1117,13 @@ function refreshAccountPresentation(user) {
     $("#confirmQuickProfile").hidden = !user || verify;
     $("#manualRegistration").hidden = !!user || quickRole === "consultant" || quickRole === "merchant";
     $("#socialSignIn").hidden = !!user || !!pendingRegistration || !["login","methods"].includes(entryStage);
-    $("#registrationGoogleOption").hidden = !!user || !!pendingRegistration || entryStage !== "manual" || active;
-    for (const button of document.querySelectorAll("[data-registration-provider]")) button.disabled = socialSignInPending || quickSaveBusy;
     $("#addressVerificationPanel").hidden = !verify;
     $("#signOutIncomplete").hidden = !user || active;
     $("#toggleEmailSignIn").hidden = true;
     $("#registrationNote").hidden = true;
+    $("#externalBrowserNotice").hidden = $("#socialSignIn").hidden || !isEmbeddedAuthBrowser();
+    $("#openStoreBrowser").hidden = $("#externalBrowserNotice").hidden;
+    $("#openStoreBrowser").href = location.origin + location.pathname;
     $("#accountEntryTitle").textContent = verify ? "Verify your email address" : checkout ? "Delivery details" : entryStage === "choose" || entryStage === "methods" || entryStage === "manual" ? "Account registration" : entryStage === "login" ? "Sign in" : "My Account";
     profileForm.hidden = verify || !["manual","checkout"].includes(entryStage) || (active && !checkout);
     accountStatus.hidden = active && !checkout;
@@ -1511,7 +1132,6 @@ function nativeSocialAvailable() {
     return /BYSNativeAuth\/1/.test(navigator.userAgent) || typeof window.BysSocialAuth?.postMessage === "function";
 }
 function nativeSocialRequest(provider) {
-    if (provider !== "google") return Promise.reject(new Error("Unsupported provider"));
     return new Promise((resolve, reject) => {
         const request = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
         const timer = setTimeout(() => { delete window.bysNativeAuthResult; reject(new Error("Sign-in timed out")); }, 180000);
@@ -1554,7 +1174,7 @@ function setVerificationPurpose(login) {
     $("#checkVerification").textContent = login ? "Confirm code and sign in" : "Confirm code and save profile";
 }
 
-function beginVerification(attempt,direct=false) {
+function beginVerification(attempt) {
     pendingRegistration = {
         ...attempt,
         deadline: Date.now() + VERIFICATION_WINDOW_MS,
@@ -1567,13 +1187,6 @@ function beginVerification(attempt,direct=false) {
     clearInterval(verificationTimer);
     verificationTimer = setInterval(updateVerificationTime, 250);
     updateVerificationTime();
-    if(direct){
-        codeFields(false);
-        $("#verificationInstructions").textContent="";
-        $("#verificationDiagnostic").hidden=true;
-        $("#verificationStatus").textContent=localText("Sending link…","جارٍ إرسال الرابط…","Link wird gesendet…");
-        return useAddressLink();
-    }
     return sendVerification(pendingRegistration);
 }
 
@@ -1620,9 +1233,9 @@ function socialError(error) {
 }
 function selectedQuickDraft() {
     if (!registrationRoles[quickRole]) return null;
-    const type = $("#quickType").value;
-    if (quickRole === "consultant" && !consultantNoticeRoles.has(type)) { accountStatus.textContent = "Type: select your consultant type."; return null; }
-    return { role: quickRole, country: countryCode, ...(quickRole === "consultant" ? { consultantType: type } : {}), expires: Date.now()+15*60*1000 };
+    const code = quickRole === "consultant" ? updateQuickCode() : "";
+    if (quickRole === "consultant" && !code) { accountStatus.textContent = "Enter six digits from 000001 to 999999."; return null; }
+    return { role: quickRole, country: countryCode, ...(quickRole === "consultant" ? { consultantType: $("#quickType").value, consultantCode: code } : {}), expires: Date.now()+15*60*1000 };
 }
 function quickProfileFor(user, draft) {
     const base = {role:draft.role,registrationMode:"quick",fullName:(user.displayName || "").trim().slice(0,100),email:user.email,phone:"",country:draft.country,governorate:""};
@@ -1631,159 +1244,36 @@ function quickProfileFor(user, draft) {
     return {...base,consultantType:draft.consultantType,consultantCode:draft.consultantCode,specialization:"",experienceYears:"",previousCompany:"",responsiblePersonCode:"",address:""};
 }
 async function finishQuickRegistration(user, draft) {
-    if (draft?.profile) return finishSocialRegistration(user, draft);
     if (quickSaveBusy || !user?.emailVerified || !draft || !registrationRoles[draft.role]) return;
-    quickRole = draft.role;
-    storeSocialIntent(null);
-    setEntryStage("manual");
-    selectRegistrationRole(draft.role);
-    fillCustomerProfile();
-    if (draft.consultantType) profileForm.elements.consultantType.value = draft.consultantType;
-    syncConsultantCode();
-    accountStatus.textContent = "Complete your profile before registration.";
-
-}
-function restoreSocialProfile(profile) {
-    if (!profile || profile.country !== countryCode) return;
-    entryStage = "manual";
-    quickRole = profile.role;
-    selectRegistrationRole(profile.role);
-    for (const [field, value] of Object.entries(profile)) {
-        const input = profileForm.elements.namedItem(field);
-        if (input && !input.readOnly && !input.disabled) input.value = value;
-    }
-    if (profile.role === "consultant") profileForm.elements.shippingAddress.value = profile.address || "";
-    if (!firebaseAccount?.user || String(firebaseAccount.user.email || "").toLowerCase() === String(profile.email || "").toLowerCase())
-        profileForm.elements.email.value = profile.email || "";
-    restoreConsultantCode(profile);
-    updateAccountControls(firebaseAccount?.user);
-}
-async function finishSocialRegistration(user, draft) {
-    if (quickSaveBusy || !user || !draft?.profile) return;
+    if (draft.role === "consultant" && consultantCodeFor(draft.consultantType, draft.consultantCode?.slice(-8,-2), draft.country) !== draft.consultantCode) throw new Error("Invalid consultant code");
     quickSaveBusy = true;
-    const profile = draft.profile;
-    const provider = draft.provider || "google";
-    if (provider !== "google") { quickSaveBusy = false; storeSocialIntent(null); return; }
-    const providerId = "google.com";
     try {
-        if (String(user.email || "").toLowerCase() !== profile.email.toLowerCase() || !user.providerData?.some(p => p.providerId === providerId)) {
-            storeSocialIntent(null);
-            await firebaseAccount.signOut();
-            restoreSocialProfile(profile);
-            $("#profileError").textContent = "Choose the Google account matching your registration email.";
-            $("#profileError").hidden = false;
-            return;
-        }
-        if (draft.expires <= Date.now()) {
-            storeSocialIntent(null);
-            restoreSocialProfile(profile);
-            accountStatus.textContent = "Complete your profile before registration.";
-            return;
-        }
-        if (!user.emailVerified) {
-            // A social provider does not always attest email ownership.
-            // Preserve the registration draft until Firebase verifies the email.
-            updateAccountControls(user);
-            accountStatus.textContent = "Verify your email address before completing your profile.";
-            return;
-        }
-        if (profile.country !== countryCode || !profileIsComplete(profile)) {
-            storeSocialIntent(null);
-            restoreSocialProfile(profile);
-            accountStatus.textContent = "Complete your profile before registration.";
-            return;
-        }
         const existing = await firebaseAccount.read(user);
-        if (existing.role) {
-            signedInProfile = existing;
-            storeSocialIntent(null);
-            setEntryStage("menu");
-            showToast("Signed in. Your existing account was not changed.");
-            return;
-        }
+        if (firebaseAccount.user !== user) return;
+        if (existing.role) { signedInProfile = existing; storeSocialIntent(null); setEntryStage("menu"); return; }
         registrationNoticePending = true;
-        await saveVerifiedProfile(user, profile, true);
+        await saveVerifiedProfile(user,quickProfileFor(user,draft));
         storeSocialIntent(null);
-        setEntryStage("menu");
-        showToast("Google registration confirmed.");
-    } catch (failure) {
-        storeSocialIntent(null);
-        restoreSocialProfile(profile);
-        $("#profileError").textContent = failure.message === "Profile already exists" ? "This email already has an account. Sign in using your original method." : "Your profile could not be saved. Please try again.";
-        $("#profileError").hidden = false;
-    } finally {
-        quickSaveBusy = false;
-        refreshAccountPresentation(firebaseAccount?.user);
-    }
-}
-
-function offerBrowser(provider){
-    const providerName="Google";
-    $("#browserProvider").textContent=providerName;
-    $("#browserMessage").textContent=localText("Open this link in Chrome or Safari and choose "+providerName+". Re-enter your details there. You stay signed in only in the browser.","افتح الرابط في Chrome أو Safari واختر "+providerName+" ثم أدخل بياناتك هناك. تبقى جلسة الدخول في المتصفح فقط. للتسجيل داخل التطبيق استخدم رابط البريد.","Link in Chrome oder Safari öffnen und "+providerName+" wählen. Daten dort erneut eingeben. Die Anmeldung gilt nur im Browser.");
-    const url=new URL(location.pathname,location.origin);
-    url.searchParams.set("account","1");
-    url.searchParams.set("region",countryCode);
-    const open=$("#browserOpen");
-    open.href=url.href;
-    open.textContent=localText("Open website","فتح الموقع","Website öffnen");
-    $("#browserURL").value=url.href;
-    const copy=$("#browserCopy");
-    copy.textContent=localText("Copy link","نسخ الرابط","Link kopieren");
-    copy.onclick=async()=>{
-        try{await navigator.clipboard.writeText(url.href);copy.textContent="✓"}
-        catch{$("#browserURL").select();if(document.execCommand("copy")) copy.textContent="✓"}
-    };
-    $("#browserHelp").showModal();
-}
-const registrationSocialButtons = [...document.querySelectorAll("[data-registration-provider]")];
-for (const registrationButton of registrationSocialButtons) registrationButton.addEventListener("click", async event => {
-    if (firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending || quickSaveBusy) return;
-    const button = event.currentTarget;
-    const provider = button.dataset.registrationProvider;
-    if (provider !== "google") return;
-    if(isEmbeddedAuthBrowser()) return offerBrowser(provider);
-    // A social provider authenticates the user; no registration password is needed.
-    const {profile,password} = readRegistrationProfile(profileForm);
-    if (!validateRegistrationForm(profileForm, profile, password, true)) return;
-    if (!accountReady || !firebaseAccount) {
-        $("#profileError").textContent = "Could not connect to Firebase. Check your connection and reload.";
-        $("#profileError").hidden = false;
-        return;
-    }
-    const draft = {profile, provider, role:profile.role, country:profile.country, expires:Date.now()+15*60*1000};
-    storeSocialIntent(draft);
-    socialSignInPending = true;
-    registrationSocialButtons.forEach(btn => btn.disabled = true);
-    profileForm.querySelector("button[type=submit]").disabled = true;
-    $("#profileError").hidden = true;
-    accountStatus.textContent = "Signing in…";
-    try {
-        const result = nativeSocialAvailable()
-            ? await firebaseAccount.signInNative(provider, await nativeSocialRequest(provider))
-            : await firebaseAccount.signInSocial(provider);
-        if (result?.user) await finishSocialRegistration(result.user,draft);
+        if (entryStage !== "checkout") setEntryStage("menu");
     } catch (error) {
         storeSocialIntent(null);
-        restoreSocialProfile(profile);
-        $("#profileError").textContent = socialError(error);
-        $("#profileError").hidden = false;
-    } finally {
-        socialSignInPending = false;
-        registrationSocialButtons.forEach(btn => btn.disabled = false);
-        profileForm.querySelector("button[type=submit]").disabled = false;
-    }
-});
+        chooseQuickRole(draft.role);
+        $("#quickType").value = draft.consultantType || "";
+        $("#quickNumber").value = draft.consultantCode?.slice(-8,-2) || "";
+        updateQuickCode();
+        accountStatus.textContent = error.message === "Consultant code already in use" ? "This consultant code is already in use. Enter another code." : "Your profile could not be saved. Please try again.";
+    } finally { quickSaveBusy = false; }
+}
 $("#confirmQuickProfile").addEventListener("click",()=>{
     const draft = selectedQuickDraft();
     if(draft && firebaseAccount?.user?.emailVerified) finishQuickRegistration(firebaseAccount.user,draft);
 });
 const socialButtons = [...document.querySelectorAll("[data-social-provider]")];
 for (const button of socialButtons) button.addEventListener("click", async () => {
-    if (button.dataset.socialProvider !== "google") return;
     if (!accountReady || firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending) return;
     if (isEmbeddedAuthBrowser()) {
-        offerBrowser(button.dataset.socialProvider);
+        accountStatus.textContent = "For Google and Facebook, open this store in Chrome or Safari. Sign in there or use email in this app.";
+        $("#externalBrowserNotice").hidden = $("#openStoreBrowser").hidden = false;
         return;
     }
     const draft = entryStage === "methods" ? selectedQuickDraft() : null;
@@ -1813,6 +1303,7 @@ for (const button of socialButtons) button.addEventListener("click", async () =>
     } catch (error) {
         storeSocialIntent(null);
         accountStatus.textContent = socialError(error) + (error?.code ? " ("+error.code+")" : "");
+        $("#openStoreBrowser").hidden = nativeSocialAvailable();
     } finally {
         socialSignInPending = false;
         socialButtons.forEach(btn => btn.disabled = false);
@@ -1845,11 +1336,10 @@ $("#sendAddressLink").addEventListener("click", async event => {
     finally { addressVerificationBusy = false; $("#sendAddressLink").disabled = false; }
 });
 let nativeRegistrationDraft = null;
-$("#useNativeEmailLink").addEventListener("click",useAddressLink);
-async function useAddressLink(){
+$("#useNativeEmailLink").addEventListener("click", async event => {
     const attempt = pendingRegistration;
     if (!attempt || attempt.login || !attempt.password || $("#resendVerification").disabled || $("#checkVerification").disabled) return;
-    const button = $("#useNativeEmailLink");
+    const button = event.currentTarget;
     clearInterval(verificationTimer);
     button.disabled = $("#resendVerification").disabled = $("#checkVerification").disabled = $("#closeVerification").disabled = true;
     try {
@@ -1867,7 +1357,7 @@ async function useAddressLink(){
     } finally {
         button.disabled = $("#resendVerification").disabled = $("#checkVerification").disabled = $("#closeVerification").disabled = false;
     }
-}
+});
 $("#checkAddressLink").addEventListener("click", async event => {
     const user = firebaseAccount?.user;
     if (!user || addressVerificationBusy) return;
@@ -1890,11 +1380,9 @@ $("#checkAddressLink").addEventListener("click", async event => {
             for (const [field, value] of Object.entries(draft)) {
                 const input = profileForm.elements.namedItem(field);
                 if (input && !input.readOnly) input.value = value;
-                    if (field === "address" && draft.role === "consultant") profileForm.elements.shippingAddress.value = value;
             }
             restoreConsultantCode(draft);
             registrationNoticePending = true;
-            updateAccountControls(user);
         } else if (!signedInProfile.role) setEntryStage("choose");
         else setEntryStage("menu");
         accountStatus.textContent = "Email verified.";
@@ -2023,11 +1511,6 @@ if (typeof ResizeObserver !== "undefined") {
     }).observe(announcementTrack);
 }
 document.addEventListener("bys-language-change", () => {
-    const market = COUNTRIES.find(c => c.code === countryCode);
-    $("#changeCountry").textContent = countryHeader(market);
-    updateWelcomeCountry($("#welcomeCountry").value || countryCode);
-    showProfileCountry();
-    if (countryPicker.open) renderCountryResults();
     renderAll();
     if (currentView === "product" && currentProductId) showProduct(currentProductId);
 });
@@ -2068,15 +1551,13 @@ document.addEventListener("click", event => {
     if (edit) openDirectProductEditor(edit.dataset.adminEdit);
 });
 
-let stopProfileWatch;
-async function connectAccount(retryCount=0) {
+async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=blackfriday22"+(retryCount?"&retry="+retryCount:"")));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=native-auth1"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        storeData.watchPricing((discount,offer)=>{try{BYS_SALES.setPolicies(discount,offer);lastOfferRate=BYS_SALES.activeOffer();renderHome();renderProducts();renderFavorites();if(currentView==="cart"&&!orderSaving)renderCart();}catch(e){console.warn("Invalid pricing policy",e);}},()=>{});
-        if (!applicationPreview) import("./admin.js?v=blackfriday22").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=native-auth1").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -2093,7 +1574,6 @@ async function connectAccount(retryCount=0) {
             });
         }).catch(error => console.error("Could not load the BYS administration module", error));
         firebaseAccount.observe(async user => {
-            stopProfileWatch?.();
             const emptyProfile = {};
             signedInProfile = emptyProfile;
             profileLoaded = false;
@@ -2110,12 +1590,6 @@ async function connectAccount(retryCount=0) {
                 const profile = await firebaseAccount.read(user);
                 if (firebaseAccount.user !== user || signedInProfile !== emptyProfile) return;
                 signedInProfile = profile;
-                stopProfileWatch = firebaseAccount.watchProfile(user, updated => {
-                    if (firebaseAccount.user !== user || !updated?.role) return;
-                    signedInProfile = updated;
-                    refreshAccountPresentation(user);
-                    if (currentView === "cart" && !orderSaving) renderCart();
-                });
                 profileLoaded = true;
                 if (profile.role) {
                     storeSocialIntent(null);
@@ -2127,18 +1601,13 @@ async function connectAccount(retryCount=0) {
                 }
                 refreshAccountPresentation(user);
                 if (currentView === "cart") renderCart();
-                if (!pendingRegistration && !socialSignInPending && !socialIntent?.profile && entryStage === "manual") fillCustomerProfile();
+                if (!pendingRegistration && entryStage === "manual") fillCustomerProfile();
                 if (returnToCheckoutAfterProfile && profile.role && !profileIsComplete(profile)) openShippingProfile();
-                if(returnedPaymentId())checkReturnedPayment(user);
             } catch {
                 if (firebaseAccount.user === user) accountStatus.textContent = "Signed in. Your profile could not be loaded.";
             }
         });
     } catch (error) {
-        if(!firebaseAccount && retryCount<2){
-            setTimeout(()=>connectAccount(retryCount+1),1200*(retryCount+1));
-            return;
-        }
         console.error("Firebase account initialization failed:", error);
         document.dispatchEvent(new Event("bys-account-ready"));
         accountStatus.textContent = "Could not connect to Firebase. Check your connection and reload.";
@@ -2150,120 +1619,40 @@ async function connectAccount(retryCount=0) {
 // Remember when the account form was opened from checkout.
 let returnToCheckoutAfterProfile = false;
 function getCustomerProfile() { return signedInProfile; }
-// Shared rules for the form, checkout and verified profile checks.
-function profileIssues(profile) {
-    const issues = [];
-    const add = (field, message) => issues.push({field, message});
-    const length = field => String(profile[field] ?? "").trim().length;
-    if (!["customer","consultant","merchant"].includes(profile.role)) add("role", "Select an account type.");
-    if (length("fullName") < 3) add("fullName", "Full name: enter at least 3 characters.");
-    if (!isValidPhone(profile.phone, countryCode)) add("phone", "Phone number: enter a valid number for the selected country.");
-    if (!length("governorate")) add("governorate", "Governorate / State: this field is required.");
-    if (profile.country !== countryCode) add("profileCountryName", "Country: select the correct country.");
-    if (profile.role === "customer") {
-        if (length("address") < 8) add("address", "Address: enter at least 8 characters, including your area and street.");
-        if (!length("occupation")) add("occupation", "Field of work: this field is required.");
-    }
-    if (profile.role === "consultant") {
-        if (length("address") < 8) add("shippingAddress", "Address: enter at least 8 characters, including your area and street.");
-        if (!length("specialization")) add("specialization", "Specialization: this field is required.");
-        if (!/^(?:[0-9]{1,2}|100)$/.test(profile.experienceYears)) add("experienceYears", "Years of experience: enter a whole number from 0 to 100.");
-        if (!length("previousCompany")) add("previousCompany", "Previous company: enter a name or None.");
-        if (!length("responsiblePersonCode")) add("responsiblePersonCode", "Responsible person code: this field is required.");
-        if (!consultantNoticeRoles.has(profile.consultantType)) add("consultantType", "Type: select your consultant type.");
-        else if (profile.consultantCode && consultantCodeFor(profile.consultantType, profile.consultantCode.slice(-8,-2), profile.country) !== profile.consultantCode) add("consultantType", "Consultant code: invalid code. Select your type again.");
-    }
-    if (profile.role === "merchant") {
-        if (!length("businessName")) add("businessName", "Business name: this field is required.");
-        if (length("businessAddress") < 8) add("businessAddress", "Address: enter at least 8 characters, including your area and street.");
-        if (!length("businessType")) add("businessType", "Field of work: this field is required.");
-    }
-    if (profile.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(profile.email).trim())) add("email", "Email: enter a valid email address.");
-    return issues;
-}
 function profileIsComplete(profile = getCustomerProfile()) {
-    return profileIssues(profile).length === 0;
-}
-function clearRegistrationErrors(form) {
-    form.querySelectorAll(".registration-field-error").forEach(el => el.remove());
-    for (const el of form.querySelectorAll("[data-registration-invalid]")) {
-        el.removeAttribute("data-registration-invalid");
-        el.removeAttribute("aria-invalid");
-        el.removeAttribute("aria-describedby");
-    }
-    $("#profileError").hidden = true;
-}
-function validateRegistrationForm(form, profile, password, google) {
-    clearRegistrationErrors(form);
-    const issues = profileIssues(profile);
-    const add = (field, message) => {
-        if (!issues.some(issue => issue.field === field)) issues.push({field, message});
+    const phone = normalizeNationalPhone(profile.phone, countryCode);
+    if(profile.registrationMode === "quick") return !!registrationRoles[profile.role] && String(profile.fullName || "").trim().length >= 3 && isValidPhone(phone,countryCode) &&
+        !!profile.governorate?.trim() && String(profile.role === "merchant" ? profile.businessAddress || "" : profile.address || "").trim().length >= 8 && profile.country === countryCode;
+    const hasRoleDetails = {
+        customer: String(profile.address || "").trim().length >= 8 && Boolean(profile.occupation?.trim()),
+        consultant: Boolean(profile.specialization?.trim() && profile.previousCompany?.trim() && profile.responsiblePersonCode?.trim()) &&
+            /^(?:[0-9]{1,2}|100)$/.test(profile.experienceYears) &&
+            consultantNoticeRoles.has(profile.consultantType) && (!profile.consultantCode || consultantCodeFor(profile.consultantType, profile.consultantCode.slice(-8,-2), profile.country) === profile.consultantCode),
+        merchant: Boolean(profile.businessName?.trim() && profile.businessType?.trim()) &&
+            String(profile.businessAddress || "").trim().length >= 8
     };
-    if (!profile.email && (google || !firebaseAccount?.user?.phoneNumber)) add("email", "Email: enter a valid email address.");
-    if (!google && !form.elements.password.disabled && form.elements.password.required && String(password || "").length < 6) add("password", "Password: enter at least 6 characters.");
-    // Preserve native constraints (including maximum lengths), even with novalidate.
-    for (const el of form.elements) {
-        if (!el.name || !el.willValidate || (google && el.name === "password") || el.validity.valid) continue;
-        if (!issues.some(issue => issue.field === el.name)) {
-            const label = el.closest("label,.phone-wrap");
-            const fieldName = label?.querySelector(".field-label")?.textContent?.trim() || label?.firstChild?.textContent?.trim() || el.name;
-            issues.push({field:el.name, message:fieldName, detail:"Please check this field."});
-        }
-    }
-    if (!issues.length) return true;
-    const error = $("#profileError");
-    const heading = document.createElement("strong");
-    heading.textContent = "Please correct the following fields:";
-    const list = document.createElement("ul");
-    const fields = [];
-    for (const {field,message,detail} of issues) {
-        const item = document.createElement("li");
-        item.textContent = message;
-        if (detail) {
-            const hint = document.createElement("span");
-            hint.textContent = " " + detail;
-            item.append(hint);
-        }
-        list.append(item);
-        const el = form.elements.namedItem(field) || document.getElementById(field);
-        if (el && el.type !== "hidden" && !el.matches(":disabled")) {
-            el.setAttribute("data-registration-invalid", "");
-            el.setAttribute("aria-invalid", "true");
-            el.setAttribute("aria-describedby", "profileError");
-            fields.push(el);
-            const label = el.closest("label,.phone-wrap");
-            if (label) {
-                const inline = document.createElement("small");
-                inline.className = "registration-field-error";
-                inline.textContent = detail || message;
-                label.append(inline);
-            }
-        }
-    }
-    error.replaceChildren(heading,list);
-    error.hidden = false;
-    const first = fields.sort((a,b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)[0];
-    if (first) {
-        first.focus({preventScroll:true});
-        first.scrollIntoView({block:"center", behavior:"auto"});
-    } else error.scrollIntoView({block:"center"});
-    return false;
+    return Boolean(hasRoleDetails[profile.role]) &&
+      Boolean(profile.governorate?.trim()) &&
+      String(profile.fullName || "").trim().length >= 3 &&
+      isValidPhone(phone, countryCode) &&
+      (!profile.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(profile.email || "").trim())) &&
+      profile.country === countryCode;
 }
 function fillCustomerProfile() {
     const form = document.getElementById("customerProfileForm");
     const profile = getCustomerProfile();
     const country = COUNTRIES.find(c => c.code === countryCode);
-    
-    showProfileCountry();
+    document.getElementById("profileDial").textContent = country?.dial || "+961";
+    document.getElementById("profileCountryName").value = country?.name || countryCode;
     if (isVerifiedUser(firebaseAccount?.user) && profile.role && entryStage !== "checkout") {
         refreshAccountPresentation(firebaseAccount.user);
         return;
     }
     if (accountReady) selectRegistrationRole(profile.role || form.elements.role.value);
     for (const input of form.querySelectorAll("[name]:not([name=role]):not([name=password])")) {
-        input.value = profile[input.name] ?? (input.name === "consultantType" ? "consultant" : "");
+        input.value = profile[input.name] ?? "";
     }
-    form.elements.shippingAddress.value = profile.address || "";
+    if (entryStage === "checkout") form.elements.shippingAddress.value = profile.address || "";
     restoreConsultantCode(profile);
     if (firebaseAccount?.user) {
         if (!form.elements.fullName.value) form.elements.fullName.value = firebaseAccount.user.displayName || "";
@@ -2271,16 +1660,15 @@ function fillCustomerProfile() {
         if (firebaseAccount.user.phoneNumber) form.elements.phone.value = normalizeNationalPhone(firebaseAccount.user.phoneNumber, countryCode);
     }
     form.elements.namedItem("password").value = "";
-    clearRegistrationErrors(form);
+    document.getElementById("profileError").hidden = true;
 }
 
-async function saveVerifiedProfile(user, profile, createOnly = false) {
+async function saveVerifiedProfile(user, profile) {
     if (user.phoneNumber && !user.emailVerified && internationalPhone(profile.phone, profile.country) !== user.phoneNumber) throw new Error("Verified phone mismatch");
     const savedProfile = { ...profile, email: user.email || "", ...(user.phoneNumber && !user.emailVerified ? { phone: user.phoneNumber } : {}) };
-    Object.assign(savedProfile, await firebaseAccount.write(user, savedProfile, createOnly));
+    await firebaseAccount.write(user, savedProfile);
     if (firebaseAccount.user !== user) return;
     signedInProfile = savedProfile;
-    consultantPreviewCache.delete(savedProfile.consultantType);
     pendingRegistration = null;
     updateAccountControls(user);
     fillCustomerProfile();
@@ -2306,7 +1694,11 @@ async function saveVerifiedProfile(user, profile, createOnly = false) {
     if (returnToCheckoutAfterProfile && profileIsComplete(savedProfile)) {
         returnToCheckoutAfterProfile = false;
         showView("cart");
-        document.getElementById("checkoutButton")?.click();
+        const paymentOptions = document.getElementById("paymentOptions");
+        if (paymentOptions) {
+            paymentOptions.hidden = false;
+            paymentOptions.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
     } else if (returnToCheckoutAfterProfile) { openShippingProfile(); } else if (currentView === "cart") {
         renderCart();
     }
@@ -2323,36 +1715,28 @@ function openShippingProfile() {
 }
 $("#showShippingProfile").addEventListener("click",openShippingProfile);
 
-function readRegistrationProfile(form) {
-    syncConsultantCode();
-    let profile = Object.fromEntries(new FormData(form).entries());
-    if (profile.role === "consultant") { profile.address = profile.shippingAddress || ""; if (entryStage === "checkout" && signedInProfile.consultantType) profile.consultantType = signedInProfile.consultantType; }
-    if (profile.role === "merchant" && !profile.businessName?.trim()) profile.businessName = profile.fullName;
-    delete profile.shippingAddress;
-    if (entryStage === "checkout" && signedInProfile.registrationMode) profile.registrationMode = signedInProfile.registrationMode;
-    const password = profile.password;
-    delete profile.password;
-    for (const field of Object.keys(profile)) if (typeof profile[field] === "string") profile[field] = profile[field].trim();
-    profile.phone = normalizeNationalPhone(profile.phone, countryCode);
-    profile.country = countryCode;
-    return {profile,password};
-}
-profileForm.addEventListener("input", event => {
-    const el = event.target;
-    if (el.hasAttribute("data-registration-invalid")) {
-        el.removeAttribute("data-registration-invalid");
-        el.removeAttribute("aria-invalid");
-        el.removeAttribute("aria-describedby");
-        el.closest("label,.phone-wrap")?.querySelector(".registration-field-error")?.remove();
-    }
-});
 document.getElementById("customerProfileForm").addEventListener("submit", async event => {
     event.preventDefault();
-    if (pendingRegistration || socialSignInPending || quickSaveBusy) return;
     const form = event.currentTarget;
-    const {profile,password} = readRegistrationProfile(form);
+    syncConsultantCode();
+    let profile = Object.fromEntries(new FormData(form).entries());
+    if (entryStage === "checkout" && signedInProfile.registrationMode === "quick") {
+        const shipping = profile.shippingAddress; delete profile.shippingAddress;
+        profile = {...signedInProfile,...profile};
+        if (signedInProfile.role === "consultant") profile.address = shipping || "";
+    } else delete profile.shippingAddress;
+    const password = profile.password;
+    delete profile.password;
+    for (const field of Object.keys(profile)) profile[field] = profile[field].trim();
+    profile.phone = normalizeNationalPhone(profile.phone, countryCode);
+    profile.country = countryCode;
     const error = document.getElementById("profileError");
-    if (!validateRegistrationForm(form, profile, password, false)) return;
+    if ((profile.role === "consultant" && !profile.consultantCode && !signedInProfile.role) || !profileIsComplete(profile) || (!firebaseAccount?.user?.phoneNumber && !profile.email)) {
+        error.textContent = "Please complete all required fields and enter a valid phone number and email.";
+        error.hidden = false;
+        return;
+    }
+    error.hidden = true;
     const button = form.querySelector("button[type=submit]");
     button.disabled = true;
     const user = firebaseAccount?.user;
@@ -2360,7 +1744,7 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
         if (!firebaseAccount || !accountReady) throw new Error("Firebase is not ready");
         if (!isVerifiedUser(user)) {
             form.elements.namedItem("password").value = "";
-            await beginVerification({ email: profile.email, password: user ? null : password, profile }, !user && event.submitter?.id==="directLink");
+            await beginVerification({ email: profile.email, password: user ? null : password, profile });
             return;
         }
 
@@ -2370,12 +1754,11 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
     } catch (failure) {
         for (const [field, value] of Object.entries(profile)) {
             const input = form.elements.namedItem(field);
-            if (field === "address" && profile.role === "consultant") form.elements.shippingAddress.value = value;
             if (input && !input.readOnly) {
                 input.value = value;
             }
         }
-        error.textContent = failure.message === "Code already reserved; contact administrator." ? "Code already reserved. Please contact the administrator." : "Your profile could not be saved. Please try again.";
+        error.textContent = failure.message === "Consultant code already in use" ? "This consultant code is already in use. Enter another code." : "Your profile could not be saved. Please try again.";
         error.hidden = false;
         return;
     } finally {
@@ -2404,7 +1787,6 @@ document.getElementById("useCurrentLocation").addEventListener("click", () => {
 });
 
 function renderAll() {
-    updateMoneyPicker();
     renderHome();
     renderProducts();
     renderFavorites();
@@ -2416,13 +1798,7 @@ function renderAll() {
 const BYS_HISTORY_KEY = "bysShopView";
 const applicationPreview = new URLSearchParams(location.search).get("view") === "application";
 const adminProductLink = new URLSearchParams(location.search).get("admin") === "products";
-const externalAccount=new URLSearchParams(location.search).get("account")==="1";
-const initialView = adminProductLink || externalAccount ? "account" : returnedPaymentId()?"cart":"home";
-if(externalAccount){
-    const region=new URLSearchParams(location.search).get("region");
-    if(!savedCountry && COUNTRIES.some(c=>c.code===region)) countryCode=region;
-    setEntryStage("login");
-}
+const initialView = adminProductLink ? "account" : "home";
 try { history.replaceState({ ...(history.state || {}), [BYS_HISTORY_KEY]: initialView }, "", location.href); } catch (_) {}
 window.addEventListener("popstate", (event) => {
     const destination = event.state && event.state[BYS_HISTORY_KEY];
@@ -2467,7 +1843,6 @@ function showProduct(id) {
         ${product.unit?.trim() ? `<p class="product-unit">${escapeHtml(product.unit.trim())}</p>` : ""}
         ${productEditLink(product)}
         <p class="price">${priceDisplay(product)}</p>
-        ${BYS_SALES.offerApplies(product.id)?`<span class="black-friday-tag" dir="ltr">Black Friday · −${BYS_SALES.activeOffer()}% ${localText("extra","إضافي","extra")}</span>`:""}
         ${product.description ? `<p class="store-product-description" dir="auto">${escapeHtml(product.description)}</p>` : ""}
         ${canEditCatalog ? "" : `<button class="checkout" data-add="${escapeHtml(product.id)}" ${priceOf(product) === null ? "disabled" : ""}>Add to Bag</button>`}</div>
     </div>`;
@@ -2518,9 +1893,10 @@ const settingsContacts = {
     "About BYS Cosmetics": "https://wa.me/4915510695917"
 };
 
+// Replace these store searches with the published listing URLs when available.
 const appStoreLinks = {
-    apple: "https://apps.apple.com/lb/app/bys-cosmetic/id6844161602?action=write-review",
-    android: "https://play.google.com/store/apps/details?id=com.almstafid.BYSCosmetics"
+    apple: "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?media=software&term=BYS%20Cosmetics",
+    android: "https://play.google.com/store/search?q=BYS%20Cosmetics&c=apps"
 };
 
 function openSettingsOption(option) {
@@ -2534,7 +1910,7 @@ function openSettingsOption(option) {
         const isAndroid = /Android/i.test(navigator.userAgent);
         const storeUrl = isAppleMobile ? appStoreLinks.apple : isAndroid ? appStoreLinks.android : "";
         if (storeUrl) window.location.href = storeUrl;
-        else $("#rateAppDialog").showModal();
+        else showToast("The app store rating link is not available yet.");
         return;
     }
     showToast(option + " page is coming soon");
@@ -2591,23 +1967,27 @@ function openSettingsOption(option) {
         $("#productsTitle").textContent = "Beauty Goals";
         return showView("products");
     }
-    if (button.id === "changeCountry") {
-        if(currentView==="account" && !profileForm.hidden && !signedInProfile?.role) return $("#profileCountryName").click();
-        return showCountryScreen();
-    }
+    if (button.id === "changeCountry") return showCountryScreen();
     if (button.id === "clearSearch") {
         $("#searchInput").value = "";
         searchTerm = "";
         renderProducts();
         return;
     }
-    if(button.id==="reviewMarket") return chooseMoney(countryCode);
     if (button.id === "checkoutButton") {
-        if(returnedPaymentId()){if(firebaseAccount?.user)checkReturnedPayment(firebaseAccount.user);else showView("account");return;}
-        if (canEditCatalog || orderSaving) return;
-        if (!profileIsComplete()) {returnToCheckoutAfterProfile=true;showToast("Complete your account information first");if(signedInProfile.role)return openShippingProfile();return showView("account");}
-        if(!isVerifiedUser(firebaseAccount?.user)){showToast("Verify your email before checkout");return showView("account");}
-        openInvoicePreview(button);
+        if (canEditCatalog) return;
+        if (!profileIsComplete()) {
+            returnToCheckoutAfterProfile = true;
+            showToast("Complete your account information first");
+            if (signedInProfile.role) return openShippingProfile();
+            return showView("account");
+        }
+        if (!isVerifiedUser(firebaseAccount?.user)) {
+            showToast("Verify your email before checkout");
+            return showView("account");
+        }
+        document.getElementById("paymentOptions").hidden = false;
+        document.getElementById("paymentOptions").scrollIntoView({behavior:"smooth", block:"nearest"});
         return;
     }
     if (button.dataset.copyWhish) {
@@ -2619,7 +1999,80 @@ function openSettingsOption(option) {
         }
         return;
     }
-    if(button.dataset.payment){confirmInvoice(button);return;}
+    if (button.dataset.payment) {
+        if (orderSaving) return;
+        const items = PRODUCTS.filter(product => cart[product.id] > 0);
+        if (!catalogAvailable || !profileIsComplete() || !isVerifiedUser(firebaseAccount?.user) ||
+            !items.length || items.some(product => priceOf(product) === null)) {
+            showToast("Check your connection, account and available prices before payment.");
+            return;
+        }
+        document.querySelectorAll(".payment-method").forEach(item => {
+            const selected = item === button;
+            item.classList.toggle("is-selected", selected);
+            item.setAttribute("aria-pressed", String(selected));
+        });
+        const panel = document.getElementById("paymentSelection");
+        button.insertAdjacentElement("afterend", panel);
+        panel.hidden = false;
+        const pricing = consultantCartPricing(items);
+        const amount = BYS_SALES.money(pricing.total, pricing.currency);
+        panel.innerHTML = `<div class="whish-manual-box">
+            <div class="whish-transfer-heading">Whish</div>
+            <div class="whish-transfer-amount">${escapeHtml(amount)}</div>
+            <button type="button" class="checkout" id="submitWhishOrder">تثبيت الطلب وعرض بيانات التحويل</button>
+            <p id="whishOrderStatus" role="status"></p>
+        </div>`;
+        const user = firebaseAccount.user;
+        const country = countryCode;
+        const lines = items.map(product => ({ id: product.id, quantity: cart[product.id] }));
+        const request = { country, lines, expectedTotal: pricing.total };
+        const signature = JSON.stringify([user.uid, country, lines]);
+        $("#submitWhishOrder").addEventListener("click", async event => {
+            if (orderSaving || firebaseAccount.user !== user || countryCode !== country) return;
+            const submit = event.currentTarget;
+            const status = $("#whishOrderStatus");
+            if (lines.some(line => !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999)) {
+                status.textContent = "اختر كمية بين 1 و999 لكل منتج.";
+                return;
+            }
+            orderSaving = true;
+            submit.disabled = true;
+            status.textContent = "جارٍ حفظ الطلب…";
+            try {
+                const result = await storeData.saveOrder({ ...request, key: requestKey(signature) });
+                finishRequest(signature);
+
+                if (firebaseAccount.user === user) {
+                    for (const line of lines) {
+                        const remaining = (cart[line.id] || 0) - line.quantity;
+                        if (remaining > 0) cart[line.id] = remaining;
+                        else delete cart[line.id];
+                    }
+                    try { save("bys-cart", cart); } catch {}
+                    renderCart();
+                    const receipt = $("#cartOrderReceipt");
+                    receipt.innerHTML = `<strong>تم حفظ الطلب بانتظار التحويل ومراجعته</strong>
+                        <p dir="ltr">${escapeHtml(result.id)}</p>
+                        <p>حوّل ${escapeHtml(BYS_SALES.money(result.total, result.currency))} عبر Whish إلى BYS Cosmetics على الرقم
+                            <span dir="ltr">+961 81 394 916</span> واحتفظ بالإيصال.</p>
+                        <button type="button" class="whish-copy" data-copy-whish="+96181394916">نسخ رقم Whish</button>`;
+                    if (result.notificationSent === false) { const warning = document.createElement("p"); warning.textContent = "Order saved, but the email notification could not be sent."; receipt.append(warning); }
+                    receipt.hidden = false;
+                    showToast("تم حفظ الطلب بانتظار مراجعة التحويل");
+                }
+            } catch (error) {
+                status.textContent = error.status === 409
+                    ? "تغيّرت الأسعار أو بيانات الحساب. راجع السلة قبل إعادة الإرسال."
+                    : "تعذّر تأكيد حفظ الطلب. أعد المحاولة.";
+                if (!status.isConnected && firebaseAccount.user === user) showToast(status.textContent);
+            } finally {
+                orderSaving = false;
+                submit.disabled = false;
+            }
+        });
+        return;
+    }
     if (button.dataset.settings) return openSettingsOption(button.dataset.settings);
     if (button.dataset.action === "menu") return showView("settings");
 });
@@ -2667,12 +2120,11 @@ document.addEventListener("error", (event) => {
 
 // بدء التطبيق
 const initialCountry = COUNTRIES.find(country => country.code === countryCode);
-$("#changeCountry").textContent = countryHeader(initialCountry);
+$("#changeCountry").textContent = `${initialCountry.flag} ${initialCountry.name} ▾`;
 $("#app").classList.remove("hidden");
 renderAll();
 if (adminProductLink) $("#adminProductLinkStatus").hidden = false;
 showView(initialView, false);
-let lastOfferRate=BYS_SALES.activeOffer();
 connectAccount();
 setupAccountDeletion();
 
@@ -2692,11 +2144,3 @@ function updateHeaderGreeting() {
 }
 updateHeaderGreeting();
 window.setInterval(updateHeaderGreeting, 60000);
-window.setInterval(()=>{
-    const rate=BYS_SALES.activeOffer();
-    if(rate===lastOfferRate||orderSaving)return;
-    lastOfferRate=rate;
-    renderHome();renderProducts();renderFavorites();
-    if(currentView==="cart")renderCart();
-    if(currentView==="product"&&currentProductId)showProduct(currentProductId);
-},60000);

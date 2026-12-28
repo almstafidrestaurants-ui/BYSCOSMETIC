@@ -8,8 +8,8 @@
     <title>BYS Cosmetics | Beauty, Elevated</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
-    <link rel="stylesheet" href="style.css?v=blackfriday22">
-    <link rel="stylesheet" href="admin.css?v=blackfriday22">
+    <link rel="stylesheet" href="style.css?v=native-auth1">
+    <link rel="stylesheet" href="admin.css?v=labels5">
 </head>
 <body>
     <dialog id="openingScreen" aria-label="BYS Cosmetics opening image">
@@ -33,11 +33,6 @@
                 <img src="images/bys-logo.jpeg" alt="BYS Cosmetics" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
                 <span hidden>BYS</span>
             </div>
-            <div class="interface-languages entry-languages" role="group" aria-label="Language">
-                <button type="button" data-interface-language="ar" lang="ar" aria-label="العربية">العربية</button>
-                <button type="button" data-interface-language="en" lang="en" aria-label="English">English</button>
-                <button type="button" data-interface-language="de" lang="de" aria-label="Deutsch">Deutsch</button>
-            </div>
             <h1>Welcome to BYS Cosmetics</h1>
             <p class="welcome-subtitle">Your beauty destination, wherever you are.</p>
             <form id="welcomeForm" class="welcome-form">
@@ -51,25 +46,19 @@
                 <label for="welcomePhone">Phone number</label>
                 <div class="welcome-phone-wrap">
                     <span id="welcomeDial">+961</span>
-                    <input id="welcomePhone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required maxlength="32">
+                    <input id="welcomePhone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required maxlength="20">
                 </div>
                 <button class="welcome-continue" type="submit">Continue <span aria-hidden="true">›</span></button>
                 <p class="welcome-disclaimer">Your details are saved on this device only. Phone verification is not enabled yet.</p>
             </form>
         </div>
     </section>
-    <dialog id="browserHelp">
-<h3 id="browserProvider"></h3><p id="browserMessage"></p>
-<a id="browserOpen" target="_blank" rel="noopener noreferrer"></a>
-<input id="browserURL" readonly dir="ltr" aria-label="URL">
-<button type="button" id="browserCopy" class="profile-country"></button>
-<form method="dialog"><button class="profile-save" aria-label="Close">×</button></form></dialog>
-<dialog id="countryPicker" aria-labelledby="countryPickerTitle">
+    <dialog id="countryPicker" aria-labelledby="countryPickerTitle">
         <div class="country-picker-heading">
             <h2 id="countryPickerTitle">Select your country</h2>
-            <button type="button" id="closeCountryPicker" autofocus aria-label="Close">×</button>
+            <button type="button" id="closeCountryPicker" aria-label="Close">×</button>
         </div>
-        <input id="countrySearch" type="search" aria-label="Search countries" placeholder="Name, country code or +961" autocomplete="off">
+        <input id="countrySearch" type="search" aria-label="Search countries" placeholder="Name, country code or +961" autocomplete="off" autofocus>
         <div id="countryResults"></div>
     </dialog>
 
@@ -77,11 +66,6 @@
     <section class="role-screen hidden" id="roleScreen" aria-labelledby="roleTitle">
         <div class="role-panel">
             <img class="role-logo" src="images/bys-logo.jpeg" alt="BYS Cosmetics">
-            <div class="interface-languages entry-languages" role="group" aria-label="Language">
-                <button type="button" data-interface-language="ar" lang="ar" aria-label="العربية">العربية</button>
-                <button type="button" data-interface-language="en" lang="en" aria-label="English">English</button>
-                <button type="button" data-interface-language="de" lang="de" aria-label="Deutsch">Deutsch</button>
-            </div>
             <h1 id="roleTitle">How will you shop with us?</h1>
             <p>Choose your account type to continue</p>
             <div class="role-options">
@@ -94,11 +78,6 @@
                     <span class="role-icon"><i data-lucide="badge-check"></i></span>
                     <strong>Consultant</strong>
                     <small>Explore products as a beauty consultant</small>
-                </button>
-                <button type="button" class="role-option" data-select-role="merchant">
-                    <span class="role-icon"><i data-lucide="store"></i></span>
-                    <strong>Wholesale</strong>
-                    <small>Register your business</small>
                 </button>
             </div>
             <button type="button" class="role-continue" id="roleContinue" disabled>Continue ›</button>
@@ -148,9 +127,8 @@
                         <span class="count" id="cartBadge">0</span>
                     </button>
 
-                    <label class="money-picker"><span id="moneyLabel">Currency</span><select id="moneyChoice" dir="ltr"></select></label>
                     <details class="interface-language-picker">
-                        <summary class="icon-button" aria-label="Language" title="Language"><i data-lucide="languages" aria-hidden="true"></i><span class="active-language-code" aria-hidden="true">EN</span></summary>
+                        <summary class="icon-button" aria-label="Language" title="Language"><i data-lucide="languages" aria-hidden="true"></i></summary>
                         <div class="interface-languages" role="group" aria-label="Language">
                         <button type="button" data-interface-language="ar" lang="ar" aria-label="العربية">العربية</button>
                         <button type="button" data-interface-language="en" lang="en" aria-label="English">English</button>
@@ -177,10 +155,10 @@
             </div>
 
             <div class="location-line">
-                <span class="miniBrand">BYS COSMETICS</span>
-                <button type="button" id="changeCountry" aria-haspopup="dialog">🇱🇧 Lebanon ▾</button>
+                <span>  Curated beauty for you</span>
+                <button id="changeCountry">🇱🇧 Lebanon ▾</button>
             </div>
-        <div id="rateNote" role="status" hidden><span></span> <a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">ExchangeRate-API</a></div></header>
+        </header>
         <main>
             <section class="view" id="homeView">
                 <!-- سلايدر الواجهة: الصور والعناوين يتم التحكم فيها من script.js -->
@@ -207,7 +185,6 @@
                 <div class="brand-row" id="homeBrands"></div>
                 <div class="section-heading"><h2>New Arrivals</h2><button data-view="products">View All <span>›</span></button></div>
                 <div class="product-grid home-products" id="newProducts"></div>
-                <button class="bys-rate-home" type="button" data-settings="Rate us"><span class="bys-rating-stars" aria-hidden="true">★★★★★</span><strong>Rate the app</strong><span>Share your experience with BYS Cosmetics</span></button>
             </section>
 
             <section class="view hidden" id="categoriesView"><div class="page-heading"><button data-view="home">‹</button><h1>Categories</h1></div><div class="category-grid category-page" id="allCategories"></div></section>
@@ -219,7 +196,7 @@
                 <div class="profile-panel">
                 <p id="adminProductLinkStatus" role="status" hidden>سجّل الدخول إلى حساب الأدمن لتعديل صور المنتجات وأسعارها.</p>
                 <details id="activeProfile" class="active-profile" hidden>
-                    <summary><strong>Registered profile</strong><span><b aria-hidden="true">✓✓</b> Account activated</span><span id="accountCodeReadOnly" hidden><span>Personal account code</span><strong id="accountCodeReadOnlyValue" dir="ltr"></strong></span></summary>
+                    <summary><strong>Registered profile</strong><span><b aria-hidden="true">✓✓</b> Account activated</span></summary>
                     <p id="activeProfileCode" dir="ltr"></p>
                     <button id="showShippingProfile" type="button" hidden>Complete delivery details</button>
                     <button id="signOutAccount" type="button">Sign out</button>
@@ -263,16 +240,11 @@
                     <h3 id="quickRoleTitle"></h3>
                     <div id="quickConsultantFields" hidden>
                         <label>Type *<select id="quickType">
-                            
-                            <option value="executive-director">Executive Director</option>
-<option value="zone-manager">Zone Manager</option>
-<option value="sales-manager">Sales Manager</option>
-<option value="sales-coordinator">Sales Coordinator</option>
-<option value="team-leader">Team Leader</option>
-<option value="consultant" selected>Consultant</option>
+                            <option value="">Select your type</option>
+                            <option value="consultant">Consultant</option><option value="team-leader">Team Leader</option><option value="zone-manager">Zone Manager</option><option value="sales-coordinator">Sales Coordinator</option><option value="sales-manager">Sales Manager</option>
                         </select></label>
-                        <div class="bys-consultant-code"><label>Consultant personal code (automatic)</label>
-                          <div class="bys-code-parts" dir="ltr"><label><span>Prefix</span><input id="quickPrefix" readonly></label><label><span>Six-digit number</span><input id="quickNumber" inputmode="none" maxlength="6" readonly placeholder="Automatic"></label><label><span>Country code</span><button id="quickCountry" class="iso-choice" type="button" aria-haspopup="dialog" dir="ltr">LB ▾</button></label></div>
+                        <div class="bys-consultant-code"><label>Consultant personal code *</label>
+                          <div class="bys-code-parts" dir="ltr"><label><span>Prefix</span><input id="quickPrefix" readonly></label><label><span>Six-digit number</span><input id="quickNumber" inputmode="numeric" maxlength="6" placeholder="000001"></label><label><span>Country code</span><input id="quickCountry" readonly></label></div>
                           <p class="small-note" id="quickPreview" dir="ltr"></p>
                         </div>
                     </div>
@@ -282,8 +254,10 @@
                 <div id="socialSignIn" class="social-sign-in" hidden>
                     <p class="social-divider"><span>or continue with</span></p>
                     <button type="button" class="social-auth google-auth" data-social-provider="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.5-.1-2.9-.4-4.3H24v8.2h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.3z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.6-4.9l-6.7-5.2c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.7v5.4A20.6 20.6 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.4a12.4 12.4 0 0 1 0-7.8v-5.4H5.7a20 20 0 0 0 0 18.6l6.9-5.4z"/><path fill="#EA4335" d="M24 12.2c3 0 5.7 1 7.8 3l5.9-5.9A19.6 19.6 0 0 0 24 4 20.6 20.6 0 0 0 5.7 14.2l6.9 5.4c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg><span>Continue with Google</span></button>
-
+                    <button type="button" class="social-auth facebook-auth" data-social-provider="facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 21v-8h2.8l.5-3H14V8c0-.9.3-1.5 1.7-1.5H17V3.8c-.6-.1-1.5-.2-2.4-.2-2.5 0-4.1 1.5-4.1 4.2V10H8v3h2.5v8z"/></svg><span>Continue with Facebook</span></button>
                 </div>
+                <p id="externalBrowserNotice" class="small-note" hidden>For Google and Facebook, open this store in Chrome or Safari. Sign in there or use email in this app.</p>
+                <a id="openStoreBrowser" class="profile-country" target="_blank" rel="noopener noreferrer" hidden>Open store in browser</a>
                 <section id="addressVerificationPanel" class="address-verification-panel" hidden>
                     <h3>Verify your email address</h3>
                     <p>Check your inbox and spam folder. Confirm the verification link before completing your profile.</p>
@@ -311,13 +285,13 @@
                         <button class="verification-cancel" id="closeVerification" type="button">Cancel</button>
                     </div>
                 </div>
-                <form id="customerProfileForm" class="profile-form" novalidate hidden>
+                <form id="customerProfileForm" class="profile-form" hidden>
                 <input type="hidden" name="role">
                 <h3 id="registrationTitle"></h3>
                 <button class="profile-country" id="changeRegistrationRole" type="button">Cancel registration</button>
                 <label><span class="field-label"><i data-lucide="user-round" aria-hidden="true"></i><span id="registrationNameLabel">Full Name *</span></span><input name="fullName" autocomplete="name" required minlength="3" maxlength="100"></label>
-                <div class="phone-wrap"><label for="registrationPhone" class="field-label"><i data-lucide="phone" aria-hidden="true"></i>Phone number *</label><div class="profile-phone" dir="ltr"><button type="button" id="profileDial" dir="ltr" aria-haspopup="dialog">+961 ▾</button><input id="registrationPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="Enter your phone number" required maxlength="32" aria-label="National phone number"></div></div>
-                <label><span>Country</span><button id="profileCountryName" type="button" aria-haspopup="dialog" class="profile-country"></button></label>
+                <label><span class="field-label"><i data-lucide="phone" aria-hidden="true"></i>Phone number *</span><div class="profile-phone"><span id="profileDial">+961</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="Enter your phone number" required maxlength="20" aria-label="National phone number"></div></label>
+                <label>Country<input id="profileCountryName" autocomplete="country-name" readonly></label>
                 <label><span class="field-label"><i data-lucide="map" aria-hidden="true"></i>Governorate / State *</span><input name="governorate" autocomplete="address-level1" required maxlength="100"></label>
                 <fieldset class="registration-fields" data-profile-role="customer" hidden disabled>
                 <label><span class="field-label"><i data-lucide="map-pin" aria-hidden="true"></i>Address *</span><textarea name="address" autocomplete="street-address" required minlength="8" maxlength="300" rows="3"></textarea></label>
@@ -331,41 +305,33 @@
                     <label>Previous Company *<input name="previousCompany" placeholder="Enter None if not applicable" required maxlength="100"></label>
                     <label>Responsible Person Code *<input name="responsiblePersonCode" required maxlength="60"></label>
                     <label>Type *<select name="consultantType" required>
-                        <option value="executive-director">Executive Director</option>
-<option value="zone-manager">Zone Manager</option>
-<option value="sales-manager">Sales Manager</option>
-<option value="sales-coordinator">Sales Coordinator</option>
-<option value="team-leader">Team Leader</option>
-<option value="consultant" selected>Consultant</option>
+                        <option value="">Select your type</option>
+                        <option value="consultant">Consultant</option>
+                        <option value="team-leader">Team Leader</option>
+                        <option value="zone-manager">Zone Manager</option>
+                        <option value="sales-coordinator">Sales Coordinator</option>
+                        <option value="sales-manager">Sales Manager</option>
                     </select></label>
                     <div class="bys-consultant-code" id="consultantCodeFields">
-                        <label>Consultant personal code (automatic)</label>
+                        <label>Consultant personal code *</label>
                         <div class="bys-code-parts" dir="ltr">
                             <label><span>Prefix</span><input id="consultantPrefix" readonly aria-label="Prefix"></label>
-                            <label><span>Six-digit number</span><input id="consultantNumber" inputmode="none" autocomplete="off" maxlength="6" placeholder="Automatic" readonly aria-label="Six-digit number"></label>
-                            <label><span>Country code</span><button id="consultantCountry" class="iso-choice" type="button" aria-haspopup="dialog" dir="ltr">LB ▾</button></label>
+                            <label><span>Six-digit number</span><input id="consultantNumber" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000001" required pattern="[0-9]{6}" aria-label="Six-digit number"></label>
+                            <label><span>Country code</span><input id="consultantCountry" readonly aria-label="Country code"></label>
                         </div>
                         <input type="hidden" name="consultantCode">
                         <p class="small-note" id="consultantCodePreview" dir="ltr"></p>
                     </div>
                 </fieldset>
                 <fieldset class="registration-fields" data-profile-role="merchant" hidden disabled>
-                    <label>Business Name (optional)<input name="businessName" autocomplete="organization" maxlength="100"></label>
-                    <label><span class="field-label"><i data-lucide="map-pin" aria-hidden="true"></i>Address *</span><textarea name="businessAddress" required minlength="8" maxlength="300" rows="3"></textarea></label>
-                    <label>Field of work *<input name="businessType" required maxlength="100"></label>
+                    <label>Business Name *<input name="businessName" autocomplete="organization" required maxlength="100"></label>
+                    <label><span class="field-label"><i data-lucide="map-pin" aria-hidden="true"></i>Business Address *</span><textarea name="businessAddress" required minlength="8" maxlength="300" rows="3"></textarea></label>
+                    <label>Business Type *<input name="businessType" required maxlength="100"></label>
                 </fieldset>
                 <label><span class="field-label"><i data-lucide="mail" aria-hidden="true"></i>Email *</span><input name="email" type="email" autocomplete="email" required maxlength="160"></label>
                 <label id="registrationPassword"><span class="field-label"><i data-lucide="lock-keyhole" aria-hidden="true"></i>Password *</span><input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
-                <div id="profileError" class="profile-error" role="alert" hidden></div>
-                <button class="profile-save" type="submit">Save profile</button>
-                <button type="submit" class="profile-country" id="directLink">Send verification link</button>
-                <div id="registrationGoogleOption" class="social-sign-in registration-google" hidden>
-                    <p class="social-divider"><span>or verify with</span></p>
-                    <button type="button" class="social-auth google-auth" id="registerWithGoogle" data-registration-provider="google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.5-.1-2.9-.4-4.3H24v8.2h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.3z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.6-4.9l-6.7-5.2c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.7v5.4A20.6 20.6 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.6 27.4a12.4 12.4 0 0 1 0-7.8v-5.4H5.7a20 20 0 0 0 0 18.6l6.9-5.4z"/><path fill="#EA4335" d="M24 12.2c3 0 5.7 1 7.8 3l5.9-5.9A19.6 19.6 0 0 0 24 4 20.6 20.6 0 0 0 5.7 14.2l6.9 5.4c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg><span>Confirm registration with Google</span></button>
-
-                    <p class="small-note">Use the same email as your Google account. No password is needed when confirming with Google.</p>
-                </div>
-                </form>
+                <p id="profileError" class="profile-error" role="alert" hidden></p>
+                <button class="profile-save" type="submit">Save profile</button></form>
                 </div></section>
                 <section class="view hidden" id="settingsView"><div class="settings-head"><button data-view="home" aria-label="Back">‹</button><h1>Settings</h1></div><div class="settings-content"><button class="settings-login" data-view="account"><i data-lucide="user-round"></i><span>Create account</span><b>›</b></button><div class="settings-links">
                 <button data-settings="Report fraud"><i data-lucide="shield-alert"></i><span>Report fraud</span><b>›</b></button>
@@ -374,7 +340,7 @@
                 <button data-settings="About BYS Cosmetics"><i data-lucide="badge-info"></i><span>About BYS Cosmetics</span><b>›</b></button>
                 <button data-settings="Privacy policy"><i data-lucide="shield-check"></i><span>Privacy policy</span><b>›</b></button>
                 <button data-settings="Terms & Conditions"><i data-lucide="scale"></i><span>Terms &amp; Conditions</span><b>›</b></button>
-                <button data-settings="Rate us"><i data-lucide="star"></i><span>Rate the app</span><b>›</b></button>
+                <button data-settings="Rate us"><i data-lucide="star"></i><span>Rate us</span><b>›</b></button>
                 </div></div></section>
             <section class="view hidden" id="productView"><div class="page-heading"><button data-view="products">‹</button><h1>Product Details</h1></div><div id="productDetail"></div><section id="directProductEditor" class="bys-admin direct-product-editor" hidden></section></section>
         </main>
@@ -438,13 +404,6 @@
             <a class="bys-dialog-primary" href="mailto:cosmetic@bysgroups.com?subject=BYS%20Cosmetics%20-%20Technical%20support">cosmetic@bysgroups.com</a>
             <form method="dialog"><button type="submit">Close</button></form>
         </dialog>
-        <dialog id="rateAppDialog" class="bys-action-dialog" aria-labelledby="rateAppTitle">
-            <h2 id="rateAppTitle">Rate the app</h2>
-            <p>Choose your app store</p>
-            <a class="bys-dialog-primary" href="https://apps.apple.com/lb/app/bys-cosmetic/id6844161602?action=write-review" target="_blank" rel="noopener noreferrer">App Store</a>
-            <a class="bys-dialog-primary" href="https://play.google.com/store/apps/details?id=com.almstafid.BYSCosmetics" target="_blank" rel="noopener noreferrer">Google Play</a>
-            <form method="dialog"><button type="submit">Close</button></form>
-        </dialog>
         <dialog id="deleteAccountDialog" class="bys-action-dialog" aria-labelledby="deleteAccountTitle">
             <form id="deleteAccountForm">
                 <h2 id="deleteAccountTitle">Delete account</h2>
@@ -474,16 +433,16 @@
             const timeout = setTimeout(() => {
                 status.textContent = "Could not connect to Firebase. Check your connection and reload.";
                 retry.hidden = false;
-            }, 30000);
+            }, 15000);
             document.addEventListener("bys-account-ready", () => clearTimeout(timeout), { once: true });
             retry.addEventListener("click", () => location.reload());
         })();
     </script>
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-    <script src="catalog.js?v=aed14"></script>
-    <script src="catalog-products.js?v=aed14"></script>
-    <script src="sale-pricing.js?v=blackfriday22"></script>
-    <script src="script.js?v=blackfriday22"></script>
-    <script src="interface-language.js?v=blackfriday22"></script>
+    <script src="catalog.js?v=spark1"></script>
+    <script src="catalog-products.js?v=native-auth1"></script>
+    <script src="sale-pricing.js?v=2"></script>
+    <script src="script.js?v=native-auth1"></script>
+    <script src="interface-language.js?v=native-auth1"></script>
 </body>
 </html>
