@@ -1,5 +1,6 @@
+import { mountMarketAdmin } from "./market-admin.js?v=free2";
 const roleNames = { customer: "زبائن", consultant: "مستشارات", merchant: "جملة" };
-const statusNames = { pending: "قيد المراجعة", confirmed: "مؤكّد", cancelled: "ملغى" };
+const statusNames = { "awaiting-transfer":"بانتظار التحويل", pending: "قيد المراجعة", confirmed: "مؤكّد", cancelled: "ملغى" };
 const beirut = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Beirut", year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
@@ -98,9 +99,13 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
     }
     let unsubscribe;
     let panel;
+    let alertUnsub;
+    let alertsInitialized=false;
+    const seenAlerts=new Set();
     let activeUser;
     let openedFromLink = false;
     function clear() {
+        alertUnsub?.();alertUnsub=null;alertsInitialized=false;seenAlerts.clear();
         entry.hidden = true;
         onCatalogAccess?.(false);
         if (panel?.open) panel.close();
@@ -130,6 +135,15 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
             }
             if (!panel) panel = buildPanel({ storeData, products, originalProducts, pricing, uid: user.uid });
             entry.hidden = false;
+            if(!alertUnsub)alertUnsub=storeData.watchAlerts(alerts=>{
+                const newAlerts=alerts.filter(a=>!seenAlerts.has(a.id));
+                alerts.forEach(a=>seenAlerts.add(a.id));
+                if(alertsInitialized&&newAlerts.length) {
+                    const a=newAlerts[0]; showToast("تحويل جديد: "+pricing.money(a.total,a.currency)+" · "+a.walletName);
+                }
+                alertsInitialized=true;
+            },()=>{});
+
             onCatalogAccess?.(user.emailVerified);
             updateLinkStatus("");
             if (openProducts && !openedFromLink) {
@@ -163,6 +177,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             <button type="button" data-tab="sales" aria-pressed="true">المبيعات</button>
             <button type="button" data-tab="people" aria-pressed="false">الحسابات وتسجيل بيع</button>
             <button type="button" data-tab="products" aria-pressed="false">المنتجات</button>
+            <button type="button" data-tab="market" aria-pressed="false">الدول والمحافظ والنقاط</button>
             <button type="button" data-tab="banner" aria-pressed="false">شريط الإعلان</button>
         </nav>
         <section data-panel="sales">
@@ -201,6 +216,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         <section data-panel="products" hidden>
             ${productEditorMarkup()}
         </section>
+        <section data-panel="market" hidden></section>
         <section data-panel="banner" hidden>
             <form id="adminBannerForm">
                 <label>نص الشريط الأحمر<textarea name="message" rows="4" dir="auto" maxlength="240"
@@ -212,6 +228,8 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         </section>`;
     document.body.append(dialog);
     const $ = selector => dialog.querySelector(selector);
+    const marketAdmin=mountMarketAdmin($('[data-panel="market"]'),{storeData,products,pricing});
+    dialog.addEventListener("close",()=>marketAdmin.close());
     const salesForm = $("#adminSalesFilter");
     const salesStatus = $("#adminSalesStatus");
     const salesResults = $("#adminSalesResults");
@@ -264,9 +282,10 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             return `<article class="admin-order">
                 <div class="admin-order-summary"><strong dir="auto">${html(order.customerName)}</strong>
                     <span><span>${statusNames[order.status]}</span> · ${html(pricing.money(order.total, order.currency))}</span></div>
-                <div><span>${roleNames[order.role]}</span> ${code ? "· <span>كود</span> " + html(code) : ""} · ${new Intl.DateTimeFormat(language(), { timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short" }).format(order.createdAt.toDate())} · <span>${order.payment === "whish" ? "Whish" : "بيع مباشر"}</span></div>
+                <div><span>${roleNames[order.role]}</span> ${code ? "· <span>كود</span> " + html(code) : ""} · ${new Intl.DateTimeFormat(language(), { timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short" }).format(order.createdAt.toDate())} · <span>${html(order.walletName || (order.payment === "whish" ? "Whish" : "بيع مباشر"))}</span></div>
                 <details><summary>تفاصيل الطلب</summary>
                     <p dir="ltr">${html(order.id)}<br>${html(order.customerEmail)} · ${html(order.customerPhone)}</p>
+                    ${order.transferReference ? `<p>مرجع التحويل: <strong dir="ltr">${html(order.transferReference)}</strong> · حساب الاستلام: ${html(order.receiver)} · ${html(order.points||0)} BP</p>`:""}
                     <ul>${order.items.map(item => `<li><span dir="auto">${html(item.name)}</span>
                         × <span>${item.quantity}</span> · ${html(pricing.money(item.unitPrice, order.currency))}</li>`).join("")}</ul>
                     <p><span>قبل الخصم</span> ${html(pricing.money(order.subtotal, order.currency))} · <span>الخصم</span> ${html(pricing.money(order.discount, order.currency))}</p>
@@ -323,7 +342,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         const button = event.target.closest("button[data-order]");
         if (!button) return;
         const status = button.dataset.status;
-        if (!window.confirm(translate(status === "confirmed" ? "هل تحقّقت من وصول التحويل عبر Whish؟" : "هل تريد إلغاء هذا الطلب؟"))) return;
+        if (!window.confirm(translate(status === "confirmed" ? "هل تحقّقت من وصول التحويل بالمبلغ والعملة إلى حساب الاستلام؟" : "هل تريد إلغاء هذا الطلب؟"))) return;
         const actions = button.parentElement.querySelectorAll("button");
         actions.forEach(action => { action.disabled = true; });
         try {
@@ -341,6 +360,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     const manualForm = $("#adminManualForm");
     const manualLines = $("#adminManualLines");
     let manualRequest;
+    let manualMarket=null;
     const personSelected = () => profiles.find(person => person.id === peopleSelect.value);
 
     function manualQuote() {
@@ -349,12 +369,15 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             id: row.querySelector("select").value, quantity: readNumber(row.querySelector("input").value)
         }));
         if (person?.registrationMode === "quick" && (!person.fullName?.trim() || !person.phone?.trim() || !person.governorate?.trim() || !(person.role === "merchant" ? person.businessAddress : person.address)?.trim())) return;
-        if (!person || !lines.length || lines.some(line => !line.id || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999)) return;
+        if (!person || !manualMarket || manualMarket.country!==person.country || !manualMarket.enabled || !lines.length || lines.some(line => !line.id || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999)) return;
         if (new Set(lines.map(line => line.id)).size !== lines.length) return;
         try {
-            const quote = pricing.calculate(lines.map(line => ({
-                product: products.find(product => product.id === line.id), quantity: line.quantity
-            })), person.country, person.role);
+            const c=person.country,m=manualMarket,region=m.configured?c:"LB";
+            const quote = pricing.calculate(lines.map(line => {
+                const p=products.find(product=>product.id===line.id),local=m.products?.[line.id];
+                const value=local&&Object.hasOwn(local,"price")?local.price:m.currency===(pricing.currencies[region]||"USD")?p?.prices?.[region]:null;
+                return {product:{...p,prices:{[c]:value}},quantity:line.quantity};
+            }), c, person.role,m.currency);
             return { lines, quote, person };
         } catch {
             return undefined;
@@ -382,8 +405,9 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         $("#adminPersonInfo").textContent = person ? [person.email, person.phone, person.country, roleNames[person.role]].filter(Boolean).join(" · ") : "";
         codeForm.hidden = person?.role !== "consultant" || !!person.consultantCode;
         codeForm.elements.code.value = person?.code || "";
-        manualForm.hidden = !person || !Object.hasOwn(pricing.currencies, person.country);
-        updateManualQuote();
+        manualForm.hidden = !person;
+        manualMarket=null;updateManualQuote();
+        if(person)storeData.market("market",{country:person.country}).then(m=>{if(personSelected()?.id===person.id){manualMarket=m;updateManualQuote();}}).catch(()=>{peopleStatus.textContent="تعذّر تحميل سوق الحساب.";});
     }
 
     function renderPeople() {
@@ -427,8 +451,8 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         const signature = JSON.stringify([person.id, person.country, lines]);
         if (manualRequest?.signature !== signature) manualRequest = { signature, key: crypto.randomUUID() };
         withSave(manualForm, peopleStatus, async () => {
-            const savedOrder = await storeData.saveOrder({ ...request, key: manualRequest.key });
-            if (savedOrder.notificationSent === false) alert("تم حفظ البيع، لكن تعذّر إرسال إشعار البريد.");
+            const savedOrder = await storeData.market("manual",{ ...request, key: manualRequest.key });
+            if (!(await storeData.notifyTransfer(savedOrder.id))) alert("تم حفظ البيع، لكن تعذّر إرسال إشعار البريد.");
             manualRequest = null;
             manualLines.replaceChildren();
             addManualLine();
@@ -462,6 +486,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         if (!tab) return;
         dialog.querySelectorAll("[data-tab]").forEach(button => button.setAttribute("aria-pressed", String(button === tab)));
         dialog.querySelectorAll("[data-panel]").forEach(section => { section.hidden = section.dataset.panel !== tab.dataset.tab; });
+        if(tab.dataset.tab==="market") marketAdmin.open(); else marketAdmin.close();
         if (tab.dataset.tab === "sales") await loadReport();
         if (tab.dataset.tab === "people") {
             for (const select of manualLines.querySelectorAll("select")) {

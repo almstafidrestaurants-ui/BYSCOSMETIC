@@ -1,7 +1,7 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-native-auth-v1";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=native-auth1", "./edit-products-language.js?v=native-auth1", "./admin.js?v=native-auth1", "./style.css?v=native-auth1", "./script.js?v=native-auth1", "./interface-language.js?v=native-auth1", "./firebase-account.js?v=native-auth1", "./catalog-products.js?v=native-auth1", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=2", "./admin.css?v=labels5", "./manifest.webmanifest",
-  "./opening.js?v=3",
+const CACHE_NAME = "bys-market-free-v2";
+const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=free2", "./edit-products-language.js?v=native-auth1", "./admin.js?v=free2", "./style.css?v=market1", "./script.js?v=free2", "./interface-language.js?v=market1", "./firebase-account.js?v=free2", "./catalog-products.js?v=native-auth1", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=3", "./admin.css?v=labels5", "./manifest.webmanifest",
+  "./opening.js?v=3", "./market.js?v=1", "./market.css?v=1", "./market-admin.js?v=free2",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",
   "./images/opening/opening-01.webp",

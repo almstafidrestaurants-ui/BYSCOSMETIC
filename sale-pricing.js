@@ -4,8 +4,8 @@ const BYS_SALES = (() => {
         const units = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
         return Math.round(value * 10 ** units);
     }
-    function calculate(lines, country, role) {
-        const currency = currencies[country];
+    function calculate(lines, country, role, marketCurrency) {
+        const currency = marketCurrency || currencies[country];
         if (!currency) throw new Error("Unsupported country");
         const items = lines.map(({ product, quantity }) => {
             const price = product.prices?.[country];
@@ -17,7 +17,7 @@ const BYS_SALES = (() => {
         });
         const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
         const tier = subtotal >= 7500 ? 30 : subtotal >= 5000 ? 25 : 20;
-        const consultant = role === "consultant" && country === "LB";
+        const consultant = role === "consultant" && country === "LB" && currency === "USD";
         const discount = consultant ? Math.round(items.reduce((sum, item) => {
             const rate = ["magicaura", "loreve"].includes(item.brand) ? 15 : tier;
             return sum + item.lineTotal * rate;

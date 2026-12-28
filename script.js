@@ -266,13 +266,13 @@ function escapeHtml(value) {
 
 // سعر المنتج حسب الدولة المختارة، بدون أي تحويل للعملة
 function priceOf(product) {
-    const value = product.prices?.[countryCode];
+    const value = BYS_MARKET.value(product,"price");
     return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 function formatPrice(product, price = priceOf(product)) {
     if (price === null) return "Price coming soon";
-    const currency = COUNTRIES.find((c) => c.code === countryCode)?.currency || "USD";
+    const currency = BYS_MARKET.currency(countryCode);
     return new Intl.NumberFormat(document.documentElement.lang || "en", {
         numberingSystem: document.documentElement.lang === "ar" ? "arab" : "latn",
         style: "currency", currency: currency, maximumFractionDigits: currency === "KWD" ? 3 : 2
@@ -280,13 +280,13 @@ function formatPrice(product, price = priceOf(product)) {
 }
 
 function oldPriceOf(product) {
-    const old = product.oldPrices?.[countryCode], current = priceOf(product);
+    const old = BYS_MARKET.value(product,"oldPrice"), current = priceOf(product);
     return Number.isFinite(old) && current !== null && old > current ? old : null;
 }
 function priceDisplay(product) {
     const old = oldPriceOf(product);
     return (old === null ? "" : '<del class="old-price">' + escapeHtml(formatPrice(product, old)) + '</del>') +
-        '<span class="current-price">' + escapeHtml(formatPrice(product)) + '</span>';
+        '<span class="current-price">' + escapeHtml(formatPrice(product)) + '</span>' + BYS_MARKET.bp(product);
 }
 function matchesCatalogCategory(product, name) {
     return categoryOf(product) === name || (name === "Offers" && oldPriceOf(product) !== null);
@@ -409,12 +409,14 @@ $("#roleContinue").addEventListener("click", () => {
 
 function selectCountry(code) {
     if (!COUNTRIES.some((country) => country.code === code)) return;
+    if(orderSaving) return;
     const changed = countryCode && countryCode !== code;
+    if(changed) save("bys-cart-"+countryCode,cart);
     countryCode = code;
     save("bys-country", code);
     // تفريغ السلة عند تغيير البلد لأن الأسعار تختلف
     if (changed) {
-        cart = {};
+        cart = loadSaved("bys-cart-"+code,{});
         save("bys-cart", cart);
     }
     $("#countryScreen").classList.add("hidden");
@@ -422,6 +424,7 @@ function selectCountry(code) {
     $("#app").classList.remove("hidden");
     const selected = COUNTRIES.find((country) => country.code === code);
     $("#changeCountry").textContent = `${selected.flag} ${selected.name} ▾`;
+    BYS_MARKET.start(code);BYS_MARKET.updateHeader();
     renderAll();
     if (userRole === "customer" || userRole === "consultant") {
         showView("home");
@@ -662,11 +665,10 @@ function applyStoreProducts(overrides) {
 }
 
 function consultantCartPricing(items) {
-    const country = Object.hasOwn(BYS_SALES.currencies, countryCode) ? countryCode : "LB";
-    const lines = items.filter(product => priceOf(product) !== null)
-        .map(product => ({ product, quantity: cart[product.id] }));
-    const role = getCustomerProfile().role;
-    return { ...BYS_SALES.calculate(lines, country, role), consultant: role === "consultant" && country === "LB" && countryCode === "LB" };
+    const country=countryCode,currency=BYS_MARKET.currency(country);
+    const lines=items.filter(p=>priceOf(p)!==null).map(product=>({product:{...product,prices:{[country]:priceOf(product)}},quantity:cart[product.id]}));
+    const role=getCustomerProfile().role;
+    return {...BYS_SALES.calculate(lines,country,role,currency),consultant:role==="consultant"&&country==="LB"&&currency==="USD"};
 }
 
 // Reuse the same request key if a response is lost.
@@ -715,19 +717,13 @@ function renderCart() {
         <div class="consultant-discount-line"><span>Consultant discounts</span><strong>−${money(pricing.discount)}</strong></div>
         <div class="consultant-total-line"><span>Total</span><strong>${money(pricing.total)}</strong></div>` :
         `<div class="consultant-total-line"><strong>Total</strong><strong>${money(pricing.total)}</strong></div>`;
-    $("#cartSummary").innerHTML = items.length ? `<div><span>Subtotal</span><span>${money(pricing.subtotal)}</span></div>${discountDetails}
+    const estimated=items.reduce((n,p)=>n+BYS_MARKET.points(p)*cart[p.id],0);
+    $("#cartSummary").innerHTML = (items.length ? `<div><span>Subtotal</span><span>${money(pricing.subtotal)}</span></div>${discountDetails}
+        ${estimated?'<p class="reward-cart-points">'+escapeHtml(BYS_MARKET.t("estimate"))+' · '+estimated+' BP</p>':''}
         <p class="small-note">Complete your account before checkout.</p>
-        <button class="checkout" id="checkoutButton">Continue to payment</button>
-        <div id="paymentOptions" class="payment-options" hidden>
-          <h3>Choose payment method</h3>
-          <p class="payment-intro">Select how you would like to pay.</p>
-          <div class="payment-method-list" role="group" aria-label="Payment methods">
-            <button class="payment-method" type="button" disabled><span class="payment-mark">VISA</span><span class="payment-label">Visa / Card<small>Temporarily unavailable</small></span><span class="payment-chevron" aria-hidden="true">🔒</span></button>
-            <button class="payment-method" data-payment="Whish" type="button" aria-pressed="false"><span class="payment-mark">W</span><span class="payment-label">Whish<small>Manual transfer</small></span><span class="payment-chevron">›</span></button>
-            <button class="payment-method" type="button" disabled><span class="payment-mark">P</span><span class="payment-label">PayPal<small>Temporarily unavailable</small></span><span class="payment-chevron" aria-hidden="true">🔒</span></button>
-          </div>
-          <div id="paymentSelection" class="payment-selection" role="status" aria-live="polite" hidden></div>
-        </div>` : "";
+        <button class="checkout" id="checkoutButton">Continue to payment</button>`:"")+
+        `<div id="paymentOptions" class="payment-options" ${items.length?"hidden":""}>${items.length?BYS_MARKET.methods():'<div id="paymentSelection" hidden></div><div id="pendingTransfers"></div>'}</div>`;
+    if(currentView==="cart") BYS_MARKET.pending();
 }
 
 
@@ -1553,11 +1549,13 @@ document.addEventListener("click", event => {
 
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=native-auth1"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=free2"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
+        BYS_MARKET.start(countryCode);
+        BYS_MARKET.detect(true);
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=native-auth1").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=free2").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1576,6 +1574,7 @@ async function connectAccount() {
         firebaseAccount.observe(async user => {
             const emptyProfile = {};
             signedInProfile = emptyProfile;
+            BYS_MARKET.refreshWallet();
             profileLoaded = false;
             $("#cartOrderReceipt").hidden = true;
             $("#cartOrderReceipt").textContent = "";
@@ -1591,6 +1590,7 @@ async function connectAccount() {
                 if (firebaseAccount.user !== user || signedInProfile !== emptyProfile) return;
                 signedInProfile = profile;
                 profileLoaded = true;
+                BYS_MARKET.refreshWallet();
                 if (profile.role) {
                     storeSocialIntent(null);
                     setEntryStage("menu");
@@ -1791,6 +1791,7 @@ function renderAll() {
     renderProducts();
     renderFavorites();
     renderCart();
+    BYS_MARKET.renderGifts();
 }
 
 // Browser/Android back button follows the shop's internal pages.
@@ -1828,6 +1829,7 @@ function showView(name, addHistory = true) {
     if (name === "cart") renderCart();
     if (name === "favorites") renderFavorites();
     if (name === "account") fillCustomerProfile();
+    if (name === "gifts") { BYS_MARKET.renderGifts(); BYS_MARKET.refreshWallet(); }
     if (window.lucide) lucide.createIcons();
     window.scrollTo({ top: 0, behavior: "instant" });
 }
@@ -1987,92 +1989,11 @@ function openSettingsOption(option) {
             return showView("account");
         }
         document.getElementById("paymentOptions").hidden = false;
+        BYS_MARKET.pending();
         document.getElementById("paymentOptions").scrollIntoView({behavior:"smooth", block:"nearest"});
         return;
     }
-    if (button.dataset.copyWhish) {
-        const number = button.dataset.copyWhish;
-        if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(number).then(() => showToast("Whish number copied")).catch(() => showToast("Number: " + number));
-        } else {
-            showToast("Whish number: " + number);
-        }
-        return;
-    }
-    if (button.dataset.payment) {
-        if (orderSaving) return;
-        const items = PRODUCTS.filter(product => cart[product.id] > 0);
-        if (!catalogAvailable || !profileIsComplete() || !isVerifiedUser(firebaseAccount?.user) ||
-            !items.length || items.some(product => priceOf(product) === null)) {
-            showToast("Check your connection, account and available prices before payment.");
-            return;
-        }
-        document.querySelectorAll(".payment-method").forEach(item => {
-            const selected = item === button;
-            item.classList.toggle("is-selected", selected);
-            item.setAttribute("aria-pressed", String(selected));
-        });
-        const panel = document.getElementById("paymentSelection");
-        button.insertAdjacentElement("afterend", panel);
-        panel.hidden = false;
-        const pricing = consultantCartPricing(items);
-        const amount = BYS_SALES.money(pricing.total, pricing.currency);
-        panel.innerHTML = `<div class="whish-manual-box">
-            <div class="whish-transfer-heading">Whish</div>
-            <div class="whish-transfer-amount">${escapeHtml(amount)}</div>
-            <button type="button" class="checkout" id="submitWhishOrder">تثبيت الطلب وعرض بيانات التحويل</button>
-            <p id="whishOrderStatus" role="status"></p>
-        </div>`;
-        const user = firebaseAccount.user;
-        const country = countryCode;
-        const lines = items.map(product => ({ id: product.id, quantity: cart[product.id] }));
-        const request = { country, lines, expectedTotal: pricing.total };
-        const signature = JSON.stringify([user.uid, country, lines]);
-        $("#submitWhishOrder").addEventListener("click", async event => {
-            if (orderSaving || firebaseAccount.user !== user || countryCode !== country) return;
-            const submit = event.currentTarget;
-            const status = $("#whishOrderStatus");
-            if (lines.some(line => !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999)) {
-                status.textContent = "اختر كمية بين 1 و999 لكل منتج.";
-                return;
-            }
-            orderSaving = true;
-            submit.disabled = true;
-            status.textContent = "جارٍ حفظ الطلب…";
-            try {
-                const result = await storeData.saveOrder({ ...request, key: requestKey(signature) });
-                finishRequest(signature);
-
-                if (firebaseAccount.user === user) {
-                    for (const line of lines) {
-                        const remaining = (cart[line.id] || 0) - line.quantity;
-                        if (remaining > 0) cart[line.id] = remaining;
-                        else delete cart[line.id];
-                    }
-                    try { save("bys-cart", cart); } catch {}
-                    renderCart();
-                    const receipt = $("#cartOrderReceipt");
-                    receipt.innerHTML = `<strong>تم حفظ الطلب بانتظار التحويل ومراجعته</strong>
-                        <p dir="ltr">${escapeHtml(result.id)}</p>
-                        <p>حوّل ${escapeHtml(BYS_SALES.money(result.total, result.currency))} عبر Whish إلى BYS Cosmetics على الرقم
-                            <span dir="ltr">+961 81 394 916</span> واحتفظ بالإيصال.</p>
-                        <button type="button" class="whish-copy" data-copy-whish="+96181394916">نسخ رقم Whish</button>`;
-                    if (result.notificationSent === false) { const warning = document.createElement("p"); warning.textContent = "Order saved, but the email notification could not be sent."; receipt.append(warning); }
-                    receipt.hidden = false;
-                    showToast("تم حفظ الطلب بانتظار مراجعة التحويل");
-                }
-            } catch (error) {
-                status.textContent = error.status === 409
-                    ? "تغيّرت الأسعار أو بيانات الحساب. راجع السلة قبل إعادة الإرسال."
-                    : "تعذّر تأكيد حفظ الطلب. أعد المحاولة.";
-                if (!status.isConnected && firebaseAccount.user === user) showToast(status.textContent);
-            } finally {
-                orderSaving = false;
-                submit.disabled = false;
-            }
-        });
-        return;
-    }
+    if (button.dataset.payment) return BYS_MARKET.choosePayment(button.dataset.payment);
     if (button.dataset.settings) return openSettingsOption(button.dataset.settings);
     if (button.dataset.action === "menu") return showView("settings");
 });
@@ -2120,7 +2041,7 @@ document.addEventListener("error", (event) => {
 
 // بدء التطبيق
 const initialCountry = COUNTRIES.find(country => country.code === countryCode);
-$("#changeCountry").textContent = `${initialCountry.flag} ${initialCountry.name} ▾`;
+BYS_MARKET.updateHeader();
 $("#app").classList.remove("hidden");
 renderAll();
 if (adminProductLink) $("#adminProductLinkStatus").hidden = false;

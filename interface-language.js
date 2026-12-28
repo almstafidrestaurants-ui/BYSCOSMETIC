@@ -211,6 +211,8 @@ Pay using PayPal|ادفع عبر PayPal|Mit PayPal bezahlen
 Whish is a manual transfer. Orders are not marked paid automatically. Visa and PayPal are not connected.|الدفع عبر Whish تحويل يدوي. لا تُعلّم الطلبات كمدفوعة تلقائيًا. Visa وPayPal غير مفعّلين.|Whish ist eine manuelle Überweisung. Bestellungen werden nicht automatisch als bezahlt markiert. Visa und PayPal sind nicht verbunden.
 Add to cart|أضف إلى السلة|In den Warenkorb
 Edit product|تعديل المنتج|Produkt bearbeiten
+Gifts|الهدايا|Geschenke
+BYS Rewards|مكافآت BYS|BYS Rewards
 Photo unavailable|الصورة غير متاحة|Kein Foto verfügbar
 Toggle favorite|تبديل المفضّلة|Favoritenstatus ändern
 Signed in. Your profile could not be loaded.|تم تسجيل الدخول، لكن تعذّر تحميل ملفك.|Angemeldet. Dein Profil konnte nicht geladen werden.

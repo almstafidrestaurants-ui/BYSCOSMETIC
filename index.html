@@ -8,8 +8,9 @@
     <title>BYS Cosmetics | Beauty, Elevated</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
-    <link rel="stylesheet" href="style.css?v=native-auth1">
+    <link rel="stylesheet" href="style.css?v=market1">
     <link rel="stylesheet" href="admin.css?v=labels5">
+    <link rel="stylesheet" href="market.css?v=1">
 </head>
 <body>
     <dialog id="openingScreen" aria-label="BYS Cosmetics opening image">
@@ -161,6 +162,7 @@
         </header>
         <main>
             <section class="view" id="homeView">
+                <button type="button" id="bpExpiryNotice" data-view="gifts" class="bp-expiry-notice" hidden></button>
                 <!-- سلايدر الواجهة: الصور والعناوين يتم التحكم فيها من script.js -->
                 <section class="home-banner" aria-label="Featured beauty collection">
                     <img src="images/banners/bys-home.webp" width="1364" height="768" alt="Your Beauty Ritual — Discover BYS" fetchpriority="high">
@@ -192,6 +194,7 @@
             <section class="view hidden" id="brandsView"><div class="page-heading"><button data-view="home">‹</button><h1>Our Brands</h1></div><div class="brands-page" id="allBrands"></div></section>
             <section class="view hidden" id="favoritesView"><div class="page-heading"><button data-view="home">‹</button><h1>My Favorites</h1></div><div class="product-grid" id="favoriteProducts"></div></section>
             <section class="view hidden" id="cartView"><div class="page-heading"><button data-view="home">‹</button><h1>Shopping Bag</h1></div><div id="cartOrderReceipt" class="cart-order-receipt" role="status" hidden></div><div id="cartItems"></div><div class="cart-summary" id="cartSummary"></div></section>
+            <section class="view hidden" id="giftsView"><div class="page-heading"><button data-view="home" aria-label="Back">‹</button><h1>BYS Rewards</h1></div><div id="giftsContent"></div></section>
             <section class="view hidden" id="accountView"><div class="page-heading"><button data-view="home">‹</button><h1>My Account</h1></div>
                 <div class="profile-panel">
                 <p id="adminProductLinkStatus" role="status" hidden>سجّل الدخول إلى حساب الأدمن لتعديل صور المنتجات وأسعارها.</p>
@@ -383,6 +386,11 @@
         <small>Favorites</small>
     </button>
 
+    <button data-view="gifts">
+        <span class="nav-icon"><i data-lucide="gift"></i></span>
+        <small>Gifts</small>
+    </button>
+
     <button data-view="account">
         <span class="nav-icon">
             <i data-lucide="user-round"></i>
@@ -441,8 +449,9 @@
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script src="catalog.js?v=spark1"></script>
     <script src="catalog-products.js?v=native-auth1"></script>
-    <script src="sale-pricing.js?v=2"></script>
-    <script src="script.js?v=native-auth1"></script>
-    <script src="interface-language.js?v=native-auth1"></script>
+    <script src="sale-pricing.js?v=3"></script>
+    <script src="market.js?v=1"></script>
+    <script src="script.js?v=free2"></script>
+    <script src="interface-language.js?v=market1"></script>
 </body>
 </html>

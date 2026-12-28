@@ -2,7 +2,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import {
     getAuth, GoogleAuthProvider, FacebookAuthProvider, OAuthProvider, signInWithCredential, signInWithPopup, signInWithRedirect, getRedirectResult, sendPasswordResetEmail, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, serverTimestamp, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, limit, serverTimestamp, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
 
 const app = initializeApp({
     apiKey: "AIzaSyD3yckhrfXDbJGzzimy7ri0iZCsGYAEdWU",
@@ -14,6 +15,31 @@ const app = initializeApp({
 });
 const auth = getAuth(app);
 const db = getFirestore(app);
+// All secure rewards and payment actions now use the existing ASP.NET API.
+// Firebase Spark remains responsible for authentication, live catalog, and storage.
+const marketRequest = async (action, data = {}) => {
+    const user = auth.currentUser;
+    if (!user) throw new Error("Sign in to continue.");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+        const token = await user.getIdToken();
+        const res = await fetch("https://almstafid.com/bysauthapi/market", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({ ...data, action })
+        });
+        const value = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            const error = new Error(typeof value.message === "string" ? value.message :
+                res.status === 404 ? "The new market service is not published yet." :
+                "Unable to complete the request (" + res.status + ").");
+            error.status = res.status; throw error;
+        }
+        return value;
+    } finally { clearTimeout(timer); }
+};
 const profileDoc = user => doc(db, "profiles", user.uid);
 
 async function verificationRequest(path, body, user) {
@@ -111,6 +137,20 @@ const announcement = doc(db, "storeSettings", "announcement");
 const documents = snapshot => snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
 
 export const storeData = {
+    market: marketRequest,
+    watchMarket: (country,next,error) => {
+        const marketDoc=doc(db,"markets",country);
+        let config=null, products={}, loaded=[false,false];
+        const emit=()=>{ if(loaded.every(Boolean)) next({config, products}); };
+        const a=onSnapshot(marketDoc,{includeMetadataChanges:true},s=>{if(s.metadata.fromCache)return;config=s.data()||null;loaded[0]=true;emit();},error);
+        const b=onSnapshot(collection(marketDoc,"products"),{includeMetadataChanges:true},s=>{if(s.metadata.fromCache)return;products=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));loaded[1]=true;emit();},error);
+        return ()=>{a();b();};
+    },
+    watchAlerts: (next,error) => onSnapshot(query(collection(db,"adminAlerts"),orderBy("createdAt","desc"),limit(100)),s=>next(documents(s)),error),
+    notifyTransfer: async orderId => {
+        try {const result=await verificationRequest("notify-order",{orderId},auth.currentUser);return result.sent===true;} catch {return false;}
+    },
+
     watchAdmin: (uid, next, error) => onSnapshot(doc(db, "admins", uid), { includeMetadataChanges: true }, item => {
         if (!item.metadata.fromCache) next(item.data()?.active === true);
     }, error),
@@ -134,7 +174,7 @@ export const storeData = {
     },
     listOrders: async (start, end) => documents(await getDocsFromServer(query(orders,
         where("createdAt", ">=", start), where("createdAt", "<", end), orderBy("createdAt", "desc")))),
-    updateOrder: (id, status, uid) => updateDoc(doc(orders, id), { status, statusBy: uid, statusAt: serverTimestamp() }),
+    updateOrder: (id, status, uid) => marketRequest("adminStatus",{orderId:id,status}),
     async listProfiles() {
         const [profiles, codes] = await Promise.all([
             getDocsFromServer(collection(db, "profiles")), getDocsFromServer(collection(db, "consultantCodes"))
