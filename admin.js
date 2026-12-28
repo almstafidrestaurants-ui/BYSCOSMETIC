@@ -1,6 +1,7 @@
-import { mountMarketAdmin } from "./market-admin.js?v=free2";
+import { mountMarketAdmin } from "./market-admin.js?v=tracking4";
+import { mountTrackingAdmin } from "./admin-tracking.js?v=tracking4";
 const roleNames = { customer: "زبائن", consultant: "مستشارات", merchant: "جملة" };
-const statusNames = { "awaiting-transfer":"بانتظار التحويل", pending: "قيد المراجعة", confirmed: "مؤكّد", cancelled: "ملغى" };
+const statusNames = { "awaiting-transfer":"بانتظار التحويل", pending: "قيد المراجعة", partial: "عربون مؤكد", confirmed: "مؤكّد", cancelled: "ملغى" };
 const beirut = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Beirut", year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
@@ -177,6 +178,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
             <button type="button" data-tab="sales" aria-pressed="true">المبيعات</button>
             <button type="button" data-tab="people" aria-pressed="false">الحسابات وتسجيل بيع</button>
             <button type="button" data-tab="products" aria-pressed="false">المنتجات</button>
+            <button type="button" data-tab="tracking" aria-pressed="false">الطلبات والتوصيل</button>
             <button type="button" data-tab="market" aria-pressed="false">الدول والمحافظ والنقاط</button>
             <button type="button" data-tab="banner" aria-pressed="false">شريط الإعلان</button>
         </nav>
@@ -216,6 +218,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         <section data-panel="products" hidden>
             ${productEditorMarkup()}
         </section>
+        <section data-panel="tracking" hidden></section>
         <section data-panel="market" hidden></section>
         <section data-panel="banner" hidden>
             <form id="adminBannerForm">
@@ -229,6 +232,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     document.body.append(dialog);
     const $ = selector => dialog.querySelector(selector);
     const marketAdmin=mountMarketAdmin($('[data-panel="market"]'),{storeData,products,pricing});
+    const trackingAdmin=mountTrackingAdmin($('[data-panel="tracking"]'),{storeData,pricing,dayBoundary,todayInBeirut});
     dialog.addEventListener("close",()=>marketAdmin.close());
     const salesForm = $("#adminSalesFilter");
     const salesStatus = $("#adminSalesStatus");
@@ -291,8 +295,9 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
                     <p><span>قبل الخصم</span> ${html(pricing.money(order.subtotal, order.currency))} · <span>الخصم</span> ${html(pricing.money(order.discount, order.currency))}</p>
                 </details>
                 <div class="admin-order-actions">
-                    ${order.status === "pending" ? `<button type="button" class="admin-primary" data-status="confirmed" data-order="${html(order.id)}">تأكيد التحويل</button>` : ""}
-                    ${order.status !== "cancelled" ? `<button type="button" data-status="cancelled" data-order="${html(order.id)}">إلغاء الطلب</button>` : ""}
+                    ${order.trackingVersion===2 ? '<button type="button" data-open-tracking>إدارة الدفعات والتوصيل</button>' : ""}
+                    ${order.trackingVersion!==2 && order.status === "pending" ? `<button type="button" class="admin-primary" data-status="confirmed" data-order="${html(order.id)}">تأكيد التحويل</button>` : ""}
+                    ${order.trackingVersion!==2 && order.status !== "cancelled" ? `<button type="button" data-status="cancelled" data-order="${html(order.id)}">إلغاء الطلب</button>` : ""}
                 </div>
             </article>`;
         }).join("") || "<p>لا توجد طلبات مطابقة.</p>";
@@ -482,11 +487,13 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         }
     });
     dialog.addEventListener("click", async event => {
+        if(event.target.closest("[data-open-tracking]")){ $('button[data-tab="tracking"]').click(); return; }
         const tab = event.target.closest("button[data-tab]");
         if (!tab) return;
         dialog.querySelectorAll("[data-tab]").forEach(button => button.setAttribute("aria-pressed", String(button === tab)));
         dialog.querySelectorAll("[data-panel]").forEach(section => { section.hidden = section.dataset.panel !== tab.dataset.tab; });
         if(tab.dataset.tab==="market") marketAdmin.open(); else marketAdmin.close();
+        if (tab.dataset.tab === "tracking") trackingAdmin.open();
         if (tab.dataset.tab === "sales") await loadReport();
         if (tab.dataset.tab === "people") {
             for (const select of manualLines.querySelectorAll("select")) {

@@ -1549,13 +1549,13 @@ document.addEventListener("click", event => {
 
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=free2"));
+        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=tracking4"));
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         BYS_MARKET.start(countryCode);
         BYS_MARKET.detect(true);
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=free2").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=tracking4").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1575,6 +1575,7 @@ async function connectAccount() {
             const emptyProfile = {};
             signedInProfile = emptyProfile;
             BYS_MARKET.refreshWallet();
+            BYS_TRACKING.authChanged();
             profileLoaded = false;
             $("#cartOrderReceipt").hidden = true;
             $("#cartOrderReceipt").textContent = "";
@@ -1817,6 +1818,7 @@ function showView(name, addHistory = true) {
     currentView = name;
     document.body.classList.toggle("bys-settings-open", name === "settings");
     document.body.classList.toggle("bys-gifts-open", name === "gifts");
+    document.body.classList.toggle("bys-tracking-open", name === "tracking");
     document.body.classList.toggle("bys-cart-open", name === "cart");
     document.body.classList.toggle("bys-account-open", name === "account");
     document.querySelectorAll(".view").forEach((view) => view.classList.add("hidden"));
@@ -1831,6 +1833,7 @@ function showView(name, addHistory = true) {
     if (name === "favorites") renderFavorites();
     if (name === "account") fillCustomerProfile();
     if (name === "gifts") { BYS_MARKET.renderGifts(); BYS_MARKET.refreshWallet(); }
+    if (name === "tracking") { BYS_TRACKING.render(); BYS_TRACKING.refresh(); }
     if (window.lucide) lucide.createIcons();
     window.scrollTo({ top: 0, behavior: "instant" });
 }

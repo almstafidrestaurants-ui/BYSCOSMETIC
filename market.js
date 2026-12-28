@@ -24,14 +24,14 @@ const BYS_MARKET=(()=>{
   if(!storeData)return;
   if(region===c&&unsub&&!force)return;
   activeTransfer=null;
-  unsub?.();const notice=document.getElementById("bpExpiryNotice");if(notice)notice.hidden=true;region=c;config=null;products={};ready=false;wallet=null;walletError=false;walletLoading=false;marketError=false;walletSeq++;
+  unsub?.();const notice=document.getElementById("bpExpiryNotice");if(notice)notice.hidden=true;region=c;config=null;products={};ready=false;BYS_TRACKING.marketChanged(null,false);wallet=null;walletError=false;walletLoading=false;marketError=false;walletSeq++;
   const g=++generation;
   unsub=storeData.watchMarket(c,({config:m,products:p})=>{
    if(g!==generation)return;
-   config=m;products=p;ready=true;marketError=false;
+   config=m;products=p;ready=true;marketError=false;BYS_TRACKING.marketChanged(config,true);
    updateHeader();renderAll();
    if(currentView==="product"&&currentProductId)showProduct(currentProductId);
-  },()=>{if(g!==generation)return;ready=false;marketError=true;renderAll();});
+  },()=>{if(g!==generation)return;ready=false;marketError=true;BYS_TRACKING.marketChanged(null,false);renderAll();});
   refreshWallet();
  }
  function updateHeader(){const el=document.querySelector("#changeCountry");const country=COUNTRIES.find(x=>x.code===countryCode);if(el&&country)el.textContent=country.flag+" "+label(countryCode)+" · "+currency(countryCode)+" ▾";}
@@ -141,16 +141,16 @@ const BYS_MARKET=(()=>{
  function renderTransfer(result){
   const panel=document.querySelector("#paymentSelection")||document.querySelector("#pendingTransfers");if(!panel)return;
   activeTransfer=result;const options=document.querySelector("#paymentOptions");if(options)options.hidden=false;
-  panel.hidden=false;panel.innerHTML='<div class="whish-manual-box"><strong>'+h(result.walletName)+'</strong><div class="whish-transfer-amount">'+h(BYS_SALES.money(result.total,result.currency))+'</div><small>'+h(t("order"))+' · '+h(result.id.slice(0,12))+'</small><p>'+h(t("receiver"))+'</p><div class="reward-receiver"><strong dir="ltr">'+h(result.receiver)+'</strong><button type="button" data-copy-receiver="'+h(result.receiver)+'">'+h(t("copy"))+'</button></div><p>'+h(result.instructions)+'</p><p>'+h(t("locked"))+'</p><form id="marketTransferForm"><label>'+h(t("transfer"))+' <input name="reference" required maxlength="100" autocomplete="off"></label><button class="checkout" type="submit">'+h(t("submit"))+'</button><p role="status"></p></form></div>';
+  panel.hidden=false;panel.innerHTML='<div class="whish-manual-box"><strong>'+h(result.walletName)+'</strong><div class="whish-transfer-amount">'+h(BYS_SALES.money(result.tracking?result.due:result.total,result.currency))+'</div>'+(result.tracking?'<div class="checkout-balance"><span>'+h(BYS_TRACKING.tr("invoice"))+'</span><strong>'+h(BYS_SALES.money(result.total,result.currency))+'</strong><span>'+h(BYS_TRACKING.tr("balance"))+'</span><strong>'+h(BYS_SALES.money(Math.max(0,result.total-result.paid-result.due),result.currency))+'</strong></div><button class="reward-link" type="button" data-view="tracking">'+h(BYS_TRACKING.tr("title"))+'</button>':'')+'<small>'+h(t("order"))+' · '+h(result.id.slice(0,12))+'</small><p>'+h(t("receiver"))+'</p><div class="reward-receiver"><strong dir="ltr">'+h(result.receiver)+'</strong><button type="button" data-copy-receiver="'+h(result.receiver)+'">'+h(t("copy"))+'</button></div><p>'+h(result.instructions)+'</p><p>'+h(t("locked"))+'</p><form id="marketTransferForm"><label>'+h(t("transfer"))+' <input name="reference" required maxlength="100" autocomplete="off"></label><button class="checkout" type="submit">'+h(t("submit"))+'</button><p role="status"></p></form></div>';
   panel.querySelector("form").addEventListener("submit",async ev=>{
    ev.preventDefault();const form=ev.currentTarget,btn=form.querySelector("button"),status=form.querySelector('[role="status"]');
    if(orderSaving)return;orderSaving=true;btn.disabled=true;
    try{
-    await storeData.market("submitPayment",{orderId:result.id,reference:form.elements.reference.value});
+    const submitted=await storeData.market("submitPayment",{orderId:result.id,reference:form.elements.reference.value,attempt:result.tracking?result.attempt:0});
     // Email is best-effort using the existing notification service. The server also saves a dashboard alert.
-    storeData.notifyTransfer(result.id).catch(()=>{});
+    storeData.notifyTransfer(result.id,result.tracking?(submitted.attempt||result.attempt):0).catch(()=>{});
     const receipt=document.querySelector("#cartOrderReceipt");receipt.textContent=t("pending")+" · "+result.id.slice(0,12);receipt.hidden=false;
-    activeTransfer=null;panel.innerHTML='<p role="status">'+h(t("pending"))+'</p>';showToast(t("pending"));
+    activeTransfer=null;panel.innerHTML='<p role="status">'+h(t("pending"))+'</p>'+(result.tracking?'<button class="checkout" data-view="tracking">'+h(BYS_TRACKING.tr("title"))+'</button>':'');if(result.tracking)BYS_TRACKING.refresh();showToast(t("pending"));
    }catch(e){status.textContent=e.message||t("unavailable");btn.disabled=false;}
    finally{orderSaving=false;}
   });
@@ -168,16 +168,21 @@ const BYS_MARKET=(()=>{
   const w=wallets().find(w=>w.id===id),items=PRODUCTS.filter(p=>cart[p.id]>0);
   if(!w||!items.length||items.some(p=>priceOf(p)===null))return showToast(t("unavailable"));
   const pricing=consultantCartPricing(items),panel=document.querySelector("#paymentSelection");
-  panel.hidden=false;panel.innerHTML='<div class="whish-manual-box"><strong>'+h(w.name)+'</strong><div class="whish-transfer-amount">'+h(BYS_SALES.money(pricing.total,pricing.currency))+'</div><button type="button" class="checkout">'+h(t("start"))+'</button><p role="status"></p></div>';
+  const tt=BYS_TRACKING.tr,deposit=config?.currency==="USD"?500:Number(config?.depositMinor||0),eligibleDeposit=!!(config?.trackingEnabled&&config?.depositEnabled&&Number.isSafeInteger(deposit)&&deposit>0&&pricing.total>deposit);
+  const tracked=!!config?.trackingEnabled;const money=n=>h(BYS_SALES.money(n,pricing.currency));
+  panel.hidden=false;panel.innerHTML='<div class="whish-manual-box"><strong>'+h(w.name)+'</strong><div class="whish-transfer-amount">'+money(pricing.total)+'</div>'+ (eligibleDeposit?'<fieldset class="checkout-pay-choice"><legend>'+h(tt("invoice"))+'</legend><label><input type="radio" name="payChoice" value="full" checked><span>'+h(tt("full"))+'</span><strong>'+money(pricing.total)+'</strong></label><label><input type="radio" name="payChoice" value="deposit"><span>'+h(tt("deposit"))+'<small>'+h(tt("balance"))+' · '+money(pricing.total-deposit)+'</small></span><strong>'+money(deposit)+'</strong></label><p>'+h(tt("amountWarning"))+'</p></fieldset>':'')+(tracked?'<label class="checkout-address">'+h(tt('address'))+'<textarea name="deliveryAddress" maxlength="300" rows="2" required>'+h(getCustomerProfile().address||'')+'</textarea></label>':'')+'<button type="button" class="checkout" data-create-market>'+h(t("start"))+'</button><p role="status"></p></div>';
   const c=countryCode,user=firebaseAccount.user,lines=items.map(p=>({id:p.id,quantity:cart[p.id]}));
-  const signature=JSON.stringify([user.uid,c,id,lines,pricing.total]);
-  panel.querySelector("button").addEventListener("click",async ev=>{
+  panel.querySelector('[data-create-market]').addEventListener("click",async ev=>{
    if(orderSaving||countryCode!==c||firebaseAccount.user!==user)return;
+   const mode=eligibleDeposit&&panel.querySelector('[name="payChoice"]:checked')?.value==="deposit"?"deposit":"full";
+   const expectedDue=mode==="deposit"?deposit:pricing.total;
+   const deliveryAddress=panel.querySelector('[name="deliveryAddress"]')?.value.trim()||"";
+   if(tracked&&!deliveryAddress){panel.querySelector('[role="status"]').textContent=tt("addressRequired");return;}
+   const signature=JSON.stringify([user.uid,c,id,lines,pricing.total,mode,expectedDue,deliveryAddress]);
    const btn=ev.currentTarget,status=panel.querySelector('[role="status"]');orderSaving=true;btn.disabled=true;
-   try{const result=await storeData.market("createOrder",{country:c,lines,walletId:id,expectedTotal:pricing.total,key:requestKey(signature)});
+   try{const result=await storeData.market("createOrder",{country:c,lines,walletId:id,expectedTotal:pricing.total,paymentMode:mode,expectedDue,deliveryAddress,key:requestKey(signature)});
     finishRequest(signature);for(const line of lines){const remaining=(cart[line.id]||0)-line.quantity;if(remaining>0)cart[line.id]=remaining;else delete cart[line.id];}save("bys-cart",cart);
-    // Keep cart and transfer details visible even when the order emptied the shopping bag.
-    renderCart();renderTransfer(result);
+    renderCart();renderTransfer(result);if(result.tracking)BYS_TRACKING.created(result.id);
    }catch(e){status.textContent=e.message||t("unavailable");btn.disabled=false;}finally{orderSaving=false;}
   });
  }

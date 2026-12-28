@@ -10,7 +10,7 @@
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
     <link rel="stylesheet" href="style.css?v=market1">
     <link rel="stylesheet" href="admin.css?v=labels5">
-    <link rel="stylesheet" href="market.css?v=rewards3">
+    <link rel="stylesheet" href="market.css?v=tracking4">
 </head>
 <body>
     <dialog id="openingScreen" aria-label="BYS Cosmetics opening image">
@@ -194,6 +194,7 @@
             <section class="view hidden" id="brandsView"><div class="page-heading"><button data-view="home">‹</button><h1>Our Brands</h1></div><div class="brands-page" id="allBrands"></div></section>
             <section class="view hidden" id="favoritesView"><div class="page-heading"><button data-view="home">‹</button><h1>My Favorites</h1></div><div class="product-grid" id="favoriteProducts"></div></section>
             <section class="view hidden" id="cartView"><div class="page-heading"><button data-view="home">‹</button><h1>Shopping Bag</h1></div><div id="cartOrderReceipt" class="cart-order-receipt" role="status" hidden></div><div id="cartItems"></div><div class="cart-summary" id="cartSummary"></div></section>
+            <section class="view hidden" id="trackingView"><div class="page-heading"><button data-view="home" aria-label="Back">‹</button><h1 id="trackingTitle">My orders</h1></div><div id="trackingContent"></div></section>
             <section class="view hidden" id="giftsView"><div class="page-heading"><button data-view="home" aria-label="Back">‹</button><h1>BYS Rewards</h1></div><div id="giftsContent"></div></section>
             <section class="view hidden" id="accountView"><div class="page-heading"><button data-view="home">‹</button><h1>My Account</h1></div>
                 <div class="profile-panel">
@@ -386,6 +387,8 @@
         <small>Favorites</small>
     </button>
 
+    <button data-view="tracking" id="trackingNav" hidden><span class="nav-icon"><i data-lucide="truck"></i></span><small>My orders</small></button>
+
     <button data-view="gifts">
         <span class="nav-icon"><i data-lucide="gift"></i></span>
         <small>Gifts</small>
@@ -450,8 +453,9 @@
     <script src="catalog.js?v=spark1"></script>
     <script src="catalog-products.js?v=native-auth1"></script>
     <script src="sale-pricing.js?v=3"></script>
-    <script src="market.js?v=rewards3"></script>
-    <script src="script.js?v=rewards3"></script>
+    <script src="market.js?v=tracking4"></script>
+    <script src="tracking.js?v=tracking4"></script>
+    <script src="script.js?v=tracking4"></script>
     <script src="interface-language.js?v=market1"></script>
 </body>
 </html>

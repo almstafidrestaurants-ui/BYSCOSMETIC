@@ -147,8 +147,8 @@ export const storeData = {
         return ()=>{a();b();};
     },
     watchAlerts: (next,error) => onSnapshot(query(collection(db,"adminAlerts"),orderBy("createdAt","desc"),limit(100)),s=>next(documents(s)),error),
-    notifyTransfer: async orderId => {
-        try {const result=await verificationRequest("notify-order",{orderId},auth.currentUser);return result.sent===true;} catch {return false;}
+    notifyTransfer: async (orderId,attempt=0) => {
+        try {const result=await verificationRequest("notify-order",{orderId,attempt},auth.currentUser);return result.sent===true;} catch {return false;}
     },
 
     watchAdmin: (uid, next, error) => onSnapshot(doc(db, "admins", uid), { includeMetadataChanges: true }, item => {
