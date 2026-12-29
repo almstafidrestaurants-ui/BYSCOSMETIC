@@ -266,6 +266,7 @@ function escapeHtml(value) {
 
 // سعر المنتج حسب الدولة المختارة، بدون أي تحويل للعملة
 function priceOf(product) {
+    if (!BYS_PRESENTATION.visibleProduct(product)) return null;
     const value = BYS_MARKET.value(product,"price");
     return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
@@ -284,9 +285,10 @@ function oldPriceOf(product) {
     return Number.isFinite(old) && current !== null && old > current ? old : null;
 }
 function priceDisplay(product) {
-    const old = oldPriceOf(product);
+    if (!BYS_PRESENTATION.enabled("prices")) return "";
+    const old = BYS_PRESENTATION.enabled("oldPrices") ? oldPriceOf(product) : null;
     return (old === null ? "" : '<del class="old-price">' + escapeHtml(formatPrice(product, old)) + '</del>') +
-        '<span class="current-price">' + escapeHtml(formatPrice(product)) + '</span>' + BYS_MARKET.bp(product);
+        '<span class="current-price">' + escapeHtml(formatPrice(product)) + '</span>' + (BYS_PRESENTATION.enabled("points") ? BYS_MARKET.bp(product) : "");
 }
 function matchesCatalogCategory(product, name) {
     return categoryOf(product) === name || (name === "Offers" && oldPriceOf(product) !== null);
@@ -424,7 +426,7 @@ function selectCountry(code) {
     $("#app").classList.remove("hidden");
     const selected = COUNTRIES.find((country) => country.code === code);
     $("#changeCountry").textContent = `${selected.flag} ${selected.name} ▾`;
-    BYS_MARKET.start(code);BYS_MARKET.updateHeader();
+    BYS_MARKET.start(code);BYS_MARKET.updateHeader();watchPresentation();
     renderAll();
     if (userRole === "customer" || userRole === "consultant") {
         showView("home");
@@ -539,7 +541,7 @@ function categoryCard(category) {
 
 // رسم بطاقة المنتج مع المفضلة وزر إضافة السلة
 function productCard(product, showcase = false) {
-    const available = priceOf(product) !== null;
+    const available = priceOf(product) !== null && BYS_PRESENTATION.canShop();
     const liked = favorites.includes(product.id);
     const unit = product.unit?.trim();
     const originalImage = imageOf(product);
@@ -554,7 +556,7 @@ function productCard(product, showcase = false) {
         </div>
         <div class="product-body">
             <span class="product-brand">${escapeHtml(product.brand)}</span>
-            <div class="product-title">${escapeHtml(product.name)}</div>
+            <div class="product-title">${escapeHtml(product.name)}</div><small class="product-code">${escapeHtml(productCodeLabel())}: ${escapeHtml(product.code||"0")}</small>
             ${unit ? `<p class="product-unit">${escapeHtml(unit)}</p>` : ""}
             ${productEditLink(product)}
             <div class="product-bottom">
@@ -565,8 +567,10 @@ function productCard(product, showcase = false) {
     </article>`;
 }
 
+function productCodeLabel(){return ({ar:"كود الصنف",en:"Product code",de:"Artikelcode"})[document.documentElement.lang]||"Product code";}
 function renderHome() {
-    const categories = CATEGORIES.map(categoryCard).join("");
+    const visible=PRODUCTS.filter(BYS_PRESENTATION.visibleProduct);
+    const categories = CATEGORIES.filter(c=>!BYS_PRESENTATION.hiddenCategory(c.name)).map(categoryCard).join("");
     const allCategoriesCard = (action) => `
         <button type="button" class="category-item all-categories-item" ${action}>
             <img src="images/ui/all-categories.svg" alt="" width="80" height="80">
@@ -587,14 +591,14 @@ if (window.lucide) {
 }
 
     // قوائم العرض مؤقتة حتى يحدد المدير الأكثر مبيعاً والجديد فعلاً
-    $("#bestProducts").innerHTML = PRODUCTS.slice(0, 8).map((product) => productCard(product, true)).join("");
-    $("#newProducts").innerHTML = PRODUCTS.slice(-8).map((product) => productCard(product, true)).join("");
-    $("#categoryShowcases").innerHTML = CATEGORIES.map(category => {
-        const products = PRODUCTS.filter(product => matchesCatalogCategory(product, category.name)).slice(0, 8);
+    $("#bestProducts").innerHTML = visible.slice(0, 8).map((product) => productCard(product, true)).join("");
+    $("#newProducts").innerHTML = visible.slice(-8).map((product) => productCard(product, true)).join("");
+    $("#categoryShowcases").innerHTML = CATEGORIES.filter(c=>!BYS_PRESENTATION.hiddenCategory(c.name)).map(category => {
+        const products = visible.filter(product => matchesCatalogCategory(product, category.name)).slice(0, 8);
         if (!products.length) return "";
         return `<section class="category-showcase"><div class="section-heading"><h2>${escapeHtml(category.name)}</h2><button data-category="${escapeHtml(category.name)}">View All <span>›</span></button></div><div class="product-grid home-products">${products.map(product => productCard(product, true)).join("")}</div></section>`;
     }).join("");
-    const brands = [...new Set(PRODUCTS.map((product) => product.brand))];
+    const brands = [...new Set(visible.map((product) => product.brand))];
     $("#homeBrands").innerHTML = brands.map((brand) => {
         // Show a clean typographic brand mark until the verified official logo is supplied.
         return `<button class="brand-tile" data-brand="${escapeHtml(brand)}" aria-label="Shop ${escapeHtml(brand)}">
@@ -606,14 +610,14 @@ if (window.lucide) {
 
 function renderProducts() {
     $("#addCatalogProduct").hidden = !canEditCatalog || !CATEGORIES.some(item => item.name === activeFilter);
-    const filters = ["All", ...CATEGORIES.map((category) => category.name)];
+    const filters = ["All", ...CATEGORIES.filter(c=>!BYS_PRESENTATION.hiddenCategory(c.name)).map((category) => category.name)];
     $("#filterBar").innerHTML = filters.map((name) => `
         <button class="${activeFilter === name ? "active" : ""}" data-filter="${escapeHtml(name)}">${escapeHtml(name)}</button>
     `).join("");
     let list = PRODUCTS.filter((product) => {
         const matchesCategory = activeFilter === "All" || matchesCatalogCategory(product, activeFilter);
-        const matchesSearch = `${product.name} ${product.brand}`.toLowerCase().includes(searchTerm.toLowerCase());
-        return matchesCategory && matchesSearch;
+        const matchesSearch = `${product.name} ${product.brand} ${product.code||"0"}`.toLowerCase().includes(searchTerm.toLowerCase());
+        return matchesCategory && matchesSearch && BYS_PRESENTATION.visibleProduct(product);
     });
     const sort = $("#sortSelect").value;
     if (sort === "low") list.sort((a, b) => (priceOf(a) ?? Infinity) - (priceOf(b) ?? Infinity));
@@ -638,13 +642,14 @@ function updateFavoritesBadge() {
 
 function renderFavorites() {
     updateFavoritesBadge();
-    const list = PRODUCTS.filter((product) => favorites.includes(product.id));
+    const list = PRODUCTS.filter((product) => favorites.includes(product.id)&&BYS_PRESENTATION.visibleProduct(product));
     $("#favoriteProducts").innerHTML = list.length ? list.map(productCard).join("") : `<p class="empty">Your favorites will appear here ♡</p>`;
 }
 
 // Consultant discounts: tier is based on the full cart subtotal before discounts.
 const originalProducts = new Map(PRODUCTS.map(product => [product.id, { ...product }]));
-let storeData;
+let storeData, controlData;
+function watchPresentation(){BYS_MARKET.refreshRole();BYS_PRESENTATION.start(controlData,countryCode,()=>{renderAll();if(currentView==="product"&&currentProductId)showProduct(currentProductId)});}
 let catalogAvailable = false;
 let canEditCatalog = false;
 let mountDirectProductEditor;
@@ -698,7 +703,7 @@ function finishRequest(signature) {
 }
 
 function renderCart() {
-    const items = PRODUCTS.filter((product) => cart[product.id] > 0);
+    const items = PRODUCTS.filter((product) => cart[product.id] > 0 && BYS_PRESENTATION.visibleProduct(product));
     const count = items.reduce((sum, product) => sum + cart[product.id], 0);
     $("#cartBadge").textContent = count;
     $("#cartBadge").hidden = count === 0;
@@ -717,7 +722,7 @@ function renderCart() {
         <div class="consultant-discount-line"><span>Consultant discounts</span><strong>−${money(pricing.discount)}</strong></div>
         <div class="consultant-total-line"><span>Total</span><strong>${money(pricing.total)}</strong></div>` :
         `<div class="consultant-total-line"><strong>Total</strong><strong>${money(pricing.total)}</strong></div>`;
-    const estimated=items.reduce((n,p)=>n+BYS_MARKET.points(p)*cart[p.id],0);
+    const estimated=BYS_PRESENTATION.enabled("points")?items.reduce((n,p)=>n+BYS_MARKET.points(p)*cart[p.id],0):0;
     $("#cartSummary").innerHTML = (items.length ? `<div><span>Subtotal</span><span>${money(pricing.subtotal)}</span></div>${discountDetails}
         ${estimated?'<p class="reward-cart-points">'+escapeHtml(BYS_MARKET.t("estimate"))+' · '+estimated+' BP</p>':''}
         <p class="small-note">Complete your account before checkout.</p>
@@ -1549,13 +1554,14 @@ document.addEventListener("click", event => {
 
 async function connectAccount() {
     try {
-        ({ account: firebaseAccount, storeData } = await import("./firebase-account.js?v=tracking4"));
+        ({ account: firebaseAccount, storeData, controlData } = await import("./firebase-account.js?v=control2"));
+        watchPresentation();
         firebaseAccount.resumeRedirect().catch(error => { accountStatus.textContent = socialError(error); });
         BYS_MARKET.start(countryCode);
         BYS_MARKET.detect(true);
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=tracking4").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=control2").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1568,12 +1574,14 @@ async function connectAccount() {
                     renderAll();
                     if (currentView === "product" && currentProductId) showProduct(currentProductId);
                 },
-                openProducts: adminProductLink
+                openProducts: adminProductLink, initialTab:adminTab
             });
         }).catch(error => console.error("Could not load the BYS administration module", error));
         firebaseAccount.observe(async user => {
             const emptyProfile = {};
             signedInProfile = emptyProfile;
+            watchPresentation();
+            const controlLink=document.getElementById("openControlCenter");if(controlLink){controlLink.hidden=true;if(user?.emailVerified)controlData.access(user.uid).then(a=>{if(firebaseAccount.user===user)controlLink.hidden=!(a.full||a.grant?.active||a.staff?.active)}).catch(()=>{});}
             BYS_MARKET.refreshWallet();
             BYS_TRACKING.authChanged();
             profileLoaded = false;
@@ -1590,6 +1598,7 @@ async function connectAccount() {
                 const profile = await firebaseAccount.read(user);
                 if (firebaseAccount.user !== user || signedInProfile !== emptyProfile) return;
                 signedInProfile = profile;
+                watchPresentation();
                 profileLoaded = true;
                 BYS_MARKET.refreshWallet();
                 if (profile.role) {
@@ -1669,7 +1678,7 @@ async function saveVerifiedProfile(user, profile) {
     const savedProfile = { ...profile, email: user.email || "", ...(user.phoneNumber && !user.emailVerified ? { phone: user.phoneNumber } : {}) };
     await firebaseAccount.write(user, savedProfile);
     if (firebaseAccount.user !== user) return;
-    signedInProfile = savedProfile;
+    signedInProfile = savedProfile;watchPresentation();
     pendingRegistration = null;
     updateAccountControls(user);
     fillCustomerProfile();
@@ -1793,13 +1802,15 @@ function renderAll() {
     renderFavorites();
     renderCart();
     BYS_MARKET.renderGifts();
+    BYS_PRESENTATION.apply();
 }
 
 // Browser/Android back button follows the shop's internal pages.
 // Keep the original URL unchanged (GitHub Pages compatible).
 const BYS_HISTORY_KEY = "bysShopView";
 const applicationPreview = new URLSearchParams(location.search).get("view") === "application";
-const adminProductLink = new URLSearchParams(location.search).get("admin") === "products";
+const adminTab = new URLSearchParams(location.search).get("admin");
+const adminProductLink = ["products","market","sales","people","tracking","banner"].includes(adminTab);
 const initialView = adminProductLink ? "account" : "home";
 try { history.replaceState({ ...(history.state || {}), [BYS_HISTORY_KEY]: initialView }, "", location.href); } catch (_) {}
 window.addEventListener("popstate", (event) => {
@@ -1808,7 +1819,7 @@ window.addEventListener("popstate", (event) => {
 });
 
 function showView(name, addHistory = true) {
-    if (canEditCatalog && name === "cart") return;
+    if ((canEditCatalog && name === "cart") || (name==="gifts"&&!BYS_PRESENTATION.enabled("gifts")) || (name==="tracking"&&!BYS_PRESENTATION.enabled("tracking"))) return;
     if (!document.getElementById(name + "View")) return;
     if (returnToCheckoutAfterProfile && name !== "account" && name !== "cart") returnToCheckoutAfterProfile = false;
     if (addHistory && name !== currentView) {
@@ -1840,11 +1851,11 @@ function showView(name, addHistory = true) {
 
 function showProduct(id) {
     const product = PRODUCTS.find((item) => item.id === id);
-    if (!product) return;
+    if (!product || !BYS_PRESENTATION.visibleProduct(product)){if(currentView==="product")showView("home",false);return;}
     currentProductId = id;
     $("#productDetail").innerHTML = `<div class="product-detail">
         <img src="${escapeHtml(imageOf(product))}" data-fallback="${sampleOf(product)}" alt="${escapeHtml(product.name)}" decoding="async" fetchpriority="high">
-        <div><p>${escapeHtml(product.brand)}</p><h2>${escapeHtml(product.name)}</h2>
+        <div><p>${escapeHtml(product.brand)}</p><h2>${escapeHtml(product.name)}</h2><small class="product-code">${escapeHtml(productCodeLabel())}: ${escapeHtml(product.code||"0")}</small>
         <p class="detail-category">${escapeHtml(categoryOf(product))}</p>
         ${product.unit?.trim() ? `<p class="product-unit">${escapeHtml(product.unit.trim())}</p>` : ""}
         ${productEditLink(product)}
@@ -1856,9 +1867,9 @@ function showProduct(id) {
 }
 
 function addToCart(id) {
-    if (canEditCatalog) return;
+    if (canEditCatalog || !BYS_PRESENTATION.canShop()) return;
     const product = PRODUCTS.find((item) => item.id === id);
-    if (!product || priceOf(product) === null) return;
+    if (!product || !BYS_PRESENTATION.visibleProduct(product) || priceOf(product) === null) return;
     cart[id] = (cart[id] || 0) + 1;
     save("bys-cart", cart);
     renderCart();
@@ -1869,7 +1880,7 @@ function addToCart(id) {
 function updateCartFeedbackBar() {
     const feedback = document.getElementById("cartFeedback");
     if (!feedback) return;
-    const items = PRODUCTS.filter(product => cart[product.id] > 0);
+    const items = PRODUCTS.filter(product => cart[product.id] > 0 && BYS_PRESENTATION.visibleProduct(product));
     const count = items.reduce((total, product) => total + cart[product.id], 0);
     feedback.classList.toggle("visible", !canEditCatalog && count > 0);
     document.getElementById("cartFeedbackCount").textContent = `${count} ${count === 1 ? "item" : "items"}`;
@@ -1981,6 +1992,7 @@ function openSettingsOption(option) {
         return;
     }
     if (button.id === "checkoutButton") {
+        if(!BYS_PRESENTATION.canShop())return;
         if (canEditCatalog) return;
         if (!profileIsComplete()) {
             returnToCheckoutAfterProfile = true;

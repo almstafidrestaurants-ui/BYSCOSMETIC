@@ -1,7 +1,7 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-market-tracking-v4";
-const STATIC_FILES = ["./", "./index.html", "./edit-products.html", "./edit-products.js?v=tracking4", "./edit-products-language.js?v=native-auth1", "./admin.js?v=tracking4", "./style.css?v=market1", "./script.js?v=tracking4", "./interface-language.js?v=market1", "./firebase-account.js?v=tracking4", "./catalog-products.js?v=native-auth1", "./images/ui/all-categories.svg", "./catalog.js?v=spark1", "./sale-pricing.js?v=3", "./admin.css?v=labels5", "./manifest.webmanifest",
-  "./opening.js?v=3", "./market.js?v=tracking4", "./market.css?v=tracking4", "./market-admin.js?v=tracking4", "./admin-tracking.js?v=tracking4", "./tracking.js?v=tracking4",
+const CACHE_NAME = "bys-control-v2";
+const STATIC_FILES = ["./admin.js?v=control2","./control.html", "./control.css?v=control2", "./control.js?v=control2", "./control-countries.js", "./presentation.js?v=control2", "./firebase-account.js?v=control2", "./catalog-products.js?v=control2", "./catalog.js?v=control2", "./script.js?v=control2", "./style.css?v=control2", "./market.js?v=control2","./", "./index.html", "./edit-products.html", "./edit-products.js?v=tracking4", "./edit-products-language.js?v=native-auth1", "./admin.js?v=control2", "./style.css?v=control2", "./script.js?v=control2", "./interface-language.js?v=market1", "./firebase-account.js?v=control2", "./catalog-products.js?v=control2", "./images/ui/all-categories.svg", "./catalog.js?v=control2", "./sale-pricing.js?v=3", "./admin.css?v=labels5", "./manifest.webmanifest",
+  "./opening.js?v=3", "./market.js?v=control2", "./market.css?v=tracking4", "./market-admin.js?v=control2", "./admin-tracking.js?v=control2", "./tracking.js?v=tracking4",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",
   "./images/opening/opening-01.webp",

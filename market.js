@@ -11,12 +11,21 @@ const BYS_MARKET=(()=>{
  let config=null,region="",products={},ready=false,unsub=null,generation=0,wallet=null,walletOwner="",walletLoading=false,walletError=false,detectBusy=false,detectedAt=0;
  let redeemBusy=false,lastWarning="",activeTransfer=null,marketError=false,walletClockAt=0,walletSeq=0;
  const lang=()=>document.documentElement.lang||"en";
+ const countryWarning=()=>({ar:"اختر بلد تسجيل حسابك لإتمام الشراء",en:"Select your registered country to complete checkout",de:"Wählen Sie Ihr Registrierungsland für den Kauf"})[lang()];
  const currency=c=>(c===region&&config?.currency)||legacy[c]||"USD";
  const configured=c=>!!legacy[c]||c===region&&!!config;
- const local=p=>products[p.id]||{};
- const value=(p,k,c=countryCode)=>{const entry=c===region?local(p):{};if(Object.hasOwn(entry,k))return entry[k];if(c===region&&config?.enabled===false)return null;const k2=k==="price"?"prices":"oldPrices",base=configured(c)?c:"LB";return currency(c)===(legacy[base]||"USD")?(p[k2]?.[base]??null):null;};
- const points=p=>Number.isSafeInteger(local(p).points)&&ready?local(p).points:0;
- const bp=p=>ready?'<span class="bp-badge" dir="ltr"><span class="bp-mini-coin" aria-hidden="true">BP</span><strong>+'+points(p)+'</strong></span>':'';
+ let roleProducts={},roleContext="",roleReady=true,roleUnsub=null,roleSeq=0;
+ const local=p=>{const global=products[p.id]||{}, scoped=roleProducts[p.id]||{};return {...global,...Object.fromEntries(["price","oldPrice","points","giftCost","campaign"].filter(k=>Object.hasOwn(scoped,k)).map(k=>[k,scoped[k]]))};};
+ function refreshRole(force=false){
+  const user=firebaseAccount?.user,role=signedInProfile?.role, active=!!user&&["customer","merchant","consultant"].includes(role)&&signedInProfile?.country===region;
+  const key=active?[user.uid,region,role].join("/"):"";
+  if(key===roleContext&&!force)return;
+  roleContext=key;roleUnsub?.();roleProducts={};roleReady=!active;const seq=++roleSeq;
+  if(active&&storeData)roleUnsub=storeData.watchRoleProducts(region,role,p=>{if(seq!==roleSeq)return;roleProducts=p;roleReady=true;renderAll();if(currentView==="product"&&currentProductId)showProduct(currentProductId)},()=>{if(seq!==roleSeq)return;roleReady=false;renderAll();});
+ }
+ const value=(p,k,c=countryCode)=>{if(c===region&&roleContext&&!roleReady)return null;const entry=c===region?local(p):{};if(Object.hasOwn(entry,k))return entry[k];if(c===region&&config?.enabled===false)return null;const k2=k==="price"?"prices":"oldPrices",base=configured(c)?c:"LB";return currency(c)===(legacy[base]||"USD")?(p[k2]?.[base]??null):null;};
+ const points=p=>BYS_PRESENTATION.enabled("earnPoints")&&Number.isSafeInteger(local(p).points)&&ready?local(p).points:0;
+ const bp=p=>ready&&roleReady&&BYS_PRESENTATION.enabled("points")?'<span class="bp-badge" dir="ltr"><span class="bp-mini-coin" aria-hidden="true">BP</span><strong>+'+points(p)+'</strong></span>':'';
  const label=c=>{try{return new Intl.DisplayNames([lang()],{type:"region"}).of(c)}catch{return c;}};
  const enabled=()=>config?.enabled!==false;
  const wallets=()=>ready&&enabled()?(config?.wallets||[]).filter(w=>w.enabled):[];
@@ -32,11 +41,11 @@ const BYS_MARKET=(()=>{
    updateHeader();renderAll();
    if(currentView==="product"&&currentProductId)showProduct(currentProductId);
   },()=>{if(g!==generation)return;ready=false;marketError=true;BYS_TRACKING.marketChanged(null,false);renderAll();});
-  refreshWallet();
+  refreshRole(force);refreshWallet();
  }
  function updateHeader(){const el=document.querySelector("#changeCountry");const country=COUNTRIES.find(x=>x.code===countryCode);if(el&&country)el.textContent=country.flag+" "+label(countryCode)+" · "+currency(countryCode)+" ▾";}
  async function detect(force=false){
-  if(detectBusy||(!force&&Date.now()-detectedAt<60000))return;
+  if(firebaseAccount?.user&&signedInProfile?.country||detectBusy||(!force&&Date.now()-detectedAt<60000))return;
   detectBusy=true;detectedAt=Date.now();
   try{
    // Only country-level network lookup, never GPS coordinates. A manual selector remains available.
@@ -49,7 +58,7 @@ const BYS_MARKET=(()=>{
    // Preserve carts per country rather than mixing currencies.
    save("bys-cart-"+countryCode,cart);
    countryCode=c;save("bys-country",c);cart=loadSaved("bys-cart-"+c,{});save("bys-cart",cart);
-   start(c);updateHeader();renderAll();showToast(t("location"));
+   start(c);watchPresentation();updateHeader();renderAll();showToast(t("location"));
   }catch{}finally{detectBusy=false;}
  }
  function refreshLocale(){updateHeader();if(currentView==="gifts")renderGifts();const nav=document.querySelector('[data-view="gifts"] small');if(nav)nav.textContent=t("gifts");}
@@ -79,8 +88,8 @@ const BYS_MARKET=(()=>{
  const remainingDays=()=>wallet?.nextExpiry?Math.max(0,Math.ceil((wallet.nextExpiry-serverNow())/dayMs)):null;
  const giftCampaign=p=>["offer","black-friday"].includes(local(p).campaign);
  const isGiftAvailable=p=>Number.isSafeInteger(local(p).giftCost)&&local(p).giftCost>0&&Number.isSafeInteger(local(p).stock)&&local(p).stock>0;
- function gifts(){return PRODUCTS.filter(p=>ready&&enabled()&&giftCampaign(p)).sort((a,b)=>Number(isGiftAvailable(b))-Number(isGiftAvailable(a)));}
- function previewOffers(){return PRODUCTS.filter(p=>!giftCampaign(p)&&matchesCatalogCategory(p,"Offers")).slice(0,8);}
+ function gifts(){return PRODUCTS.filter(p=>BYS_PRESENTATION.visibleProduct(p)&&ready&&enabled()&&giftCampaign(p)).sort((a,b)=>Number(isGiftAvailable(b))-Number(isGiftAvailable(a)));}
+ function previewOffers(){return PRODUCTS.filter(p=>BYS_PRESENTATION.visibleProduct(p)&&!giftCampaign(p)&&matchesCatalogCategory(p,"Offers")).slice(0,8);}
  function renderGifts(){
   const root=document.getElementById("giftsContent");if(!root)return;
   const user=typeof firebaseAccount==="undefined"?null:firebaseAccount?.user;
@@ -105,7 +114,7 @@ const BYS_MARKET=(()=>{
   };
   const giftCard=p=>{
    const l=local(p),cost=Number.isSafeInteger(l.giftCost)&&l.giftCost>0?l.giftCost:0,stock=Number.isSafeInteger(l.stock)?Math.max(0,l.stock):0;
-   const canRedeem=usable&&!wallet.debt&&balance>=cost&&isGiftAvailable(p)&&!redeemBusy;
+   const canRedeem=BYS_PRESENTATION.enabled("redeem")&&BYS_PRESENTATION.canShop()&&usable&&!wallet.debt&&balance>=cost&&isGiftAvailable(p)&&!redeemBusy;
    let action;
    if(!isGiftAvailable(p))action='<button class="reward-redeem muted" disabled>'+h(stock? r("coming"):cost?r("out"):r("coming"))+'</button>';
    else if(!signed)action='<button class="reward-redeem" data-view="account">'+h(user?r("verify"):r("unlock"))+'</button>';
@@ -125,8 +134,10 @@ const BYS_MARKET=(()=>{
   if(window.lucide&&currentView==="gifts")lucide.createIcons();
  }
  async function redemption(id){
+  if(firebaseAccount?.user&&signedInProfile?.country!==region)return showToast(countryWarning());
+  if(!BYS_PRESENTATION.enabled("redeem")||!BYS_PRESENTATION.canShop())return;
   if(redeemBusy)return;
-  const p=PRODUCTS.find(p=>p.id===id);if(!p||!ready||!enabled()||!giftCampaign(p)||!isGiftAvailable(p)||!wallet||walletLoading||walletError||(wallet.nextExpiry&&wallet.nextExpiry<=serverNow())||wallet.debt||wallet.balance<local(p).giftCost||walletOwner!==firebaseAccount?.user?.uid||!window.confirm(t("confirm")+" "+local(p).giftCost+" BP?"))return;
+  const p=PRODUCTS.find(p=>p.id===id);if(!p||!BYS_PRESENTATION.visibleProduct(p)||!ready||!roleReady||!enabled()||!giftCampaign(p)||!isGiftAvailable(p)||!wallet||walletLoading||walletError||(wallet.nextExpiry&&wallet.nextExpiry<=serverNow())||wallet.debt||wallet.balance<local(p).giftCost||walletOwner!==firebaseAccount?.user?.uid||!window.confirm(t("confirm")+" "+local(p).giftCost+" BP?"))return;
   const c=countryCode,user=firebaseAccount?.user;if(!user)return;
   const signature=JSON.stringify([user.uid,c,id,"redeem"]),k=requestKey(signature);
   redeemBusy=true;renderGifts();
@@ -164,16 +175,17 @@ const BYS_MARKET=(()=>{
   }catch{}
  }
  function choosePayment(id){
-  if(orderSaving||!ready||!catalogAvailable||!profileIsComplete()||!isVerifiedUser(firebaseAccount?.user))return showToast(t("unavailable"));
-  const w=wallets().find(w=>w.id===id),items=PRODUCTS.filter(p=>cart[p.id]>0);
+  if(firebaseAccount?.user&&signedInProfile?.country!==region)return showToast(countryWarning());
+  if(!BYS_PRESENTATION.canShop()||orderSaving||!ready||!roleReady||!catalogAvailable||!profileIsComplete()||!isVerifiedUser(firebaseAccount?.user))return showToast(t("unavailable"));
+  const w=wallets().find(w=>w.id===id),items=PRODUCTS.filter(p=>cart[p.id]>0&&BYS_PRESENTATION.visibleProduct(p));
   if(!w||!items.length||items.some(p=>priceOf(p)===null))return showToast(t("unavailable"));
   const pricing=consultantCartPricing(items),panel=document.querySelector("#paymentSelection");
-  const tt=BYS_TRACKING.tr,deposit=config?.currency==="USD"?500:Number(config?.depositMinor||0),eligibleDeposit=!!(config?.trackingEnabled&&config?.depositEnabled&&Number.isSafeInteger(deposit)&&deposit>0&&pricing.total>deposit);
+  const tt=BYS_TRACKING.tr,deposit=config?.currency==="USD"?500:Number(config?.depositMinor||0),eligibleDeposit=!!(BYS_PRESENTATION.enabled("deposit")&&config?.trackingEnabled&&config?.depositEnabled&&Number.isSafeInteger(deposit)&&deposit>0&&pricing.total>deposit);
   const tracked=!!config?.trackingEnabled;const money=n=>h(BYS_SALES.money(n,pricing.currency));
   panel.hidden=false;panel.innerHTML='<div class="whish-manual-box"><strong>'+h(w.name)+'</strong><div class="whish-transfer-amount">'+money(pricing.total)+'</div>'+ (eligibleDeposit?'<fieldset class="checkout-pay-choice"><legend>'+h(tt("invoice"))+'</legend><label><input type="radio" name="payChoice" value="full" checked><span>'+h(tt("full"))+'</span><strong>'+money(pricing.total)+'</strong></label><label><input type="radio" name="payChoice" value="deposit"><span>'+h(tt("deposit"))+'<small>'+h(tt("balance"))+' · '+money(pricing.total-deposit)+'</small></span><strong>'+money(deposit)+'</strong></label><p>'+h(tt("amountWarning"))+'</p></fieldset>':'')+(tracked?'<label class="checkout-address">'+h(tt('address'))+'<textarea name="deliveryAddress" maxlength="300" rows="2" required>'+h(getCustomerProfile().address||'')+'</textarea></label>':'')+'<button type="button" class="checkout" data-create-market>'+h(t("start"))+'</button><p role="status"></p></div>';
   const c=countryCode,user=firebaseAccount.user,lines=items.map(p=>({id:p.id,quantity:cart[p.id]}));
   panel.querySelector('[data-create-market]').addEventListener("click",async ev=>{
-   if(orderSaving||countryCode!==c||firebaseAccount.user!==user)return;
+   if(!BYS_PRESENTATION.canShop()||orderSaving||countryCode!==c||firebaseAccount.user!==user)return;
    const mode=eligibleDeposit&&panel.querySelector('[name="payChoice"]:checked')?.value==="deposit"?"deposit":"full";
    const expectedDue=mode==="deposit"?deposit:pricing.total;
    const deliveryAddress=panel.querySelector('[name="deliveryAddress"]')?.value.trim()||"";
@@ -195,5 +207,5 @@ const BYS_MARKET=(()=>{
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){detect();if(currentView==="gifts")refreshWallet();}});
  new MutationObserver(refreshLocale).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  setInterval(()=>{if(currentView!=="gifts"||document.hidden||!wallet||walletLoading||!wallet.nextExpiry)return;const days=remainingDays();if(days===0){refreshWallet();return;}const numberEl=document.querySelector("[data-reward-day-number]");if(numberEl)numberEl.textContent=fmt(days);},60000);
- return {start,detect,value,points,bp,currency,ready:()=>ready,renderGifts,refreshWallet,updateHeader,refreshLocale,t,methods,choosePayment,pending};
+ return {start,refreshRole,detect,value,points,bp,currency,ready:()=>ready&&roleReady,renderGifts,refreshWallet,updateHeader,refreshLocale,t,methods,choosePayment,pending};
 })();

@@ -2,7 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function verified() {
-      return request.auth != null && request.auth.token.email_verified == true;
+      return request.auth != null && request.auth.token.email_verified == true
+        && (!exists(/databases/$(database)/documents/bysAccountStates/$(request.auth.uid)) || get(/databases/$(database)/documents/bysAccountStates/$(request.auth.uid)).data.disabled != true);
     }
 
     function admin() {
@@ -10,6 +11,12 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
     }
 
+    function scope(country, permission) {
+      return verified() && exists(/databases/$(database)/documents/bysStaffGrants/$(request.auth.uid))
+        && get(/databases/$(database)/documents/bysStaffGrants/$(request.auth.uid)).data.active == true
+        && get(/databases/$(database)/documents/bysStaffGrants/$(request.auth.uid)).data.country == country
+        && permission in get(/databases/$(database)/documents/bysStaffGrants/$(request.auth.uid)).data.permissions;
+    }
     function validPrice(value) {
       return value == null || (value is number && value >= 0 && value <= 100000000);
     }
@@ -39,7 +46,8 @@ service cloud.firestore {
     match /productOverrides/{id} {
       allow read: if true;
       allow create, update: if admin()
-        && request.resource.data.keys().hasOnly(['prices', 'oldPrices', 'description', 'image', 'name', 'brand', 'category', 'unit', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['prices', 'oldPrices', 'description', 'image', 'name', 'brand', 'category', 'unit', 'createdAt', 'code'])
+        && (!('code' in request.resource.data) || (request.resource.data.code is string && request.resource.data.code.size() <= 60))
         && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 150))
         && (!('brand' in request.resource.data) || (request.resource.data.brand is string && request.resource.data.brand.size() <= 150))
         && (!('unit' in request.resource.data) || (request.resource.data.unit is string && request.resource.data.unit.size() <= 100))
@@ -94,7 +102,12 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow read: if admin();
+      allow read: if admin() || scope(resource.data.country, "orders") || scope(resource.data.country, "tracking") || (verified()
+        && resource.data.customerUid == request.auth.uid
+        && exists(/databases/$(database)/documents/bysReportGrants/$(request.auth.uid))
+        && get(/databases/$(database)/documents/bysReportGrants/$(request.auth.uid)).data.active == true
+        && resource.data.createdAt >= get(/databases/$(database)/documents/bysReportGrants/$(request.auth.uid)).data.from
+        && resource.data.createdAt < get(/databases/$(database)/documents/bysReportGrants/$(request.auth.uid)).data.to);
       // All state transitions and BP mutations occur in the authenticated Cloud Function.
       allow write: if false;
     }
@@ -103,6 +116,12 @@ service cloud.firestore {
     match /markets/{country} {
       allow read: if true;
       allow write: if false;
+      match /roleProducts/{role}/items/{id} {
+        allow read: if admin() || scope(country, "prices") || (verified()
+          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.country == country
+          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == role);
+        allow write: if false;
+      }
       match /products/{id} {
         allow read: if true;
         allow write: if false;
@@ -124,6 +143,53 @@ service cloud.firestore {
       allow read: if admin() || (request.auth != null && resource.data.customerUid == request.auth.uid);
       allow write: if false;
     }
+
+    // New control workspace: existing admin documents remain the only full-admin authority.
+    // Delegated users are NOT made legacy admins and can only read their own granted orders.
+    match /bysReportGrants/{uid} {
+      allow read: if admin() || (verified() && request.auth.uid == uid);
+      allow create, update: if admin() && request.resource.data.active is bool
+        && request.resource.data.from is timestamp && request.resource.data.to is timestamp
+        && request.resource.data.from < request.resource.data.to
+        && request.resource.data.print is bool;
+    }
+    match /bysStaffGrants/{uid} {
+      allow read: if admin() || (verified() && request.auth.uid == uid);
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['country','permissions','active','updatedAt','updatedBy'])
+        && request.resource.data.country is string && request.resource.data.country.matches('^[A-Z]{2}$')
+        && request.resource.data.active is bool && request.resource.data.permissions is list
+        && request.resource.data.permissions.hasOnly(['prices','payments','tracking','orders','inventory']);
+    }
+    match /bysAccountStates/{uid} {
+      allow read: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow write: if false;
+    }
+    match /bysAccountActions/{id} { allow read: if admin(); allow write: if false; }
+    match /bysRegistrationDates/{uid} {
+      allow read: if admin() || (verified() && request.auth.uid == uid);
+      allow create: if verified() && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/profiles/$(uid))
+        && request.resource.data.keys().hasOnly(['createdAt'])
+        && request.resource.data.createdAt == request.time;
+    }
+    // Public presentation documents contain NO receiving credentials, emails, or API secrets.
+    match /bysPresentation/{id} {
+      allow read: if true;
+      allow create, update: if admin();
+    }
+    match /bysOperations/{id} {
+      allow read: if admin() || (verified() && exists(/databases/$(database)/documents/bysStaffGrants/$(request.auth.uid)) && id == "inventory-" + get(/databases/$(database)/documents/bysStaffGrants/$(request.auth.uid)).data.country && scope(get(/databases/$(database)/documents/bysStaffGrants/$(request.auth.uid)).data.country, "inventory"));
+      // Live stock is updated only by the server, including for admins.
+      allow create, update: if admin() && !id.matches('^inventory-[A-Z]{2}$');
+    }
+    match /bysControlAudit/{id} {
+      allow read: if admin();
+      allow create: if admin() && request.resource.data.actor == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.keys().hasOnly(['bucket','target','operation','actor','at']);
+    }
+
     match /profiles/{uid} {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
@@ -196,10 +262,10 @@ service cloud.firestore {
 
       allow get: if isOwner() || admin();
       allow list: if admin();
-      allow delete: if isOwner();
-      allow create: if isOwner() && validProfile()
+      allow delete: if isOwner() && (!exists(/databases/$(database)/documents/bysAccountStates/$(uid)) || get(/databases/$(database)/documents/bysAccountStates/$(uid)).data.disabled != true);
+      allow create: if isOwner() && (!exists(/databases/$(database)/documents/bysAccountStates/$(uid)) || get(/databases/$(database)/documents/bysAccountStates/$(uid)).data.disabled != true) && validProfile()
         && (request.resource.data.role != "consultant" || ("consultantCode" in request.resource.data));
-      allow update: if isOwner() && validProfile()
+      allow update: if isOwner() && (!exists(/databases/$(database)/documents/bysAccountStates/$(uid)) || get(/databases/$(database)/documents/bysAccountStates/$(uid)).data.disabled != true) && validProfile()
         && request.resource.data.role == resource.data.role
         && request.resource.data.get('registrationMode', '') == resource.data.get('registrationMode', '')
         && (!('consultantCode' in resource.data) || request.resource.data.consultantCode == resource.data.consultantCode);

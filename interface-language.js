@@ -1,5 +1,7 @@
 (() => {
     const labels = new Map(`
+BYS Control Center|مركز إدارة BYS|BYS Verwaltungszentrum
+Product code|كود الصنف|Artikelcode
 Welcome to BYS Cosmetics|أهلًا بك في BYS Cosmetics|Willkommen bei BYS Cosmetics
 Your beauty destination, wherever you are.|وجهتك للجمال أينما كنت.|Dein Ziel für Schönheit, wo immer du bist.
 Select your country|اختر بلدك|Land auswählen

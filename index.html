@@ -8,7 +8,7 @@
     <title>BYS Cosmetics | Beauty, Elevated</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" as="image" href="images/banners/bys-home.webp" fetchpriority="high">
-    <link rel="stylesheet" href="style.css?v=market1">
+    <link rel="stylesheet" href="style.css?v=control2">
     <link rel="stylesheet" href="admin.css?v=labels5">
     <link rel="stylesheet" href="market.css?v=tracking4">
 </head>
@@ -161,7 +161,7 @@
             </div>
         </header>
         <main>
-            <section class="view" id="homeView">
+            <section class="view" id="homeView"><div id="bysPublicNotices"></div><div data-external-slot="home"></div>
                 <button type="button" id="bpExpiryNotice" data-view="gifts" class="bp-expiry-notice" hidden></button>
                 <!-- سلايدر الواجهة: الصور والعناوين يتم التحكم فيها من script.js -->
                 <section class="home-banner" aria-label="Featured beauty collection">
@@ -205,7 +205,7 @@
                     <button id="showShippingProfile" type="button" hidden>Complete delivery details</button>
                     <button id="signOutAccount" type="button">Sign out</button>
                 </details>
-                <button id="openBysAdmin" type="button" class="admin-entry" hidden>لوحة الإدارة</button>
+                <a id="openControlCenter" class="admin-entry" href="control.html" hidden>BYS Control Center</a><button id="openBysAdmin" type="button" class="admin-entry" hidden>لوحة الإدارة</button>
                 <button id="openDeleteAccount" type="button" hidden>Delete account</button>
                 <div id="accountEntry">
                 <div class="registration-brand"><img src="images/bys-logo.jpeg" alt="BYS COSMETICS" width="64" height="64"><h2 id="accountEntryTitle">Sign in with email</h2></div>
@@ -337,7 +337,7 @@
                 <p id="profileError" class="profile-error" role="alert" hidden></p>
                 <button class="profile-save" type="submit">Save profile</button></form>
                 </div></section>
-                <section class="view hidden" id="settingsView"><div class="settings-head"><button data-view="home" aria-label="Back">‹</button><h1>Settings</h1></div><div class="settings-content"><button class="settings-login" data-view="account"><i data-lucide="user-round"></i><span>Create account</span><b>›</b></button><div class="settings-links">
+                <section class="view hidden" id="settingsView"><div class="settings-head"><button data-view="home" aria-label="Back">‹</button><h1>Settings</h1></div><div class="settings-content"><button class="settings-login" data-view="account"><i data-lucide="user-round"></i><span>Create account</span><b>›</b></button><div class="settings-links"><div data-external-slot="settings"></div><div data-external-slot="menu"></div>
                 <button data-settings="Report fraud"><i data-lucide="shield-alert"></i><span>Report fraud</span><b>›</b></button>
                 <button data-settings="Feedbacks"><i data-lucide="message-square-warning"></i><span>Feedbacks</span><b>›</b></button>
                 <button data-settings="Distributors"><i data-lucide="network"></i><span>Distributors</span><b>›</b></button>
@@ -351,7 +351,7 @@
 
        
 <!-- شريط التنقل السفلي بأيقونات مشابهة للصورة الأولى -->
-<nav class="bottom-nav" aria-label="Main navigation">
+<div id="bysMaintenanceNotice" hidden role="status"></div><div data-external-slot="bottom" class="bys-external-bottom"></div><nav class="bottom-nav" aria-label="Main navigation">
 
     <button class="active" data-view="home">
         <span class="nav-icon">
@@ -450,12 +450,13 @@
         })();
     </script>
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-    <script src="catalog.js?v=spark1"></script>
-    <script src="catalog-products.js?v=native-auth1"></script>
+    <script src="catalog.js?v=control2"></script>
+    <script src="catalog-products.js?v=control2"></script>
     <script src="sale-pricing.js?v=3"></script>
-    <script src="market.js?v=tracking4"></script>
+    <script src="presentation.js?v=control2"></script>
+    <script src="market.js?v=control2"></script>
     <script src="tracking.js?v=tracking4"></script>
-    <script src="script.js?v=tracking4"></script>
+    <script src="script.js?v=control2"></script>
     <script src="interface-language.js?v=market1"></script>
 </body>
 </html>

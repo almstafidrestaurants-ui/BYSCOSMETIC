@@ -116,10 +116,12 @@ export const account = {
         return (await getDoc(profileDoc(user))).data() || {};
     },
     async write(user, profile) {
-        if (profile.role !== "consultant" || !profile.consultantCode) return setDoc(profileDoc(user), profile);
+        const first = !(await getDoc(profileDoc(user))).exists();
+        const stamp = async () => { if(first) {try {await setDoc(doc(db,"bysRegistrationDates",user.uid),{createdAt:serverTimestamp()});} catch(e){console.warn("Registration timestamp unavailable",e.code);}} };
+        if (profile.role !== "consultant" || !profile.consultantCode) {await setDoc(profileDoc(user), profile);await stamp();return;}
         const codeRef = doc(db, "consultantCodes", user.uid);
         const claim = doc(db, "consultantCodeClaims", profile.consultantCode);
-        return runTransaction(db, async tx => {
+        await runTransaction(db, async tx => {
             const [reservation, current] = await Promise.all([tx.get(claim), tx.get(codeRef)]);
             if ((reservation.exists() && reservation.data().uid !== user.uid) || (current.exists() && current.data().code !== profile.consultantCode)) {
                 throw new Error("Consultant code already in use");
@@ -128,6 +130,7 @@ export const account = {
             if (!current.exists()) tx.set(codeRef, { code: profile.consultantCode });
             tx.set(profileDoc(user), profile);
         });
+        await stamp();
     }
 };
 
@@ -136,8 +139,38 @@ const overrides = collection(db, "productOverrides");
 const announcement = doc(db, "storeSettings", "announcement");
 const documents = snapshot => snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
 
+// Operations console: new documents are separate from financial records and existing market data.
+const opsRef = (bucket, id) => doc(db, bucket, id);
+const opsList = async bucket => documents(await getDocsFromServer(collection(db,bucket)));
+export const controlData = {
+    access: async uid => {
+        const [a,b,c] = await Promise.all([getDoc(opsRef("admins",uid)),getDoc(opsRef("bysReportGrants",uid)),getDoc(opsRef("bysStaffGrants",uid))]);
+        return { full:a.data()?.active===true, grant:b.data()||null, staff:c.data()||null };
+    },
+    get: async (bucket,id) => (await getDoc(opsRef(bucket,id))).data()||null,
+    list: opsList,
+    watch: (bucket,id,next,error) => onSnapshot(opsRef(bucket,id),s=>next(s.data()||null),error),
+    save: async (bucket,id,data) => {
+        if (!auth.currentUser) throw new Error("Sign in");
+        const uid=auth.currentUser.uid;
+        return runTransaction(db,async tx=>{
+            const ref=opsRef(bucket,id), old=await tx.get(ref);
+            tx.set(ref,{...data,updatedAt:serverTimestamp(),updatedBy:uid},{merge:true});
+            // The audit records metadata only, avoiding a second copy of private fields.
+            tx.set(doc(collection(db,"bysControlAudit")),{bucket,target:id,operation:old.exists()?"update":"create",actor:uid,at:serverTimestamp()});
+        });
+    },
+    countryOrders: async (country,start,end) => documents(await getDocsFromServer(query(orders,where("country","==",country),where("createdAt",">=",start),where("createdAt","<",end),orderBy("createdAt","desc")))),
+    ownOrders: async (uid,start,end) => documents(await getDocsFromServer(query(orders,
+        where("customerUid","==",uid),where("createdAt",">=",start),where("createdAt","<",end),orderBy("createdAt","desc")))),
+    registrationDates: () => opsList("bysRegistrationDates"),
+    redemptions: () => opsList("redemptions"),
+    rewardAudit: () => opsList("rewardAudit"),
+    timestamp: serverTimestamp,
+};
 export const storeData = {
     market: marketRequest,
+    watchRoleProducts: (country,role,next,error) => onSnapshot(collection(db,"markets",country,"roleProducts",role,"items"),{includeMetadataChanges:true},s=>{if(!s.metadata.fromCache)next(Object.fromEntries(s.docs.map(d=>[d.id,d.data()])));},error),
     watchMarket: (country,next,error) => {
         const marketDoc=doc(db,"markets",country);
         let config=null, products={}, loaded=[false,false];
@@ -174,7 +207,7 @@ export const storeData = {
     },
     listOrders: async (start, end) => documents(await getDocsFromServer(query(orders,
         where("createdAt", ">=", start), where("createdAt", "<", end), orderBy("createdAt", "desc")))),
-    updateOrder: (id, status, uid) => marketRequest("adminStatus",{orderId:id,status}),
+    updateOrder: (id, status, uid) => marketRequest("adminStatus",{orderId:id,status,restockConfirmed:status==="cancelled"&&confirm(({ar:"هل المنتجات عادت فعلياً إلى المخزون بحالة صالحة للبيع؟ موافق = نعم، إلغاء = لا.",en:"Have the products physically returned in saleable condition? OK = yes, Cancel = no.",de:"Ist die Ware verkaufsfähig zurückgekommen? OK = ja, Abbrechen = nein."})[document.documentElement.lang]||"Restock returned items?")}),
     async listProfiles() {
         const [profiles, codes] = await Promise.all([
             getDocsFromServer(collection(db, "profiles")), getDocsFromServer(collection(db, "consultantCodes"))

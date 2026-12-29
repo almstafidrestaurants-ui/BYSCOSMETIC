@@ -17,6 +17,7 @@
         newProduct: ["New product", "Neues Produkt"],
         chooseCategory: ["Select a category", "Kategorie auswählen"],
         name: ["Product name", "Produktname"],
+        code: ["Product code", "Artikelcode"],
         brand: ["Brand", "Marke"],
         category: ["Category", "Kategorie"],
         unit: ["Size or unit", "Größe oder Einheit"],

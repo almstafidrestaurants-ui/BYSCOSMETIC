@@ -3,6 +3,7 @@
 /* لتغيير قسم أي منتج، عدّل category إلى اسم أحد الأقسام الثمانية */
 const PRODUCTS = [
     {
+        "code": "0",
         "id": "JO-Anti-cellulite-mud",
         "brand": "Jomeer",
         "name": "Jomeer Anti cellulite body mud ",
@@ -18,6 +19,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Anti-aging-cream",
         "brand": "Jomeer",
         "name": "Jomeer Anti Aging Cream",
@@ -33,6 +35,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Anti-stretch-mark",
         "brand": "Jomeer",
         "name": "Jomeer Anti Strech mark cream",
@@ -48,6 +51,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Anti-cellulite-gel",
         "brand": "Jomeer",
         "name": "Jomeer Anti Celulitte Gel",
@@ -63,6 +67,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Facial-mask",
         "brand": "Jomeer",
         "name": " Jomeer Facial mud mask ",
@@ -78,6 +83,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Facial-scrub",
         "brand": "Jomeer",
         "name": "Jomeer Facial scrub cream ",
@@ -93,6 +99,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Facial-moisturizing",
         "brand": "Jomeer",
         "name": "Jomeer Facial moisturizing cream  ",
@@ -108,6 +115,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Facial-Wash",
         "brand": "Jomeer",
         "name": "Jomeer Facial wash",
@@ -123,6 +131,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Facial-tonic",
         "brand": "Jomeer",
         "name": " Jomeer Facial Tonic",
@@ -138,6 +147,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Intensive-night",
         "brand": "Jomeer",
         "name": " Jomeer Intensive Night Cream",
@@ -153,6 +163,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Intensive-day",
         "brand": "Jomeer",
         "name": "Jomeer Intensive Day Cream",
@@ -168,6 +179,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Brightening-cream",
         "brand": "Jomeer",
         "name": "Jomeer Brightening Cream",
@@ -183,6 +195,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Hand-care",
         "brand": "Jomeer",
         "name": "Jomeer Hand care cream",
@@ -198,6 +211,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Sunscreen-SPF",
         "brand": "Jomeer",
         "name": "Jomeer Sunscreen SPF-50  ",
@@ -213,6 +227,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Foot-cream",
         "brand": "Jomeer",
         "name": " Jomeer Foot Care Cream",
@@ -228,6 +243,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Cleansing Milk",
         "brand": "Jomeer",
         "name": "Jomeer Cleansing Milk",
@@ -243,6 +259,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Repair mask",
         "brand": "Jomeer",
         "name": "Jomeer Hair Mask",
@@ -258,6 +275,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Restoring oil",
         "brand": "Jomeer",
         "name": "Jomeer Nail restoring oil ",
@@ -273,6 +291,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Body Butter",
         "brand": "Jomeer",
         "name": "Jomeer Body Butter Vanilia",
@@ -288,6 +307,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "JO-Body-Butter-Strawberry",
         "brand": "Jomeer",
         "name": " Jomeer Body Butter Strawberry",
@@ -304,6 +324,7 @@ const PRODUCTS = [
     },
 
     {
+        "code": "0",
         "id": "JO-Under-Cream",
         "brand": "Jomeer",
         "name": "Jomeer Under Eye Cream",
@@ -319,6 +340,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "ME-Mineral Beauty",
         "brand": "Mega",
         "name": "Mega Mineral Beauty Serum ",
@@ -334,6 +356,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "ME-Vitamin ©",
         "brand": "Mega",
         "name": "Mega vitamin C  ",
@@ -349,6 +372,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Splash-Red",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Splash Red  ",
@@ -364,6 +388,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Splash-Green",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Splash Green  ",
@@ -379,6 +404,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Splash-Yellow",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Spalsh Yellow",
@@ -394,6 +420,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Splash-White",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Splash White  ",
@@ -409,6 +436,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Butter-Red",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Butter Red    ",
@@ -424,6 +452,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Butter-Green",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Butter Green ",
@@ -439,6 +468,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Butter-Yellow",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Butter Yellow ",
@@ -454,6 +484,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Butter-White",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Butter White ",
@@ -469,6 +500,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Serum-Red",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Serum Red ",
@@ -484,6 +516,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Serum-Green",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Serum Green ",
@@ -499,6 +532,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Serum-Yellow",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Serum Yellow",
@@ -514,6 +548,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "MA-Body Serum-White",
         "brand": "Magic Aura",
         "name": "Magic Aura Body Serum White ",
@@ -529,6 +564,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Nila-Mask",
         "brand": "Luméra",
         "name": "Luméra Blue Nila & Argan Mask",
@@ -544,6 +580,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Nila-Mask-100",
         "brand": "Luméra",
         "name": "Luméra Blue Nila & Argan Mask ",
@@ -559,6 +596,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Nila-Scrub",
         "brand": "Luméra",
         "name": "Luméra Blue Nila & Argan Scrub 200 ml",
@@ -575,6 +613,7 @@ const PRODUCTS = [
     },
 
     {
+        "code": "0",
         "id": "LU-Nila-Scrub-100",
         "brand": "Luméra",
         "name": "Luméra Blue Nila & Argan Scrub  ",
@@ -590,6 +629,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Nila-Soap",
         "brand": "Luméra",
         "name": "Luméra Blue Nila Soap  ",
@@ -605,6 +645,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Nila-Soap-100",
         "brand": "Luméra",
         "name": "Luméra Blue Nila Soap  ",
@@ -620,6 +661,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Aker-Mask",
         "brand": "Luméra",
         "name": "Lumèra Akker Fassi Mask",
@@ -635,6 +677,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Aker-Mask-100",
         "brand": "Luméra",
         "name": "Luméra Aker Fassi & Argan Mask ",
@@ -650,6 +693,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Aker-Scrub",
         "brand": "Luméra",
         "name": "Lumèra Akker Fassi Argan Scrub",
@@ -665,6 +709,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Aker-Scrub-100",
         "brand": "Luméra",
         "name": "Luméra Aker Fassi & Argan Scrub    ",
@@ -680,6 +725,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Aker-Soap",
         "brand": "Luméra",
         "name": "Luméra Blue Nila Soap",
@@ -695,6 +741,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Aker-Soap-100",
         "brand": "Luméra",
         "name": "Luméra Aker Fassi Soap   ",
@@ -710,6 +757,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Shampoo-Sulfate",
         "brand": "Luméra",
         "name": "Luméra Shampoo Sulfate Free  ",
@@ -725,6 +773,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Shampoo-paraban",
         "brand": "Luméra",
         "name": "Luméra Shampoo (paraban free )    ",
@@ -740,6 +789,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Lightening-Cream",
         "brand": "Luméra",
         "name": "Luméra Sensitive Area Lightening Cream  ",
@@ -755,6 +805,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Conditione",
         "brand": "Luméra",
         "name": "Luméra Conditioner (paraban free )    ",
@@ -770,6 +821,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Barrier-Cream",
         "brand": "Luméra",
         "name": "Luméra Barrier Rash Cream ",
@@ -785,6 +837,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Intimate-Wash Foam",
         "brand": "Luméra",
         "name": "Luméra Intimate Wash Foam ",
@@ -800,6 +853,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LU-Intimate-Wash Gel",
         "brand": "Luméra",
         "name": "Luméra Intimate Hydrating Wash Gel  ",
@@ -815,6 +869,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LO-LF-1",
         "brand": "Loofah",
         "name": "Loofah - Classic",
@@ -830,6 +885,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LO-LF-2",
         "brand": "Loofah",
         "name": "Loofah - Premium",
@@ -845,6 +901,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "TS-Luméra",
         "brand": "Samples",
         "name": "Morroco Samples Lumera mask",
@@ -860,6 +917,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "TS-Jomeer11",
         "brand": "Samples",
         "name": "Morroco Samples Jomeer moisturizer ",
@@ -875,6 +933,7 @@ const PRODUCTS = [
         }
     },
      {
+        "code": "0",
         "id": "TS-Jomeer12",
         "brand": "Samples",
         "name": "Morroco Samples Jomeer Hand cream  ",
@@ -890,6 +949,7 @@ const PRODUCTS = [
         }
     },
      {
+        "code": "0",
         "id": "TS-Jomeer13",
         "brand": "Samples",
         "name": "Morroco Samples Jomeer night cream  ",
@@ -905,6 +965,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "TS-Jomeer14",
         "brand": "Samples",
         "name": "Morroco Samples Jomeer Sunscreen  ",
@@ -920,6 +981,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LR-Male-with sticker",
         "brand": "Loréve",
         "name": "Loréve Male  ",
@@ -935,6 +997,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LR-Unisex-without sticker",
         "brand": "Loréve",
         "name": "Loréve Unisex ",
@@ -950,6 +1013,7 @@ const PRODUCTS = [
         }
     },
     {
+        "code": "0",
         "id": "LR-Femme-without sticker",
         "brand": "Loréve",
         "name": "Loréve Femme ",

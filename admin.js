@@ -1,5 +1,5 @@
-import { mountMarketAdmin } from "./market-admin.js?v=tracking4";
-import { mountTrackingAdmin } from "./admin-tracking.js?v=tracking4";
+import { mountMarketAdmin } from "./market-admin.js?v=control2";
+import { mountTrackingAdmin } from "./admin-tracking.js?v=control2";
 const roleNames = { customer: "زبائن", consultant: "مستشارات", merchant: "جملة" };
 const statusNames = { "awaiting-transfer":"بانتظار التحويل", pending: "قيد المراجعة", partial: "عربون مؤكد", confirmed: "مؤكّد", cancelled: "ملغى" };
 const beirut = new Intl.DateTimeFormat("en-CA", {
@@ -90,7 +90,7 @@ async function productPhoto(file) {
     }
 }
 
-export function setupAdmin({ account, storeData, products, originalProducts, pricing, onCatalogAccess, openProducts = false }) {
+export function setupAdmin({ account, storeData, products, originalProducts, pricing, onCatalogAccess, openProducts = false, initialTab = "products" }) {
     const entry = document.getElementById("openBysAdmin");
     const linkStatus = document.getElementById("adminProductLinkStatus");
     function updateLinkStatus(message) {
@@ -149,7 +149,7 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
             updateLinkStatus("");
             if (openProducts && !openedFromLink) {
                 openedFromLink = true;
-                openPanel({ tab: "products" });
+                openPanel({ tab: initialTab, productId:new URLSearchParams(location.search).get("product")||undefined });
             }
         }, () => {
             if (activeUser !== user) return;
@@ -173,7 +173,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
     dialog.setAttribute("aria-label", "لوحة إدارة BYS Cosmetics");
     dialog.innerHTML = `
         <header class="admin-heading"><div><h2>لوحة الإدارة</h2><span>BYS Cosmetics</span></div>
-            <form method="dialog"><button aria-label="إغلاق">✕</button></form></header>
+            <a class="admin-primary" href="control.html">BYS Control Center</a><form method="dialog"><button aria-label="إغلاق">✕</button></form></header>
         <nav class="admin-tabs" aria-label="أقسام الإدارة">
             <button type="button" data-tab="sales" aria-pressed="true">المبيعات</button>
             <button type="button" data-tab="people" aria-pressed="false">الحسابات وتسجيل بيع</button>
@@ -476,8 +476,8 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         withSave(bannerForm, bannerStatus, () => storeData.saveAnnouncement(bannerForm.elements.message.value.trim()), "تم تحديث الشريط.");
     });
     dialog.addEventListener("bys-admin-open", event => {
-        const selected = event.detail?.tab === "products"
-            ? $('button[data-tab="products"]')
+        const selected = event.detail?.tab && /^[a-z]+$/.test(event.detail.tab) && $('button[data-tab="'+event.detail.tab+'"]')
+            ? $('button[data-tab="'+event.detail.tab+'"]')
             : $('button[data-tab][aria-pressed="true"]');
         selected.click();
         if (event.detail?.productId) showEditProduct(event.detail.productId);
@@ -524,7 +524,7 @@ function productEditorMarkup(prefix = "", direct = false) {
             <form id="${prefix}adminProductForm">
                 <label ${direct ? "hidden" : ""}>المنتج<select name="product"></select></label>
                 <div class="admin-fields">
-                    <label>اسم المنتج<input name="name" maxlength="180" required></label>
+                    <label>اسم المنتج<input name="name" maxlength="150" required></label><label>Product code<input name="code" maxlength="60" value="0" required></label>
                     <label>العلامة التجارية<input name="brand" maxlength="100" required></label>
                     <label>التصنيف<select name="category" required></select></label>
                     <label>الحجم أو الوحدة<input name="unit" maxlength="80"></label>
@@ -635,6 +635,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
         else photo.removeAttribute("src");
         if (addButton) {
             fields.name.value = product?.name || "";
+            if(fields.code) fields.code.value = product?.code || "0";
             fields.brand.value = product?.brand || "";
             fields.category.value = product ? categoryOf(product) : "";
             fields.unit.value = product?.unit?.trim() || "";
@@ -673,7 +674,7 @@ export function bindProductEditor({ root, products, originalProducts, pricing, s
         const id = product?.id ?? draftId;
         const details = addButton ? {
             name: values.name.trim(), brand: values.brand.trim(),
-            category: values.category, unit: values.unit.trim()
+            category: values.category, unit: values.unit.trim(), ...(values.code != null ? {code:values.code.trim() || "0"} : {})
         } : {};
         if (addButton && (!details.name || !details.brand)) {
             setProductStatus("detailsError", "أدخل اسم المنتج والعلامة التجارية.");

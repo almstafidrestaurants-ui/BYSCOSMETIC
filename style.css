@@ -2282,3 +2282,14 @@ body:has(#cartFeedback.visible) #openSupport {
 .bys-consultant-code{display:grid;gap:8px;margin-top:8px;padding:13px;border:1px solid #ecd1df;background:#fff7fb;border-radius:14px}.bys-code-parts{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr) minmax(0,.85fr);gap:7px}.bys-code-parts label{font-size:11px;text-align:center}.bys-code-parts input{text-align:center;font-size:14px;padding:10px 4px;font-weight:750;min-width:0}.bys-code-parts input[readonly]{background:#f7e7ee;color:#8e2454}.bys-consultant-code .small-note{margin:0;text-align:center;font-weight:750;color:#a4235f}
 
 .account-mode-choices{display:grid;gap:10px;margin:20px 0}.account-mode-choices button{width:100%;min-height:52px}.account-mode-choices[hidden],#quickRolePanel[hidden],#quickConsultantFields[hidden],#accountBack[hidden],#openStoreBrowser[hidden]{display:none!important}#quickConsultantFields{display:grid;gap:10px}#openStoreBrowser{display:block;text-align:center;text-decoration:none;padding:12px}#quickRolePanel h3{margin:0;color:#8c2153}#activeProfileCode:empty{display:none}
+
+/* Admin-selected storefront presentation. Existing order history is retained. */
+.product-code{font-size:.72rem;color:#607476;display:block;margin:.18rem 0}
+.bys-external-item{display:block;padding:12px 16px;margin:8px 0;border:1px solid #c6d9da;border-radius:12px;background:#e6eff0;color:#254b4e;text-decoration:none;font-weight:650}
+.bys-public-notice{background:#e6eff0;border-radius:10px;padding:12px;color:#24494a;margin:8px 0}
+.bys-hide-gifts button[data-view="gifts"],.bys-hide-tracking #trackingNav,.bys-hide-announcement #storeAnnouncement,.bys-hide-prices .price,.bys-hide-prices .consultant-total-line,.bys-hide-prices #cartSummary,.bys-hide-checkout #checkoutButton,.bys-hide-checkout .add-cart,.bys-hide-checkout [data-add],.bys-hide-checkout #paymentOptions{display:none!important}
+#bysMaintenanceNotice{position:fixed;z-index:100;bottom:90px;inset-inline:15px;padding:15px;border-radius:12px;color:#69480b;background:#ffeed0;box-shadow:0 4px 18px #0002;white-space:pre-wrap}
+#bysMaintenanceNotice.full{inset:0;display:grid;place-items:center;padding:30px;background:#edf6f6;color:#234a4c;text-align:center;font-size:1.3rem}
+#bysMaintenanceNotice[hidden]{display:none!important}
+
+.bys-external-bottom:not(:empty){position:fixed;z-index:65;bottom:75px;inset-inline:12px;display:flex;gap:6px;overflow:auto}.bys-external-bottom .bys-external-item{white-space:nowrap;padding:8px 12px;margin:0;box-shadow:0 2px 8px #0002}

@@ -21,6 +21,7 @@ function mergeBysCatalog(originalProducts, documents) {
         && typeof product.brand === "string" && product.brand.trim() && categories.has(product.category);
     const merge = (base, override) => ({
         ...base,
+        code: String(override?.code ?? base.code ?? "0"),
         ...(hasDetails(override) ? {
             name: override.name, brand: override.brand, category: override.category, unit: override.unit || ""
         } : {}),
