@@ -135,7 +135,7 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
                 return;
             }
             if (!panel) panel = buildPanel({ storeData, products, originalProducts, pricing, uid: user.uid });
-            entry.hidden = false;
+            entry.hidden = true; // The single account entry opens the unified control center; legacy tools remain available through its deep links.
             if(!alertUnsub)alertUnsub=storeData.watchAlerts(alerts=>{
                 const newAlerts=alerts.filter(a=>!seenAlerts.has(a.id));
                 alerts.forEach(a=>seenAlerts.add(a.id));

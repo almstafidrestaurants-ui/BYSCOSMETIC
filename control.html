@@ -1,4 +1,43 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#e6eff0"><title>BYS Cosmetics | Management</title><link rel="stylesheet" href="control.css?v=control2"></head><body>
-<div id="auth"><div class="login"><img src="images/bys-logo.jpeg" alt="BYS"><h1>BYS Cosmetics</h1><div id="authLanguage"></div><p id="authMessage" role="status"></p><form id="authForm" hidden><label id="emailLabel">Email<input name="email" required type="email" autocomplete="username"></label><label id="passwordLabel">Password<input name="password" required type="password" autocomplete="current-password"></label><button class="primary" id="loginButton">Sign in</button></form><a id="authStore" href="index.html">Store</a></div></div>
-<div id="workspace" hidden><aside id="sidebar"><div class="brand"><img src="images/bys-logo.jpeg" alt="BYS"><div><b>BYS Cosmetics</b><small id="brandLabel"></small></div></div><input type="search" id="navSearch" autocomplete="off"><nav id="nav"></nav><div class="side-bottom"><a id="storeLink" href="index.html"></a><button id="logout"></button></div></aside><main><header><button id="menu" aria-label="Menu">☰</button><div id="breadcrumb"></div><div id="language"></div><span id="identity"></span></header><div class="page"><div id="heading"><div><span id="groupName"></span><h1 id="pageTitle"></h1><p id="pageHelp"></p></div><button id="refresh"></button></div><div id="notice" role="status" aria-live="polite"></div><section id="content"></section></div></main></div>
-<script src="control-countries.js"></script><script src="catalog.js?v=control2"></script><script src="catalog-products.js?v=control2"></script><script src="sale-pricing.js?v=3"></script><script type="module" src="control.js?v=control2"></script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex"><meta name="theme-color" content="#fbdbe9">
+  <title>BYS Cosmetics | Management</title><link rel="stylesheet" href="control.css?v=rose3">
+</head>
+<body>
+<div id="auth">
+  <div class="login">
+    <img src="images/bys-logo.jpeg" alt="BYS">
+    <h1>BYS Cosmetics</h1><p id="authTitle"></p>
+    <div id="authLanguage"></div><p id="authMessage" role="status"></p>
+    <form id="authForm" hidden>
+      <label id="emailLabel">Email<input name="email" required type="email" autocomplete="username"></label>
+      <label id="passwordLabel">Password<input name="password" required type="password" autocomplete="current-password"></label>
+      <button class="primary" id="loginButton">Sign in</button>
+    </form><a id="authStore" href="index.html">Store</a>
+  </div>
+</div>
+<div id="workspace" hidden>
+  <button type="button" id="drawerBackdrop" class="drawer-backdrop" aria-label="Close menu" hidden></button>
+  <aside id="sidebar" aria-label="Management sections">
+    <div class="brand"><img src="images/bys-logo.jpeg" alt="BYS"><div><b>BYS COSMETICS</b><small id="brandLabel"></small></div><button type="button" id="closeMenu" class="icon-button" aria-label="Close menu"></button></div>
+    <div class="nav-search"><span id="searchIcon"></span><input type="search" id="navSearch" autocomplete="off"></div>
+    <nav id="nav"></nav>
+    <div class="side-bottom"><a id="storeLink" href="index.html"></a><button id="logout" type="button"></button></div>
+  </aside>
+  <main id="mainPanel">
+    <header>
+      <div class="top-brand"><img src="images/bys-logo.jpeg" alt="BYS"><div><b>BYS COSMETICS</b><small id="breadcrumb"></small></div></div>
+      <div class="top-controls"><button type="button" id="homeMenu" class="icon-button" aria-label="Overview" data-section="overview"></button><button type="button" id="menu" class="icon-button" aria-label="Menu" aria-controls="sidebar" aria-expanded="false"></button></div>
+      <div class="header-meta"><span id="identity"></span><div id="language"></div></div>
+    </header>
+    <div class="page">
+      <div id="heading"><div class="title-block"><span id="headingIcon"></span><div><span id="groupName"></span><h1 id="pageTitle"></h1><p id="pageHelp"></p></div></div><button type="button" id="refresh"></button></div>
+      <div id="notice" role="status" aria-live="polite"></div><section id="content"></section>
+    </div>
+  </main>
+</div>
+<dialog id="pickerDialog" aria-labelledby="pickerTitle"><div class="picker-head"><h2 id="pickerTitle"></h2><button type="button" id="pickerClose" class="icon-button"></button></div><div class="nav-search picker-search"><span id="pickerSearchIcon"></span><input id="pickerSearch" type="search" autocomplete="off"></div><p id="pickerStatus" role="status"></p><div id="pickerResults"></div></dialog>
+<script src="control-countries.js"></script><script src="catalog.js?v=control2"></script><script src="catalog-products.js?v=control2"></script><script src="sale-pricing.js?v=3"></script><script type="module" src="control.js?v=rose3"></script>
+</body></html>
