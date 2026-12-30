@@ -1,4 +1,4 @@
-import { mountMarketAdmin } from "./market-admin.js?v=control2";
+import { mountMarketAdmin } from "./market-admin.js?v=rose41";
 import { mountTrackingAdmin } from "./admin-tracking.js?v=control2";
 const roleNames = { customer: "زبائن", consultant: "مستشارات", merchant: "جملة" };
 const statusNames = { "awaiting-transfer":"بانتظار التحويل", pending: "قيد المراجعة", partial: "عربون مؤكد", confirmed: "مؤكّد", cancelled: "ملغى" };

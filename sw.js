@@ -1,7 +1,7 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-control-rose4";
-const STATIC_FILES = ["./admin.js?v=rose4","./control.html", "./control.css?v=rose4", "./control.js?v=rose4", "./control-countries.js", "./presentation.js?v=control2", "./firebase-account.js?v=control2", "./catalog-products.js?v=control2", "./catalog.js?v=control2", "./script.js?v=rose4", "./style.css?v=rose4", "./market.js?v=control2","./", "./index.html", "./edit-products.html", "./edit-products.js?v=tracking4", "./edit-products-language.js?v=native-auth1", "./admin.js?v=rose4", "./style.css?v=rose4", "./script.js?v=rose4", "./interface-language.js?v=rose4", "./firebase-account.js?v=control2", "./catalog-products.js?v=control2", "./images/ui/all-categories.svg", "./catalog.js?v=control2", "./sale-pricing.js?v=3", "./admin.css?v=rose4", "./manifest.webmanifest",
-  "./opening.js?v=3", "./market.js?v=control2", "./market.css?v=tracking4", "./market-admin.js?v=control2", "./admin-tracking.js?v=control2", "./tracking.js?v=tracking4",
+const CACHE_NAME = "bys-control-rose41";
+const STATIC_FILES = ["./admin.js?v=rose41","./control.html", "./control.css?v=rose41", "./control.js?v=rose41", "./control-countries.js", "./presentation.js?v=control2", "./firebase-account.js?v=control2", "./catalog-products.js?v=control2", "./catalog.js?v=control2", "./script.js?v=rose41", "./style.css?v=rose4", "./market.js?v=rose41","./", "./index.html", "./edit-products.html", "./edit-products.js?v=tracking4", "./edit-products-language.js?v=native-auth1", "./admin.js?v=rose41", "./style.css?v=rose4", "./script.js?v=rose41", "./interface-language.js?v=rose4", "./firebase-account.js?v=control2", "./catalog-products.js?v=control2", "./images/ui/all-categories.svg", "./catalog.js?v=control2", "./sale-pricing.js?v=3", "./admin.css?v=rose4", "./manifest.webmanifest",
+  "./opening.js?v=3", "./market.js?v=rose41", "./market.css?v=tracking4", "./market-admin.js?v=rose41", "./admin-tracking.js?v=control2", "./tracking.js?v=rose41",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",
   "./images/opening/opening-01.webp",
