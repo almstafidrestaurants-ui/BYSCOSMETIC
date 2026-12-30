@@ -2293,3 +2293,16 @@ body:has(#cartFeedback.visible) #openSupport {
 #bysMaintenanceNotice[hidden]{display:none!important}
 
 .bys-external-bottom:not(:empty){position:fixed;z-index:65;bottom:75px;inset-inline:12px;display:flex;gap:6px;overflow:auto}.bys-external-bottom .bys-external-item{white-space:nowrap;padding:8px 12px;margin:0;box-shadow:0 2px 8px #0002}
+
+/* Rose 4 welcome: never wrap the moving product sets in RTL, reserve space for the logo. */
+.country-screen:not(.hidden){box-sizing:border-box;min-height:100dvh;height:auto;overflow-x:hidden;display:flex;flex-direction:column;justify-content:flex-start}
+.country-screen .welcome-showcase{flex:none;width:100%;overflow:hidden;direction:ltr;padding:8px 0 0}
+.country-screen .welcome-track{display:flex;flex-flow:row nowrap;width:max-content;max-width:none;direction:ltr;margin-bottom:8px}
+.country-screen .welcome-marquee-set{display:flex;flex-flow:row nowrap;flex:none;width:max-content;max-width:none;gap:8px;padding-inline-end:8px}
+.country-screen .welcome-track-third,.country-screen .welcome-track-fourth{display:none}
+.country-screen .welcome-product-tile{flex:none;width:clamp(65px,19vw,116px);height:clamp(65px,19vw,116px);border-radius:18px}
+.country-screen .welcome-product-tile img{padding:8%;width:100%;height:100%;object-fit:contain}
+.country-screen .welcome-form-area{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;width:min(calc(100% - 36px),460px);margin:0 auto; padding:clamp(20px,5dvh,48px) 0; text-align:center}
+.country-screen .welcome-logo{width:clamp(88px,24vw,126px);height:auto;aspect-ratio:1;margin:0 auto 14px;align-self:center}
+.country-screen .welcome-form{width:100%;max-width:460px}
+@media(max-height:600px){.country-screen .welcome-form-area{padding:12px 0}.country-screen .welcome-logo{width:66px}.country-screen .welcome-product-tile{width:58px;height:58px}}

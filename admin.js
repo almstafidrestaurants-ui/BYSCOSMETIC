@@ -167,8 +167,8 @@ export function setupAdmin({ account, storeData, products, originalProducts, pri
     }
 }
 
-function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
-    const dialog = document.createElement("dialog");
+function buildPanel({ storeData, products, originalProducts, pricing, uid, embeddedRoot }) {
+    const dialog = document.createElement(embeddedRoot?"section":"dialog");
     dialog.className = "bys-admin";
     dialog.setAttribute("aria-label", "لوحة إدارة BYS Cosmetics");
     dialog.innerHTML = `
@@ -229,7 +229,8 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
                 <p id="adminBannerStatus" role="status"></p>
             </form>
         </section>`;
-    document.body.append(dialog);
+    (embeddedRoot||document.body).append(dialog);
+    if(embeddedRoot){dialog.classList.add("embedded-panel");dialog.querySelector(".admin-heading").hidden=true;dialog.querySelector(".admin-tabs").hidden=true;}
     const $ = selector => dialog.querySelector(selector);
     const marketAdmin=mountMarketAdmin($('[data-panel="market"]'),{storeData,products,pricing});
     const trackingAdmin=mountTrackingAdmin($('[data-panel="tracking"]'),{storeData,pricing,dayBoundary,todayInBeirut});
@@ -517,6 +518,14 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid }) {
         }
     });
     return dialog;
+}
+
+export function mountEmbeddedAdmin({root,tab,...options}) {
+    root.replaceChildren();
+    const dialog=buildPanel({...options,embeddedRoot:root});
+    // Only select the requested original tool; authorization is checked by the caller and backend.
+    dialog.dispatchEvent(new CustomEvent("bys-admin-open",{detail:{tab}}));
+    return ()=>{dialog.dispatchEvent(new Event("close"));dialog.remove();};
 }
 
 function productEditorMarkup(prefix = "", direct = false) {

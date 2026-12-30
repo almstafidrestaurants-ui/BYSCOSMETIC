@@ -1561,7 +1561,7 @@ async function connectAccount() {
         BYS_MARKET.detect(true);
         storeData.watchProducts(applyStoreProducts, () => { catalogAvailable = false; });
         storeData.watchAnnouncement(updateAnnouncement, () => {});
-        if (!applicationPreview) import("./admin.js?v=rose3").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
+        if (!applicationPreview) import("./admin.js?v=rose4").then(({ setupAdmin, mountDirectProductEditor: mountEditor }) => {
             mountDirectProductEditor = mountEditor;
             setupAdmin({
                 account: firebaseAccount, storeData, products: PRODUCTS, originalProducts, pricing: BYS_SALES,
@@ -1581,7 +1581,7 @@ async function connectAccount() {
             const emptyProfile = {};
             signedInProfile = emptyProfile;
             watchPresentation();
-            const controlLink=document.getElementById("openControlCenter");if(controlLink){controlLink.hidden=true;if(user?.emailVerified)controlData.access(user.uid).then(a=>{if(firebaseAccount.user===user)controlLink.hidden=!(a.full||a.grant?.active||a.staff?.active)}).catch(()=>{});}
+            const controlLink=document.getElementById("openControlCenter");if(controlLink){controlLink.hidden=true;if(user?.emailVerified)controlData.access(user.uid).then(a=>{if(firebaseAccount.user===user){controlLink.hidden=!(a.full||a.grant?.active||a.staff?.active&&a.staff.permissions?.length);const label=controlLink.querySelector("span");if(label)label.textContent=window.bysTranslate?.(!a.full&&a.grant?.active&&!a.staff?.active?"Purchase report":"BYS Control Center")??(!a.full&&a.grant?.active&&!a.staff?.active?"تقرير المشتريات":"مركز إدارة BYS")}}).catch(()=>{});}
             BYS_MARKET.refreshWallet();
             BYS_TRACKING.authChanged();
             profileLoaded = false;

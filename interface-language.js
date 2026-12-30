@@ -282,6 +282,7 @@ Whish number copied|تم نسخ رقم Whish|Whish-Nummer kopiert
 Open Whish, transfer the exact amount to this number, and keep the receipt.|افتح Whish وحوّل المبلغ المحدد إلى هذا الرقم واحتفظ بالإيصال.|Öffne Whish, überweise den genauen Betrag an diese Nummer und bewahre den Beleg auf.
 Manual payment only. The store owner must verify your transfer before confirming your order.|الدفع عبر تحويل يدوي. يؤكّد المتجر طلبك بعد التحقق من التحويل.|Manuelle Zahlung. Der Shop bestätigt deine Bestellung nach Prüfung der Überweisung.
 Administration|لوحة الإدارة|Verwaltung
+Purchase report|تقرير المشتريات|Einkaufsbericht
 BYS Cosmetics administration|لوحة إدارة BYS Cosmetics|BYS Cosmetics Verwaltung
 Administration sections|أقسام الإدارة|Verwaltungsbereiche
 Products|المنتجات|Produkte
