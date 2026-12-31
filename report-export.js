@@ -69,5 +69,56 @@ const BYS_REPORT_EXPORT=(()=>{
    return true;
   }catch{try{page.close()}catch{}return false;}
  }
- return {xlsx,print,printable};
+ // Native reporting is separate from normal browser PDF/Excel handling.
+ const androidNative=()=>/\bBYSNativeReport\/1\b/.test(navigator.userAgent||"");
+ const iosNative=()=>typeof window.BysReports?.postMessage==="function"&&/^[a-f0-9]{32}$/.test(window.bysNativeReportSession||"");
+ const native=()=>androidNative()||iosNative();
+ const oldApp=()=>!native()&&(/\bBYSNativeAuth\/1\b/.test(navigator.userAgent||"")||typeof window.BysSocialAuth?.postMessage==="function");
+ let nextId=0,waiting=new Map();
+ function iosSend(cmd,value){
+  const nonce=window.bysNativeReportSession,id=String(++nextId);
+  window.bysReportAck=(ackId,ackNonce,status)=>{
+   const item=waiting.get(ackId);
+   if(!item||ackNonce!==item.nonce)return;
+   clearTimeout(item.timer);waiting.delete(ackId);item.resolve(status==="OK");
+  };
+  return new Promise(resolve=>{
+   const timer=setTimeout(()=>{waiting.delete(id);resolve(false)},20000);
+   waiting.set(id,{nonce,timer,resolve});
+   try{window.BysReports.postMessage(JSON.stringify({id,nonce,command:cmd,value}))}
+   catch{clearTimeout(timer);waiting.delete(id);resolve(false)}
+  });
+ }
+ let transferring=false;
+ function nativeHtml(target,lang,title){
+  const copy=printable(target);
+  copy.querySelectorAll("img,iframe,object,embed,link,style").forEach(e=>e.remove());
+  const dir=lang==="ar"?"rtl":"ltr",language=["ar","en","de"].includes(lang)?lang:"en";
+  // No network resources or executable code in the native print document.
+  const policy="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+  const printCss=css+".table-wrap{overflow:visible}table{table-layout:fixed;font-size:9pt}body{margin:0}th,td{font-size:9pt}";
+  return '<!doctype html><html lang="'+language+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="'+policy+'"><title>'+xml(title)+'</title><style>'+printCss+'</style></head><body><img src="BYS_NATIVE_LOGO" width="50" height="50" alt="BYS Cosmetics">'+copy.outerHTML+'</body></html>';
+ }
+ async function nativeSend(action,name,blob,lang){
+  if(!native())throw Error("Native report bridge unavailable");
+  if(blob.size<=0||blob.size>8*1024*1024)throw Error(({ar:"حجم التقرير كبير. حدّد فترة أقصر.",de:"Bericht zu groß. Kürzeren Zeitraum wählen."})[lang]||"Report too large. Choose a shorter date range.");
+  if(transferring)throw Error("Report transfer already in progress");
+  transferring=true;
+  let started=false;
+  const send=androidNative()?(cmd,value)=>Promise.resolve(window.prompt("bysreport:"+cmd,value)==="OK"):iosSend;
+  try{
+   // Read bytes once; send modest, independently decodable Base64 chunks.
+   const data=new Uint8Array(await blob.arrayBuffer());
+   started=true;
+   if(!await send("begin",JSON.stringify({action,name,lang,size:data.length})))throw Error("Native report unavailable or already busy");
+   for(let offset=0;offset<data.length;offset+=49152){
+    const part=data.subarray(offset,offset+49152);let binary="";
+    for(let i=0;i<part.length;i+=8192)binary+=String.fromCharCode(...part.subarray(i,i+8192));
+    if(!await send("chunk",btoa(binary)))throw Error("Native report transfer failed");
+   }
+   if(!await send("finish",""))throw Error("Native report could not open");
+   started=false;
+  }finally{if(started)try{await send("abort","")}catch{} transferring=false}
+ }
+ return {xlsx,print,printable,native,oldApp,nativeHtml,nativeSend};
 })();

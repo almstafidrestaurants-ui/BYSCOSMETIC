@@ -165,22 +165,42 @@ function report(target,headers,rows,extra="",period="",allowPrint=true){
  const title="BYS Cosmetics · "+t(section);
  target.innerHTML='<div class="report-title"><img src="images/bys-logo.jpeg" width="50" alt="BYS"><h2>'+h(title)+'</h2><p>'+h(period)+'</p></div>'+extra+table(headers,rows)+actions(...(allowPrint?[btn("printReport","print"),btn("csvReport","csv")]:[]));
  if(!allowPrint)return;
- $("printReport").onclick=()=>{
+ const requiresAppUpdate=()=>setNotice(tr("حدّث تطبيق BYS إلى Android 28 أو iOS 1.2.3 (41) أو أحدث. مؤقتاً افتح مركز الإدارة في Chrome أو Safari.","Update BYS to Android 28 or iOS 1.2.3 (41) or later. Temporarily open Control Center in Chrome or Safari.","BYS auf Android 28 oder iOS 1.2.3 (41) oder neuer aktualisieren. Vorübergehend in Chrome oder Safari öffnen."),true);
+ const nativeFailed=e=>setNotice(e?.message||tr("تعذّر إعداد التقرير. حاول مجدداً.","Report could not be prepared. Try again.","Bericht konnte nicht vorbereitet werden."),true);
+ $("printReport").onclick=async()=>{
+  if(BYS_REPORT_EXPORT.native()){
+   const b=$("printReport");b.disabled=true;
+   try{
+    const doc=BYS_REPORT_EXPORT.nativeHtml(target,lang,title);
+    await BYS_REPORT_EXPORT.nativeSend("print","BYS-"+section+"-"+today()+".html",new Blob([doc],{type:"text/html;charset=utf-8"}),lang);
+    setNotice(tr("ستظهر نافذة الطباعة في الهاتف. اختر الطابعة أو حفظ PDF.","The phone print dialog will open. Choose a printer or Save as PDF.","Der Druckdialog wird geöffnet. Drucker oder Als PDF speichern wählen."));
+   }catch(e){nativeFailed(e)}finally{b.disabled=false}
+   return;
+  }
+  if(BYS_REPORT_EXPORT.oldApp()){requiresAppUpdate();return;}
   const help=tr("إذا لم تظهر نافذة الطباعة، اضغط الزر مجدداً أو اختر طباعة من قائمة المتصفح.","If the print dialog does not appear, press the button again or use the browser Print menu.","Falls kein Druckdialog erscheint, erneut auf Drucken klicken oder das Browsermenü verwenden.");
   if(!BYS_REPORT_EXPORT.print(target,lang,title,{print:t("print"),help})){
    // A blocked popup must not prevent printing the currently visible report.
    clearReportPrint();
    const root=BYS_REPORT_EXPORT.printable(target);root.id="bysPrintReport";document.body.append(root);document.body.classList.add("bys-report-printing");
-   setNotice(tr("إذا لم تظهر نافذة الطباعة، افتح مركز الإدارة في Chrome أو Edge واختر طباعة.","If printing does not open, use Chrome or Edge and choose Print.","Falls der Druckdialog fehlt, Chrome oder Edge verwenden und Drucken wählen."));
+   setNotice(tr("إذا لم تظهر نافذة الطباعة، افتح مركز الإدارة في Chrome أو Safari أو Edge واختر طباعة.","If printing does not open, use Chrome, Safari or Edge and choose Print.","Falls der Druckdialog fehlt, Chrome, Safari oder Edge verwenden und Drucken wählen."));
    try{window.print()}catch(e){err(e)}finally{setTimeout(()=>{if(document.getElementById("bysPrintReport")===root)clearReportPrint()},60000)}
   }
  };
- $("csvReport").onclick=()=>{
+ $("csvReport").onclick=async()=>{
+  if(BYS_REPORT_EXPORT.oldApp()){requiresAppUpdate();return;}
+  const b=$("csvReport");b.disabled=true;
   try{
    const blob=BYS_REPORT_EXPORT.xlsx(title,period,headers.map(t),rows,lang==="ar");
-   download("BYS-"+section+"-"+today()+".xlsx",blob,blob.type);
-   setNotice(tr("إذا لم يبدأ التنزيل، افتح مركز الإدارة مباشرة في Chrome أو Edge.","If the download does not start, open Control Center directly in Chrome or Edge.","Falls der Download nicht beginnt, die Verwaltung direkt in Chrome oder Edge öffnen."));
-  }catch(e){err(e)}
+   const filename="BYS-"+section+"-"+today()+".xlsx";
+   if(BYS_REPORT_EXPORT.native()){
+    await BYS_REPORT_EXPORT.nativeSend("xlsx",filename,blob,lang);
+    setNotice(tr("اختر مكان حفظ ملف Excel من نافذة الملفات.","Choose where to save the Excel file in the file picker.","Speicherort für die Excel-Datei im Dateidialog wählen."));
+    return;
+   }
+   download(filename,blob,blob.type);
+   setNotice(tr("إذا لم يبدأ التنزيل، افتح مركز الإدارة مباشرة في Chrome أو Safari أو Edge.","If the download does not start, open Control Center directly in Chrome, Safari or Edge.","Falls der Download nicht beginnt, die Verwaltung direkt in Chrome, Safari oder Edge öffnen."));
+  }catch(e){nativeFailed(e)}finally{b.disabled=false}
  };
 }
 function clearReportPrint(){document.getElementById("bysPrintReport")?.remove();document.body.classList.remove("bys-report-printing")}
