@@ -10,52 +10,14 @@ const BYS_MARKET=(()=>{
  const h=v=>escapeHtml(v);
  let config=null,region="",products={},ready=false,unsub=null,generation=0,wallet=null,walletOwner="",walletLoading=false,walletError=false,detectBusy=false,detectedAt=0;
  let locationVerified=false,locationFailed=false,roleError=false;
- let countrySource="",confirmedCountry="",confirmedAt=0,deliveryChoice="";
- const nativeApp=()=>typeof BYS_COUNTRY_NATIVE!=="undefined"&&BYS_COUNTRY_NATIVE.app();
- const freshCountry=()=>Date.now()-detectedAt<15*60*1000;
- const countryConfirmed=()=>locationVerified&&(!nativeApp()||(freshCountry()&&(countrySource==="gps"||(confirmedCountry===countryCode&&Date.now()-confirmedAt<15*60*1000))));
+ let countrySource="";
+ const selectedCountry=()=>BYS_WELCOME_PHONE.saved(loadSaved,COUNTRIES);
+ const countryConfirmed=()=>locationVerified&&selectedCountry()===countryCode;
  const locText=(ar,en,de)=>({ar,en,de})[lang()]||en;
- const confirmText=()=>locText("أكد بلد التسجيل أو التوصيل","Confirm your registration or delivery country","Registrierungs- oder Lieferland bestätigen");
- function confirmCountry(choice){
-  if(!nativeApp()||detectBusy||countrySource==="gps"||!COUNTRIES.some(x=>x.code===choice))return false;
-  confirmedCountry=choice;confirmedAt=Date.now();deliveryChoice=choice;
-  // A delivery address country is a user declaration, never proof of physical location.
-  if(!locationVerified||choice!==countryCode)applyCountry(choice,"delivery");
-  else {locationStatus();renderAll();}
-  showToast(locText("تم تأكيد بلد التوصيل. تابع العملية.","Delivery country confirmed. Continue.","Lieferland bestätigt. Weiter."));
-  return true;
- }
- function showCountryConfirmation(){
-  if(!nativeApp()||detectBusy||countrySource==="gps")return false;
-  const dialog=document.getElementById("marketCountryConfirmDialog");
-  if(!dialog)return false;
-  dialog.querySelector("[data-country-confirm-text]").textContent=confirmText();
-  const choice=dialog.querySelector("[data-country-choice]");
-  const preferred=locationVerified?countryCode:signedInProfile?.country||"";
-  choice.replaceChildren();
-  const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent=locText("اختر بلد التوصيل","Choose delivery country","Lieferland wählen");choice.append(placeholder);
-  for(const item of COUNTRIES){
-   const option=document.createElement("option");option.value=item.code;option.textContent=item.flag+" "+label(item.code);choice.append(option);
-  }
-  choice.value=COUNTRIES.some(x=>x.code===preferred)?preferred:"";
-  dialog.querySelector("[data-country-choice-label]").textContent=locText("بلد التوصيل","Delivery country","Lieferland");
-  const gps=dialog.querySelector("[data-country-verify-gps]");
-  gps.hidden=!BYS_COUNTRY_NATIVE.available();
-  gps.textContent=locText("التحقق من موقع الهاتف","Verify phone location","Telefonstandort prüfen");
-  dialog.querySelector("[data-country-confirm-action]").textContent=locText("تأكيد البلد","Confirm country","Land bestätigen");
-  dialog.querySelector("[data-country-cancel]").textContent=locText("إلغاء","Cancel","Abbrechen");
-  if(!dialog.open)dialog.showModal();
-  return true;
- }
- // Optional device permission. A delivery country declaration is available only without device location.
  function requireTransaction(){
-  if(countryConfirmed())return true;
-  if(nativeApp()&&!detectBusy&&countrySource!=="gps"){
-   showCountryConfirmation();return false;
-  }
-  showToast(locText("يجب تحديد البلد أولاً. أعد المحاولة بعد التحقق.","Determine your country first, then retry.","Zuerst das Land ermitteln und erneut versuchen."));
-  void detect(true,false);
-  return false;
+    if(countryConfirmed())return true;
+    if(typeof showCountryScreen==="function")showCountryScreen();
+    return false;
  }
  let redeemBusy=false,lastWarning="",activeTransfer=null,marketError=false,walletClockAt=0,walletSeq=0;
  const lang=()=>document.documentElement.lang||"en";
@@ -71,7 +33,7 @@ const BYS_MARKET=(()=>{
   if(active&&storeData)roleUnsub=storeData.watchRoleProducts(region,role,p=>{if(seq!==roleSeq)return;roleProducts=p;roleReady=true;roleError=false;locationStatus();renderAll();if(currentView==="product"&&currentProductId)showProduct(currentProductId)},()=>{if(seq!==roleSeq)return;roleReady=false;roleError=true;locationStatus(true);renderAll();});
  }
  const value=(p,k,c=countryCode)=>{
-  if(!locationVerified||!ready||c!==region||!roleReady||!profileLoaded||!catalogAvailable||!BYS_PRESENTATION.ready())return null;
+  if(!locationVerified||!ready||c!==region||!roleReady||!profileLoaded||!catalogAvailable||!BYS_PRESENTATION.ready()||(!config&&!Object.hasOwn(legacy,c)))return null;
   return BYS_MARKET_PRICES.value(p,k,c,config,products[p.id],roleProducts[p.id]);
  };
  const zeroPlaceholder=p=>locationVerified&&ready&&countryCode===region&&roleReady&&profileLoaded&&catalogAvailable&&!catalogError&&!marketError&&!roleError&&!locationFailed&&BYS_PRESENTATION.ready()&&!BYS_PRESENTATION.error()&&BYS_PRESENTATION.enabled("prices")&&BYS_PRESENTATION.visibleProduct(p)&&BYS_MARKET_PRICES.isTemporaryZero(value(p,"price"),countryCode,config);
@@ -96,60 +58,42 @@ const BYS_MARKET=(()=>{
  }
  function updateHeader(){
   const el=document.querySelector("#changeCountry"),country=COUNTRIES.find(x=>x.code===countryCode);
-  if(el&&country)el.textContent=locationVerified?country.flag+" "+label(countryCode)+(ready&&region===countryCode?" · "+currency(countryCode):""):({ar:"جارٍ تحديد البلد",en:"Detecting country",de:"Land wird ermittelt"}[lang()]||"Detecting country");
+  if(!el)return;
+  el.textContent=locationVerified&&country?country.flag+" "+label(countryCode)+(ready&&region===countryCode&&(config||Object.hasOwn(legacy,countryCode))?" · "+currency(countryCode):"")+" ▾":locText("اختر بلدك","Select your country","Land auswählen");
  }
  function locationStatus(failed=false){
   const box=document.getElementById("marketLocationStatus");if(!box)return;
   failed=failed||locationFailed||marketError||roleError||catalogError||BYS_PRESENTATION.error();
-  const needsConfirm=nativeApp()&&!detectBusy&&(locationVerified?countrySource!=="gps"&&!countryConfirmed():locationFailed);
-  box.hidden=locationVerified&&ready&&BYS_PRESENTATION.ready()&&roleReady&&catalogAvailable&&!failed&&!needsConfirm;
-  const msgs=failed?(locationVerified?{ar:"تعذر تحميل أسعار البلد. أعد المحاولة.",en:"Country prices unavailable. Please retry.",de:"Landespreise nicht verfügbar. Erneut versuchen."}:{ar:"تعذر تحديد البلد. أعد المحاولة.",en:"Country detection failed. Please retry.",de:"Land nicht ermittelt. Bitte erneut versuchen."}):(locationVerified?{ar:"جارٍ تحميل أسعار بلدك…",en:"Loading country prices…",de:"Landespreise werden geladen…"}:{ar:"جارٍ تحديد بلدك…",en:"Detecting your country…",de:"Land wird ermittelt…"});
-  const message=detectBusy&&nativeApp()&&!locationVerified?locText("نحدد بلد التسوق. يمكنك رفض إذن الموقع وتأكيد بلد التوصيل بدلاً منه.","Detecting your shopping country. You can decline location and confirm delivery country instead.","Einkaufsland wird ermittelt. Standort kann abgelehnt und Lieferland bestätigt werden."):needsConfirm?locText(locationVerified?"أكد بلد التوصيل قبل التسجيل والشراء.":"تعذر تحديد البلد تلقائياً. اختر بلد التوصيل للمتابعة.",locationVerified?"Confirm your delivery country before registration and checkout.":"Could not detect the country automatically. Choose your delivery country to continue.",locationVerified?"Vor Registrierung und Kauf das Lieferland bestätigen.":"Land nicht automatisch erkannt. Lieferland wählen."):msgs[lang()]||msgs.en;
-  box.querySelector("span").textContent=message;
-  const retry=box.querySelector("button");
-  retry.hidden=!failed&&!(needsConfirm&&BYS_COUNTRY_NATIVE.available());
-  retry.textContent=needsConfirm?locText("تحقق بالموقع","Verify location","Standort prüfen"):locText("إعادة المحاولة","Retry","Erneut versuchen");
-  const confirm=document.getElementById("confirmMarketCountry");
-  if(confirm){confirm.hidden=!needsConfirm;confirm.textContent=locText("تأكيد البلد","Confirm country","Land bestätigen");}
+  const unconfigured=locationVerified&&ready&&!config&&!Object.hasOwn(legacy,countryCode);
+  box.hidden=!selectedCountry()||locationVerified&&ready&&BYS_PRESENTATION.ready()&&roleReady&&catalogAvailable&&!failed&&!unconfigured;
+  box.querySelector("span").textContent=failed?locText("تعذر تحميل أسعار البلد. أعد المحاولة.","Country prices unavailable. Please retry.","Landespreise nicht verfügbar. Erneut versuchen."):unconfigured?locText("أسعار هذا البلد لم تُحدد بعد.","Prices in this country are not configured yet.","Für dieses Land sind noch keine Preise eingerichtet."):locText("جارٍ تحميل أسعار بلدك…","Loading country prices…","Landespreise werden geladen…");
+  const retry=box.querySelector("button");retry.hidden=!failed;retry.textContent=locText("إعادة المحاولة","Retry","Erneut versuchen");
   updateHeader();
  }
  function applyCountry(c,source){
   if(c!==countryCode){
-   if(confirmedCountry!==c){confirmedCountry="";confirmedAt=0;deliveryChoice="";}
-   save("bys-cart-"+countryCode,cart);countryCode=c;save("bys-country",c);cart=loadSaved("bys-cart-"+c,{});save("bys-cart",cart);
+   if(countryCode)save("bys-cart-"+countryCode,cart);
+   countryCode=c;cart=loadSaved("bys-cart-"+c,{});save("bys-cart",cart);
   }
+  save("bys-country",c);
   countrySource=source;detectedAt=Date.now();locationVerified=true;locationFailed=false;
   const forcePolicy=BYS_PRESENTATION.error()||roleError;start(c,marketError);watchPresentation(forcePolicy);
   if(currentView==="account"&&!signedInProfile.role){const site=COUNTRIES.find(x=>x.code===c);const name=document.getElementById("profileCountryName"),dial=document.getElementById("profileDial");if(name)name.value=site?.name||c;if(dial)dial.textContent=site?.dial||"";syncConsultantCode();updateQuickCode();}
   locationStatus();renderAll();if(currentView==="product"&&currentProductId)showProduct(currentProductId);
  }
- async function detect(force=false,interactive=false){
-  if(detectBusy||(!force&&Date.now()-detectedAt<60000))return;
+ // Confirmed locally via the welcome form, never GPS/IP; account country is not rewritten.
+ function selectShoppingCountry(c){
+  if(orderSaving||redeemBusy||!COUNTRIES.some(x=>x.code===c))return false;
+  try{save(BYS_WELCOME_PHONE.key,c);}catch{return false;}
+  applyCountry(c,"manual-phone-format");
+  return true;
+ }
+ async function detect(force=false){
   if(orderSaving||redeemBusy)return;
-  // A user-requested recheck still works inside the account or payment form.
-  if(!nativeApp()&&!interactive&&(currentView==="cart"&&(document.querySelector("#marketTransferForm")||Object.values(cart).some(n=>n>0)&&document.querySelector("#paymentOptions:not([hidden])"))||currentView==="account"&&locationVerified&&!marketError&&!roleError&&!BYS_PRESENTATION.error()))return;
-  if(nativeApp()&&!interactive&&currentView==="cart"&&document.querySelector("#marketTransferForm"))return;
-  detectBusy=true;detectedAt=Date.now();locationVerified=false;locationFailed=false;countrySource="";locationStatus();renderAll();
-  try{
-   let c="";
-   if(nativeApp()&&BYS_COUNTRY_NATIVE.available()){
-    try{
-     const result=await BYS_COUNTRY_NATIVE.lookup(interactive);
-     if(result.status==="ok"&&COUNTRIES.some(x=>x.code===result.country)){c=result.country;countrySource="gps";}
-    }catch{}
-   }
-   if(!c&&nativeApp()&&deliveryChoice&&confirmedCountry===deliveryChoice&&Date.now()-confirmedAt<15*60*1000&&COUNTRIES.some(x=>x.code===deliveryChoice)){c=deliveryChoice;countrySource="delivery";}
-   if(!c){
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
-    let response;try{response=await fetch("https://ipapi.co/country/",{signal:controller.signal,cache:"no-store"});}finally{clearTimeout(timer);}
-    if(!response.ok)throw Error("Country lookup failed");
-    c=(await response.text()).trim().toUpperCase();
-    if(!COUNTRIES.some(x=>x.code===c))throw Error("Invalid country");
-    countrySource="ip";
-   }
-   if(countrySource==="gps"){confirmedCountry="";confirmedAt=0;deliveryChoice="";}
-   applyCountry(c,countrySource);
-  }catch{countrySource="";locationVerified=false;locationFailed=true;renderAll();}finally{detectBusy=false;locationStatus();}
+  const c=selectedCountry();
+  if(!c){locationVerified=false;locationStatus();return;}
+  if(countryConfirmed()&&ready&&!marketError&&!roleError&&!BYS_PRESENTATION.error()&&!catalogError)return;
+  applyCountry(c,"manual-phone-format");
  }
  function refreshLocale(){locationStatus();if(currentView==="gifts")renderGifts();const nav=document.querySelector('[data-view="gifts"] small');if(nav)nav.textContent=t("gifts");}
  async function refreshWallet(){
@@ -297,18 +241,10 @@ const BYS_MARKET=(()=>{
   if(b.hasAttribute("data-reward-refresh")){if(!ready&&marketError)start(countryCode,true);else refreshWallet();}
   if(b.dataset.copyReceiver){if(!navigator.clipboard){showToast(b.dataset.copyReceiver);return;}navigator.clipboard.writeText(b.dataset.copyReceiver).then(()=>showToast(t("copy"))).catch(()=>showToast(b.dataset.copyReceiver));}
  });
- const refreshCountryOnResume=()=>{if(Date.now()-detectedAt>2000)detect(true,false);if(currentView==="gifts")refreshWallet();};
- if(typeof window!=="undefined")window.bysCountryOnResume=()=>{if(nativeApp())refreshCountryOnResume();};
- document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(nativeApp())refreshCountryOnResume();else{detect(true);if(currentView==="gifts")refreshWallet();}}});
- const confirmButton=document.getElementById("confirmMarketCountry");
- if(confirmButton)confirmButton.addEventListener("click",showCountryConfirmation);
- const countryDialog=document.getElementById("marketCountryConfirmDialog");
- if(countryDialog){
-  countryDialog.querySelector("[data-country-confirm-action]").addEventListener("click",()=>{const choice=countryDialog.querySelector("[data-country-choice]");if(!choice.value){choice.reportValidity();return;}if(confirmCountry(choice.value))countryDialog.close();});
-  countryDialog.querySelector("[data-country-verify-gps]").addEventListener("click",()=>{countryDialog.close();detect(true,true);});
-  countryDialog.querySelector("[data-country-cancel]").addEventListener("click",()=>countryDialog.close());
- }
+ const refreshCountryOnResume=()=>{if(Date.now()-detectedAt>2000)detect(true);if(currentView==="gifts")refreshWallet();};
+ if(typeof window!=="undefined")window.bysCountryOnResume=refreshCountryOnResume;
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshCountryOnResume();});
  new MutationObserver(refreshLocale).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  setInterval(()=>{if(currentView!=="gifts"||document.hidden||!wallet||walletLoading||!wallet.nextExpiry)return;const days=remainingDays();if(days===0){refreshWallet();return;}const numberEl=document.querySelector("[data-reward-day-number]");if(numberEl)numberEl.textContent=fmt(days);},60000);
- return {start,refreshRole,detect,requireTransaction,countryConfirmed,source:()=>countrySource,refreshStatus:locationStatus,locationVerified:()=>locationVerified,value,zeroPlaceholder,points,bp,currency,ready:()=>locationVerified&&ready&&roleReady&&BYS_PRESENTATION.ready()&&catalogAvailable&&profileLoaded,renderGifts,refreshWallet,updateHeader,refreshLocale,t,methods,choosePayment,pending};
+ return {start,refreshRole,detect,selectShoppingCountry,requireTransaction,countryConfirmed,source:()=>countrySource,refreshStatus:locationStatus,locationVerified:()=>locationVerified,value,zeroPlaceholder,points,bp,currency,ready:()=>locationVerified&&ready&&roleReady&&BYS_PRESENTATION.ready()&&catalogAvailable&&profileLoaded,renderGifts,refreshWallet,updateHeader,refreshLocale,t,methods,choosePayment,pending};
 })();

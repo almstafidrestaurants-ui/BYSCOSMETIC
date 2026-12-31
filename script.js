@@ -244,7 +244,7 @@ const loadSaved = (key, fallback) => {
     }
 };
 
-const savedCountry = loadSaved("bys-country", null);
+const savedCountry = BYS_WELCOME_PHONE.saved(loadSaved,COUNTRIES) || loadSaved("bys-country", null);
 let countryCode = COUNTRIES.some(country => country.code === savedCountry) ? savedCountry : "LB";
 let cart = loadSaved("bys-cart", {});
 let favorites = loadSaved("bys-favorites", []);
@@ -341,21 +341,21 @@ function showToast(message) {
     toastTimeout = setTimeout(() => toast.classList.remove("visible"), 2300);
 }
 
-// صور المنتجات تتحرك بأربعة صفوف بشكل مستمر بشاشة الترحيب
+// صور المنتجات تتحرك بثلاثة صفوف بشكل مستمر بشاشة الترحيب
 function renderWelcomeShowcase() {
     const source = PRODUCTS.filter((product) => product.image?.startsWith("images/products/") && product.image !== sampleOf(product));
     const chosen = source.length ? source : PRODUCTS;
-    // تقسيم صور المنتجات على أربعة صفوف متحركة
-    const tiles = chosen.slice(0, 20);
+    // تقسيم صور المنتجات على ثلاثة صفوف متحركة
+    const tiles = chosen.slice(0, 24);
     const renderTile = (product) => `
         <div class="welcome-product-tile">
             <img src="${escapeHtml(cardImageOf(imageOf(product)))}"
                  data-fallback="${escapeHtml(imageOf(product))}"
-                 alt="${escapeHtml(product.name)}" loading="lazy" decoding="async" fetchpriority="low">
+                 alt="${escapeHtml(product.name)}" decoding="async">
         </div>`;
-    const rows = [[], [], [], []];
-    tiles.forEach((product, index) => rows[index % 4].push(product));
-    ["#welcomeTrackOne", "#welcomeTrackTwo", "#welcomeTrackThree", "#welcomeTrackFour"].forEach((selector, index) => {
+    const rows = [[], [], []];
+    tiles.forEach((product, index) => rows[index % 3].push(product));
+    ["#welcomeTrackOne", "#welcomeTrackTwo", "#welcomeTrackThree"].forEach((selector, index) => {
         const items = rows[index].map(renderTile).join("");
         // تكرار المجموعة يضمن حركة متواصلة بدون فراغات
         $(selector).innerHTML = `<div class="welcome-marquee-set">${items}</div><div class="welcome-marquee-set" aria-hidden="true">${items}</div>`;
@@ -363,20 +363,32 @@ function renderWelcomeShowcase() {
 }
 
 // تحديث علم البلد ورمز الاتصال فور تغيير القائمة
-function updateWelcomeCountry(code) {
-    const selected = COUNTRIES.find((country) => country.code === code) || STORE_COUNTRIES[0];
-    $("#welcomeFlag").textContent = selected.flag;
-    $("#welcomeDial").textContent = selected.dial;
-    $("#welcomeCountry").value = selected.code;
-    $("#welcomeCountryName").textContent = selected.name;
+function welcomeText(en){return window.bysTranslate?.(en)||en;}
+function updateWelcomeCountry(code,clearPhone=true) {
+    const selected = COUNTRIES.find(country=>country.code===code);
+    $("#welcomeFlag").textContent=selected?.flag||"🌐";
+    $("#welcomeDial").textContent=selected?.dial||"+";
+    $("#welcomeCountry").value=selected?.code||"";
+    $("#welcomeCountryName").textContent=selected?new Intl.DisplayNames([document.documentElement.lang||"en"],{type:"region"}).of(selected.code):welcomeText("Search for your country");
+    $("#welcomePhone").disabled=!selected;
+    $("#welcomeContinue").disabled=!selected;
+    if(clearPhone)$("#welcomePhone").value="";
+    $("#welcomeError").hidden=true;
 }
-
-// شاشة الدخول تظهر أول زيارة، أو عند طلب تغيير البلد من المتجر
 function showCountryScreen() {
+    if(orderSaving)return;
     $("#app").classList.add("hidden");
     $("#countryScreen").classList.remove("hidden");
     $("#roleScreen").classList.add("hidden");
-    updateWelcomeCountry(countryCode || "LB");
+    const previouslySaved=BYS_WELCOME_PHONE.saved(loadSaved,COUNTRIES);
+    $("#welcomeCancel").hidden=!previouslySaved;
+    updateWelcomeCountry("");
+    window.scrollTo(0,0);
+}
+function closeCountryScreen(){
+    $("#countryScreen").classList.add("hidden");
+    $("#roleScreen").classList.add("hidden");
+    $("#app").classList.remove("hidden");
 }
 
 // حفظ اختيار المستخدم محلياً على نفس الجهاز
@@ -415,38 +427,20 @@ $("#roleContinue").addEventListener("click", () => {
 });
 
 function selectCountry(code) {
-    if (!COUNTRIES.some((country) => country.code === code)) return;
-    if(orderSaving) return;
-    const changed = countryCode && countryCode !== code;
-    if(changed) save("bys-cart-"+countryCode,cart);
-    countryCode = code;
-    save("bys-country", code);
-    // تفريغ السلة عند تغيير البلد لأن الأسعار تختلف
-    if (changed) {
-        cart = loadSaved("bys-cart-"+code,{});
-        save("bys-cart", cart);
-    }
-    $("#countryScreen").classList.add("hidden");
-    $("#roleScreen").classList.add("hidden");
-    $("#app").classList.remove("hidden");
-    const selected = COUNTRIES.find((country) => country.code === code);
-    $("#changeCountry").textContent = `${selected.flag} ${selected.name} ▾`;
-    BYS_MARKET.start(code);BYS_MARKET.updateHeader();watchPresentation();
+    if(!COUNTRIES.some(country=>country.code===code)||orderSaving)return false;
+    if(!BYS_MARKET.selectShoppingCountry(code))return false;
+    closeCountryScreen();
     renderAll();
-    if (userRole === "customer" || userRole === "consultant") {
-        showView("home");
-    } else {
-        showRoleScreen();
-    }
+    showView(initialView,false);
+    if(!storeData&&!accountConnecting)connectAccount();
+    return true;
 }
-
-
-
 
 const countryPicker = $("#countryPicker");
 const countrySearch = $("#countrySearch");
 const countryResults = $("#countryResults");
 const arabicCountryNames = new Intl.DisplayNames(["ar"], { type: "region" });
+const germanCountryNames = new Intl.DisplayNames(["de"], { type: "region" });
 
 function renderCountryResults() {
     const query = countrySearch.value.trim().toLowerCase()
@@ -456,13 +450,14 @@ function renderCountryResults() {
     const matches = COUNTRIES.filter(country =>
         country.name.toLowerCase().includes(query) ||
         arabicCountryNames.of(country.code).includes(query) ||
+        germanCountryNames.of(country.code).toLowerCase().includes(query) ||
         country.code.toLowerCase().includes(query) ||
         country.dial.startsWith(dialQuery.startsWith("+") ? dialQuery : "+" + dialQuery)
     );
     countryResults.innerHTML = matches.map(country => `
         <button type="button" data-pick-country="${country.code}">
-            <span>${country.flag} ${escapeHtml(country.name)}</span><small>${country.code} · ${country.dial}</small>
-        </button>`).join("") || '<p role="status">No countries found.</p>';
+            <span>${country.flag} ${escapeHtml(new Intl.DisplayNames([document.documentElement.lang||"en"],{type:"region"}).of(country.code))}</span><small>${country.code} · ${country.dial}</small>
+        </button>`).join("") || '<p role="status">'+escapeHtml(welcomeText('No countries found.'))+'</p>';
     countryResults.scrollTop = 0;
 }
 
@@ -480,57 +475,31 @@ countryResults.addEventListener("click", event => {
     countryPicker.close();
 });
 
-// استرجاع رقم الهاتف المحفوظ
-$("#welcomePhone").value = loadSaved("bys-phone-local", "");
-
-$("#welcomePhone").addEventListener("input", () => {
-    const error = document.querySelector("#phoneError");
-    if (error) error.remove();
-});
-
-// عند الضغط على Continue
-$("#welcomeForm").addEventListener("submit", (event) => {
-
+$("#welcomePhone").addEventListener("input",()=>{$("#welcomeError").hidden=true;});
+$("#welcomeCancel").addEventListener("click",()=>{if(BYS_WELCOME_PHONE.saved(loadSaved,COUNTRIES))closeCountryScreen();});
+$("#changeCountry").addEventListener("click",()=>{if(!orderSaving&&!$("#countryScreen").classList.contains("hidden"))return;showCountryScreen();});
+$("#welcomeForm").addEventListener("submit",event=>{
     event.preventDefault();
-
-    const code = $("#welcomeCountry").value;
-    const phone = $("#welcomePhone").value.trim();
-
-    // التحقق من الرقم قبل المتابعة
- 
-if (!isValidPhone(phone, code)) {
-    let error = document.querySelector("#phoneError");
-
-    // إنشاء رسالة الخطأ تحت رقم الهاتف
-    if (!error) {
-        error = document.createElement("p");
-        error.id = "phoneError";
-        $("#welcomePhone").insertAdjacentElement("afterend", error);
+    const code=$("#welcomeCountry").value;
+    const country=COUNTRIES.find(item=>item.code===code);
+    const result=BYS_WELCOME_PHONE.validate($("#welcomePhone").value,country);
+    if(!result.ok){
+        const error=$("#welcomeError");
+        error.textContent=welcomeText(result.reason==="country"?"Select your country":result.reason==="countryMismatch"?"The phone number belongs to a different calling code.":"Enter a valid phone number for the selected country.");
+        error.hidden=false;
+        return;
     }
-
-    error.textContent = "Please enter a valid phone number.";
-    error.style.color = "#e53935";
-    error.style.fontSize = "12px";
-    error.style.marginTop = "6px";
-
-    return;
-}
-
-// إخفاء الخطأ لما يكون الرقم صحيح
-const error = document.querySelector("#phoneError");
-if (error) error.remove();
-
-
-    // حفظ الرقم ورمز الاتصال
-    save("bys-phone-local", phone);
-    save(
-        "bys-phone-dial",
-        COUNTRIES.find((country) => country.code === code).dial
-    );
-
-    // الانتقال للمرحلة التالية
-    // Country is detected automatically; the legacy welcome form cannot change it.
-    BYS_MARKET.detect(true);
+    // Only the country is persisted; never send or store the welcome phone number.
+    $("#welcomeError").hidden=true;
+    if(selectCountry(code))$("#welcomePhone").value="";
+    else {$("#welcomeError").textContent=welcomeText("Unable to save your country. Please retry.");$("#welcomeError").hidden=false;}
+});
+document.addEventListener("bys-language-change",()=>{
+    if(!$("#countryScreen").classList.contains("hidden")){
+        const selected=$("#welcomeCountry").value;
+        updateWelcomeCountry(selected,false);
+        if(countryPicker.open)renderCountryResults();
+    }
 });
 
 // تشغيل صور المنتجات المتحركة
@@ -655,7 +624,7 @@ function renderFavorites() {
 // Consultant discounts: tier is based on the full cart subtotal before discounts.
 const originalProducts = new Map(PRODUCTS.map(product => [product.id, { ...product }]));
 let storeData, controlData;
-function watchPresentation(force=false){BYS_MARKET.refreshRole(force);BYS_PRESENTATION.start(controlData,countryCode,()=>{BYS_MARKET.refreshStatus();renderAll();if(currentView==="product"&&currentProductId)showProduct(currentProductId)},force);}
+function watchPresentation(force=false){if(!BYS_WELCOME_PHONE.saved(loadSaved,COUNTRIES))return;BYS_MARKET.refreshRole(force);BYS_PRESENTATION.start(controlData,countryCode,()=>{BYS_MARKET.refreshStatus();renderAll();if(currentView==="product"&&currentProductId)showProduct(currentProductId)},force);}
 let catalogAvailable = false, catalogError = false, catalogUnsub;
 let canEditCatalog = false;
 let mountDirectProductEditor;
@@ -1583,7 +1552,10 @@ document.addEventListener("click", event => {
     if (edit) openDirectProductEditor(edit.dataset.adminEdit);
 });
 
+let accountConnecting=false;
 async function connectAccount() {
+    if(accountConnecting)return;
+    accountConnecting=true;
     try {
         ({ account: firebaseAccount, storeData, controlData } = await import("./firebase-account.js?v=stability-SE1"));
         watchPresentation();
@@ -1655,7 +1627,7 @@ async function connectAccount() {
         accountStatus.textContent = "Could not connect to Firebase. Check your connection and reload.";
         const retry = $("#retryAccountConnection");
         if (retry) retry.hidden = false;
-    }
+    } finally {accountConnecting=false;}
 }
 
 // Remember when the account form was opened from checkout.
@@ -2111,9 +2083,10 @@ document.addEventListener("error", (event) => {
 
 
 // بدء التطبيق
+try{localStorage.removeItem("bys-phone-local");localStorage.removeItem("bys-phone-dial");}catch{}
 const initialCountry = COUNTRIES.find(country => country.code === countryCode);
 BYS_MARKET.updateHeader();
-$("#app").classList.remove("hidden");
+if(BYS_WELCOME_PHONE.saved(loadSaved,COUNTRIES)){closeCountryScreen();BYS_MARKET.detect(true);}else showCountryScreen();
 renderAll();
 if (adminProductLink) $("#adminProductLinkStatus").hidden = false;
 showView(initialView, false);

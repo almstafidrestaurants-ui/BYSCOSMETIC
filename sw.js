@@ -1,7 +1,7 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-control-live-SE2-country-reports1";
-const STATIC_FILES = ["./bys-environment.js?v=live-SE2","./market-price.js?v=zero-prices1","./country-native.js?v=1","./stability-admin.html","./stability-admin.css?v=1","./stability-admin.js?v=zero-prices1","./admin.js?v=stability-SE1","./control.html", "./control.css?v=report1", "./control.js?v=native-report3", "./report-export.js?v=3", "./control-countries.js", "./presentation.js?v=stability-SE1", "./firebase-account.js?v=stability-SE1", "./catalog-products.js?v=control2", "./catalog.js?v=control2", "./script.js?v=country-native1", "./style.css?v=stability-SE2", "./market.js?v=country-native1","./", "./index.html", "./edit-products.html", "./edit-products.js?v=tracking4", "./edit-products-language.js?v=native-auth1", "./admin.js?v=stability-SE1", "./style.css?v=stability-SE2", "./script.js?v=country-native1", "./interface-language.js?v=stability-SE2-phone1", "./firebase-account.js?v=stability-SE1", "./catalog-products.js?v=control2", "./images/ui/all-categories.svg", "./catalog.js?v=control2", "./sale-pricing.js?v=3", "./admin.css?v=rose4", "./manifest.webmanifest",
-  "./opening.js?v=3", "./market.js?v=country-native1", "./market.css?v=tracking4", "./market-admin.js?v=stability-SE1", "./admin-tracking.js?v=control2", "./tracking.js?v=rose41",
+const CACHE_NAME = "bys-control-live-SE2-welcome-3rows1";
+const STATIC_FILES = ["./bys-environment.js?v=live-SE2","./market-price.js?v=zero-prices1","./welcome-phone.js?v=3rows1","./welcome-start.css?v=3rows1","./stability-admin.html","./stability-admin.css?v=1","./stability-admin.js?v=zero-prices1","./admin.js?v=stability-SE1","./control.html", "./control.css?v=report1", "./control.js?v=native-report3", "./report-export.js?v=3", "./control-countries.js", "./presentation.js?v=stability-SE1", "./firebase-account.js?v=stability-SE1", "./catalog-products.js?v=control2", "./catalog.js?v=control2", "./script.js?v=3rows1", "./style.css?v=stability-SE2", "./market.js?v=3rows1","./", "./index.html", "./edit-products.html", "./edit-products.js?v=tracking4", "./edit-products-language.js?v=native-auth1", "./admin.js?v=stability-SE1", "./style.css?v=stability-SE2", "./script.js?v=3rows1", "./interface-language.js?v=3rows1", "./firebase-account.js?v=stability-SE1", "./catalog-products.js?v=control2", "./images/ui/all-categories.svg", "./catalog.js?v=control2", "./sale-pricing.js?v=3", "./admin.css?v=rose4", "./manifest.webmanifest",
+  "./opening.js?v=3", "./market.js?v=3rows1", "./market.css?v=tracking4", "./market-admin.js?v=stability-SE1", "./admin-tracking.js?v=control2", "./tracking.js?v=rose41",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",
   "./images/opening/opening-01.webp",
@@ -26,7 +26,7 @@ const STATIC_FILES = ["./bys-environment.js?v=live-SE2","./market-price.js?v=zer
   "./images/categories/gym-fitness.png"
 ];
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_FILES)));
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll([...new Set(STATIC_FILES)])));
   self.skipWaiting();
 });
 self.addEventListener("activate", event => {

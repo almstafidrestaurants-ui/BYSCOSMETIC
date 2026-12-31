@@ -2,6 +2,16 @@
     const labels = new Map(`
 BYS Control Center|مركز إدارة BYS|BYS Verwaltungszentrum
 Product code|كود الصنف|Artikelcode
+Welcome to your beauty destination|مرحباً بك في عالم الجمال|Willkommen in deiner Beauty-Welt
+Choose your language|اختر اللغة|Sprache auswählen
+Search for your country|ابحث عن بلدك|Suche dein Land
+Continue to store|متابعة إلى المتجر|Weiter zum Shop
+Your country is saved on this device. Your phone number is checked locally, not sent or saved.|يُحفظ البلد على هذا الجهاز. يتم فحص صيغة رقم الهاتف محلياً دون إرساله أو حفظه.|Dein Land wird auf diesem Gerät gespeichert. Die Telefonnummer wird lokal geprüft, nicht gesendet oder gespeichert.
+The phone number belongs to a different calling code.|مقدمة الرقم لا تطابق البلد المختار.|Die Vorwahl passt nicht zum ausgewählten Land.
+Enter a valid phone number for the selected country.|أدخل رقم هاتف صحيحاً للبلد المختار.|Gib eine gültige Telefonnummer für das ausgewählte Land ein.
+No countries found.|لم يتم العثور على بلد.|Keine Länder gefunden.
+Unable to save your country. Please retry.|تعذّر حفظ البلد. حاول مجدداً.|Das Land konnte nicht gespeichert werden. Bitte erneut versuchen.
+Name, country code or +961|اسم البلد أو رمزه أو مقدمة الهاتف|Land, Ländercode oder Vorwahl
 Welcome to BYS Cosmetics|أهلًا بك في BYS Cosmetics|Willkommen bei BYS Cosmetics
 Your beauty destination, wherever you are.|وجهتك للجمال أينما كنت.|Dein Ziel für Schönheit, wo immer du bist.
 Select your country|اختر بلدك|Land auswählen
@@ -495,16 +505,14 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
     const picker = document.querySelector(".interface-language-picker");
     buttons.forEach(button => button.addEventListener("click", () => {
         select(button.dataset.interfaceLanguage);
-        picker.open = false;
-        picker.querySelector("summary").focus();
+        if(picker?.contains(button)){picker.open = false;picker.querySelector("summary")?.focus();}
     }));
     document.addEventListener("click", event => {
         if (picker.open && !picker.contains(event.target)) picker.open = false;
     });
     picker.addEventListener("keydown", event => {
         if (event.key !== "Escape" || !picker.open) return;
-        picker.open = false;
-        picker.querySelector("summary").focus();
+        if(picker?.contains(button)){picker.open = false;picker.querySelector("summary")?.focus();}
     });
     select(language, false);
     new MutationObserver(records => {

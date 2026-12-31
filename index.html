@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="style.css?v=stability-SE2">
     <link rel="stylesheet" href="admin.css?v=rose4">
     <link rel="stylesheet" href="market.css?v=tracking4">
+    <link rel="stylesheet" href="welcome-start.css?v=3rows1">
 </head>
 <body>
     <dialog id="openingScreen" aria-label="BYS Cosmetics opening image">
@@ -21,36 +22,43 @@
         </button>
     </dialog>
     <script src="opening.js?v=3"></script>
-    <!-- شاشة الترحيب: أربعة صفوف متحركة من صور المنتجات -->
+    <!-- شاشة الترحيب: ثلاثة صفوف متحركة من صور المنتجات -->
     <section class="country-screen hidden" id="countryScreen">
         <div class="welcome-showcase" aria-label="Beauty products showcase">
             <div class="welcome-track welcome-track-first" id="welcomeTrackOne"></div>
             <div class="welcome-track welcome-track-second" id="welcomeTrackTwo"></div>
             <div class="welcome-track welcome-track-third" id="welcomeTrackThree"></div>
-            <div class="welcome-track welcome-track-fourth" id="welcomeTrackFour"></div>
         </div>
         <div class="welcome-form-area">
             <div class="welcome-logo">
                 <img src="images/bys-logo.jpeg" alt="BYS Cosmetics" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
                 <span hidden>BYS</span>
             </div>
-            <h1>Welcome to BYS Cosmetics</h1>
-            <p class="welcome-subtitle">Your beauty destination, wherever you are.</p>
-            <form id="welcomeForm" class="welcome-form">
+            <h1>BYS COSMETICS</h1>
+            <p class="welcome-subtitle">Welcome to your beauty destination</p>
+            <form id="welcomeForm" class="welcome-form" novalidate>
+                <label>Choose your language</label>
+                <div class="welcome-languages" role="group" aria-label="Choose your language">
+                    <button type="button" data-interface-language="de">Deutsch</button>
+                    <button type="button" data-interface-language="en" aria-pressed="true">English</button>
+                    <button type="button" data-interface-language="ar">العربية</button>
+                </div>
                 <label for="openCountryPicker">Select your country</label>
-                <button type="button" class="welcome-select-wrap" id="openCountryPicker" disabled aria-haspopup="dialog">
-                    <span id="welcomeFlag" aria-hidden="true">🇱🇧</span>
-                    <span id="welcomeCountryName">Lebanon</span>
+                <button type="button" class="welcome-select-wrap" id="openCountryPicker" aria-haspopup="dialog">
+                    <span id="welcomeFlag" aria-hidden="true">🌐</span>
+                    <span id="welcomeCountryName">Search for your country</span>
                     <span class="welcome-chevron" aria-hidden="true">⌄</span>
                 </button>
-                <input type="hidden" id="welcomeCountry" value="LB">
+                <input type="hidden" id="welcomeCountry" value="">
                 <label for="welcomePhone">Phone number</label>
                 <div class="welcome-phone-wrap">
-                    <span id="welcomeDial">+961</span>
-                    <input id="welcomePhone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required maxlength="20">
+                    <span id="welcomeDial" translate="no">+</span>
+                    <input id="welcomePhone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required maxlength="26" disabled>
                 </div>
-                <button class="welcome-continue" type="submit">Continue <span aria-hidden="true">›</span></button>
-                <p class="welcome-disclaimer">Your details are saved on this device only. Phone verification is not enabled yet.</p>
+                <p class="welcome-error" id="welcomeError" role="alert" hidden></p>
+                <button class="welcome-continue" id="welcomeContinue" type="submit" disabled>Continue to store</button>
+                <button type="button" id="welcomeCancel" hidden>Cancel</button>
+                <p class="welcome-disclaimer">Your country is saved on this device. Your phone number is checked locally, not sent or saved.</p>
             </form>
         </div>
     </section>
@@ -88,8 +96,7 @@
 
     <!-- واجهة المتجر الأساسية -->
     <div class="app hidden" id="app">
-<div id="marketLocationStatus" role="status" style="padding:10px;text-align:center;background:#e6eff0"><span>Detecting your country…</span> <button type="button" id="retryMarketLocation" hidden>Retry / إعادة المحاولة</button> <button type="button" id="confirmMarketCountry" hidden>Confirm country</button></div>
-<dialog id="marketCountryConfirmDialog" style="max-width:min(420px,90vw);border:1px solid #cadbdc;border-radius:20px;padding:22px;text-align:center;background:#fff;color:#26393b"><h3 data-country-confirm-text></h3><label data-country-choice-label for="marketCountryChoice">Delivery country</label><select id="marketCountryChoice" data-country-choice required style="width:100%;margin:12px 0;padding:12px;border:1px solid #cadbdc;border-radius:10px"></select><div style="display:grid;gap:12px"><button type="button" data-country-verify-gps>Verify phone location</button><button type="button" data-country-confirm-action>Confirm country</button><button type="button" data-country-cancel>Cancel</button></div></dialog>
+<div id="marketLocationStatus" role="status" style="padding:10px;text-align:center;background:#e6eff0"><span>Select your country</span> <button type="button" id="retryMarketLocation" hidden>Retry / إعادة المحاولة</button></div>
         <!-- رأس المتجر: شعار على اليسار وأزرار على اليمين مثل التطبيق المرجعي -->
         <header class="header">
             <button id="storeAnnouncement" class="store-announcement" type="button" aria-pressed="false" title="Pause or resume offers" hidden><span class="announcement-text"></span><span class="announcement-track" aria-hidden="true"></span></button>
@@ -159,7 +166,7 @@
 
             <div class="location-line">
                 <span>  Curated beauty for you</span>
-                <span id="changeCountry" aria-live="polite">Detecting country…</span>
+                <button type="button" id="changeCountry" aria-live="polite">Select your country</button>
             </div>
         </header>
         <main>
@@ -448,10 +455,10 @@
     <script src="sale-pricing.js?v=3"></script>
     <script src="presentation.js?v=stability-SE1"></script>
     <script src="market-price.js?v=zero-prices1"></script>
-    <script src="country-native.js?v=1"></script>
-    <script src="market.js?v=country-native1"></script>
+    <script src="welcome-phone.js?v=3rows1"></script>
+    <script src="market.js?v=3rows1"></script>
     <script src="tracking.js?v=rose41"></script>
-    <script src="script.js?v=country-native1"></script>
-    <script src="interface-language.js?v=stability-SE2-phone1"></script>
+    <script src="script.js?v=3rows1"></script>
+    <script src="interface-language.js?v=3rows1"></script>
 </body>
 </html>
