@@ -88,7 +88,8 @@
 
     <!-- واجهة المتجر الأساسية -->
     <div class="app hidden" id="app">
-<div id="marketLocationStatus" role="status" style="padding:10px;text-align:center;background:#e6eff0"><span>Detecting your country…</span> <button type="button" id="retryMarketLocation" hidden>Retry / إعادة المحاولة</button></div>
+<div id="marketLocationStatus" role="status" style="padding:10px;text-align:center;background:#e6eff0"><span>Detecting your country…</span> <button type="button" id="retryMarketLocation" hidden>Retry / إعادة المحاولة</button> <button type="button" id="confirmMarketCountry" hidden>Confirm country</button></div>
+<dialog id="marketCountryConfirmDialog" style="max-width:min(420px,90vw);border:1px solid #cadbdc;border-radius:20px;padding:22px;text-align:center;background:#fff;color:#26393b"><h3 data-country-confirm-text></h3><label data-country-choice-label for="marketCountryChoice">Delivery country</label><select id="marketCountryChoice" data-country-choice required style="width:100%;margin:12px 0;padding:12px;border:1px solid #cadbdc;border-radius:10px"></select><div style="display:grid;gap:12px"><button type="button" data-country-verify-gps>Verify phone location</button><button type="button" data-country-confirm-action>Confirm country</button><button type="button" data-country-cancel>Cancel</button></div></dialog>
         <!-- رأس المتجر: شعار على اليسار وأزرار على اليمين مثل التطبيق المرجعي -->
         <header class="header">
             <button id="storeAnnouncement" class="store-announcement" type="button" aria-pressed="false" title="Pause or resume offers" hidden><span class="announcement-text"></span><span class="announcement-track" aria-hidden="true"></span></button>
@@ -447,9 +448,10 @@
     <script src="sale-pricing.js?v=3"></script>
     <script src="presentation.js?v=stability-SE1"></script>
     <script src="market-price.js?v=zero-prices1"></script>
-    <script src="market.js?v=zero-prices1"></script>
+    <script src="country-native.js?v=1"></script>
+    <script src="market.js?v=country-native1"></script>
     <script src="tracking.js?v=rose41"></script>
-    <script src="script.js?v=zero-prices1"></script>
+    <script src="script.js?v=country-native1"></script>
     <script src="interface-language.js?v=stability-SE2-phone1"></script>
 </body>
 </html>

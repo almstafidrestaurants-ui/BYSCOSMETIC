@@ -925,6 +925,8 @@ function updateVerificationTime() {
 document.addEventListener("visibilitychange", updateVerificationTime);
 
 async function sendVerification(attempt) {
+    if(!attempt.login && !BYS_MARKET.requireTransaction())return;
+    if(!attempt.login && attempt.profile?.country!==countryCode){showToast("Country changed. Start registration again. / تغيّر البلد. أعد بدء التسجيل.");return;}
     const button = $("#resendVerification");
     button.disabled = true;
     $("#closeVerification").disabled = true;
@@ -987,6 +989,8 @@ $("#checkVerification").addEventListener("click", async event => {
     updateVerificationTime();
     const attempt = pendingRegistration;
     if (!attempt || $("#resendVerification").disabled) return;
+    if(!attempt.login && !BYS_MARKET.requireTransaction())return;
+    if(!attempt.login && attempt.profile?.country!==countryCode){showToast("Country changed. Start registration again. / تغيّر البلد. أعد بدء التسجيل.");return;}
     const button = event.currentTarget;
     button.disabled = true;
     const input = $("#verificationCode");
@@ -1186,6 +1190,8 @@ function setVerificationPurpose(login) {
 }
 
 function beginVerification(attempt) {
+    if(!attempt.login && !BYS_MARKET.requireTransaction())return;
+    if(!attempt.login && attempt.profile?.country!==countryCode){showToast("Country changed. Start registration again. / تغيّر البلد. أعد بدء التسجيل.");return;}
     pendingRegistration = {
         ...attempt,
         deadline: Date.now() + VERIFICATION_WINDOW_MS,
@@ -1243,6 +1249,7 @@ function socialError(error) {
     return messages[error?.code] || (nativeSocialAvailable() ? "Could not sign in. Try again or use email." : "Could not sign in. Try again in your browser.");
 }
 function selectedRegistrationDraft(){
+    if(!BYS_MARKET.requireTransaction())return null;
     if(!registrationDraft || registrationDraft.country!==countryCode || !BYS_MARKET.locationVerified() || !profileIsComplete(registrationDraft)){
         setEntryStage("details");
         $("#profileError").textContent="Check your account details and country before continuing.";
@@ -1279,6 +1286,7 @@ async function finishQuickRegistration(user,draft){
             accountStatus.textContent="Complete all required fields to create your account";
             return;
         }
+        if(!BYS_MARKET.requireTransaction())return;
         registrationNoticePending=true;
         await saveVerifiedProfile(user,{...details,email:user.email});
         if(firebaseAccount.user===user){registrationDraft=null;setEntryStage("menu");showView("account",false);}
@@ -1361,6 +1369,7 @@ let nativeRegistrationDraft = null;
 $("#useNativeEmailLink").addEventListener("click", async event => {
     const attempt = pendingRegistration;
     if (!attempt || attempt.login || !attempt.password || $("#resendVerification").disabled || $("#checkVerification").disabled) return;
+    if(!BYS_MARKET.requireTransaction() || attempt.profile?.country!==countryCode)return;
     const button = event.currentTarget;
     clearInterval(verificationTimer);
     button.disabled = $("#resendVerification").disabled = $("#checkVerification").disabled = $("#closeVerification").disabled = true;
@@ -1703,6 +1712,7 @@ function fillCustomerProfile() {
 }
 
 async function saveVerifiedProfile(user, profile) {
+    if((!signedInProfile.role || entryStage==="checkout") && (!BYS_MARKET.requireTransaction() || profile.country!==countryCode))throw new Error("Confirm your country before saving the profile.");
     if (user.phoneNumber && !user.emailVerified && internationalPhone(profile.phone, profile.country) !== user.phoneNumber) throw new Error("Verified phone mismatch");
     const submittedProfile = { ...profile, email: user.email || "", ...(user.phoneNumber && !user.emailVerified ? { phone: user.phoneNumber } : {}) };
     const savedProfile = await firebaseAccount.write(user, submittedProfile);
@@ -1773,7 +1783,7 @@ document.getElementById("customerProfileForm").addEventListener("submit", async 
     for (const field of Object.keys(profile)) if(typeof profile[field]==="string")profile[field] = profile[field].trim();
     profile.phone = normalizeNationalPhone(profile.phone, countryCode);
     profile.country = signedInProfile.country || countryCode;
-    if (!BYS_MARKET.locationVerified()) { error.textContent="Country detection required. / يجب تحديد البلد أولاً"; error.hidden=false; return; }
+    if (!BYS_MARKET.requireTransaction() || profile.country!==countryCode) { error.textContent="Confirm your country before continuing. / أكد بلدك قبل المتابعة"; error.hidden=false; return; }
     if (!profileIsComplete(profile) || (entryStage!=="details" && !firebaseAccount?.user?.phoneNumber && !profile.email)) {
         error.textContent = entryStage==="details"?"Please complete all required fields and enter a valid phone number.":"Please complete all required fields and enter a valid phone number and email.";
         error.hidden = false;
@@ -1959,6 +1969,7 @@ const appStoreLinks = {
 };
 
 function openSettingsOption(option) {
+    if(option === "Privacy policy"){window.location.href="privacy-policy.html";return;}
     if (Object.hasOwn(settingsContacts, option)) {
         window.location.href = settingsContacts[option];
         return;
@@ -2034,6 +2045,7 @@ function openSettingsOption(option) {
         return;
     }
     if (button.id === "checkoutButton") {
+        if(!BYS_MARKET.requireTransaction())return;
         if (!BYS_MARKET.ready()) return showToast("Country prices unavailable. / أسعار البلد غير متاحة");
         if(!BYS_PRESENTATION.canShop())return;
         if (canEditCatalog) return;
@@ -2105,7 +2117,7 @@ $("#app").classList.remove("hidden");
 renderAll();
 if (adminProductLink) $("#adminProductLinkStatus").hidden = false;
 showView(initialView, false);
-$("#retryMarketLocation").addEventListener("click",()=>{if(!storeData)return connectAccount();if(catalogError)watchCatalog();BYS_MARKET.detect(true);});
+$("#retryMarketLocation").addEventListener("click",()=>{if(!storeData)return connectAccount();if(catalogError)watchCatalog();BYS_MARKET.detect(true,true);});
 connectAccount();
 setupAccountDeletion();
 
