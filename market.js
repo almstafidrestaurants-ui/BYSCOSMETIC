@@ -27,6 +27,7 @@ const BYS_MARKET=(()=>{
   if(!locationVerified||!ready||c!==region||!roleReady||!profileLoaded||!catalogAvailable||!BYS_PRESENTATION.ready())return null;
   return BYS_MARKET_PRICES.value(p,k,c,config,products[p.id],roleProducts[p.id]);
  };
+ const zeroPlaceholder=p=>locationVerified&&ready&&countryCode===region&&roleReady&&profileLoaded&&catalogAvailable&&!catalogError&&!marketError&&!roleError&&!locationFailed&&BYS_PRESENTATION.ready()&&!BYS_PRESENTATION.error()&&BYS_PRESENTATION.enabled("prices")&&BYS_PRESENTATION.visibleProduct(p)&&BYS_MARKET_PRICES.isTemporaryZero(value(p,"price"),countryCode,config);
  const points=p=>locationVerified&&ready&&roleReady&&BYS_PRESENTATION.ready()&&catalogAvailable&&BYS_PRESENTATION.enabled("earnPoints")&&Number.isSafeInteger(local(p).points)&&ready?local(p).points:0;
  const bp=p=>locationVerified&&ready&&roleReady&&BYS_PRESENTATION.enabled("points")?'<span class="bp-badge" dir="ltr"><span class="bp-mini-coin" aria-hidden="true">BP</span><strong>+'+points(p)+'</strong></span>':'';
  const label=c=>{try{return new Intl.DisplayNames([lang()],{type:"region"}).of(c)}catch{return c;}};
@@ -218,5 +219,5 @@ const BYS_MARKET=(()=>{
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){detect(true);if(currentView==="gifts")refreshWallet();}});
  new MutationObserver(refreshLocale).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  setInterval(()=>{if(currentView!=="gifts"||document.hidden||!wallet||walletLoading||!wallet.nextExpiry)return;const days=remainingDays();if(days===0){refreshWallet();return;}const numberEl=document.querySelector("[data-reward-day-number]");if(numberEl)numberEl.textContent=fmt(days);},60000);
- return {start,refreshRole,detect,refreshStatus:locationStatus,locationVerified:()=>locationVerified,value,points,bp,currency,ready:()=>locationVerified&&ready&&roleReady&&BYS_PRESENTATION.ready()&&catalogAvailable&&profileLoaded,renderGifts,refreshWallet,updateHeader,refreshLocale,t,methods,choosePayment,pending};
+ return {start,refreshRole,detect,refreshStatus:locationStatus,locationVerified:()=>locationVerified,value,zeroPlaceholder,points,bp,currency,ready:()=>locationVerified&&ready&&roleReady&&BYS_PRESENTATION.ready()&&catalogAvailable&&profileLoaded,renderGifts,refreshWallet,updateHeader,refreshLocale,t,methods,choosePayment,pending};
 })();

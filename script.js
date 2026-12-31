@@ -268,11 +268,14 @@ function escapeHtml(value) {
 function priceOf(product) {
     if (!BYS_PRESENTATION.visibleProduct(product)) return null;
     const value = BYS_MARKET.value(product,"price");
-    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+    return BYS_MARKET_PRICES.purchasePrice(value,countryCode);
 }
 
 function formatPrice(product, price = priceOf(product)) {
-    if (price === null) return "Price coming soon";
+    if (price === null) {
+        if (!BYS_MARKET.zeroPlaceholder(product)) return "Price coming soon";
+        price = 0;
+    }
     const currency = BYS_MARKET.currency(countryCode);
     return new Intl.NumberFormat(document.documentElement.lang || "en", {
         numberingSystem: document.documentElement.lang === "ar" ? "arab" : "latn",
@@ -287,8 +290,10 @@ function oldPriceOf(product) {
 function priceDisplay(product) {
     if (!BYS_PRESENTATION.enabled("prices")) return "";
     const old = BYS_PRESENTATION.enabled("oldPrices") ? oldPriceOf(product) : null;
+    const pending = BYS_MARKET.zeroPlaceholder(product);
+    const pendingText = ({ar:"السعر قيد التحديد",en:"Price pending",de:"Preis folgt"})[document.documentElement.lang] || "Price pending";
     return (old === null ? "" : '<del class="old-price">' + escapeHtml(formatPrice(product, old)) + '</del>') +
-        '<span class="current-price">' + escapeHtml(formatPrice(product)) + '</span>' + (BYS_PRESENTATION.enabled("points") ? BYS_MARKET.bp(product) : "");
+        '<span class="current-price">' + escapeHtml(formatPrice(product)) + '</span>' + (pending ? '<small class="product-code">' + escapeHtml(pendingText) + '</small>' : '') + (BYS_PRESENTATION.enabled("points") ? BYS_MARKET.bp(product) : "");
 }
 function matchesCatalogCategory(product, name) {
     return categoryOf(product) === name || (name === "Offers" && oldPriceOf(product) !== null);

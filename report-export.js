@@ -1,0 +1,73 @@
+/* Local, dependency-free XLSX export. Report data never leaves the browser. */
+const BYS_REPORT_EXPORT=(()=>{
+ const encoder=new TextEncoder();
+ const bytes=s=>encoder.encode(s);
+ const xml=s=>String(s??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+ const crcTable=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0});
+ const crc=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0};
+ const header=n=>{const b=new Uint8Array(n),v=new DataView(b.buffer);return {b,u16:(i,x)=>v.setUint16(i,x,true),u32:(i,x)=>v.setUint32(i,x,true)}};
+ function zip(files){
+  const local=[],central=[];let offset=0,centralSize=0;
+  for(const [name,content] of Object.entries(files)){
+   const fn=bytes(name),data=bytes(content),checksum=crc(data);
+   const a=header(30);a.u32(0,0x04034b50);a.u16(4,20);a.u16(6,0x800);a.u16(12,0x21);a.u32(14,checksum);a.u32(18,data.length);a.u32(22,data.length);a.u16(26,fn.length);
+   local.push(a.b,fn,data);
+   const b=header(46);b.u32(0,0x02014b50);b.u16(4,20);b.u16(6,20);b.u16(8,0x800);b.u16(14,0x21);b.u32(16,checksum);b.u32(20,data.length);b.u32(24,data.length);b.u16(28,fn.length);b.u32(42,offset);
+   central.push(b.b,fn);centralSize+=46+fn.length;offset+=30+fn.length+data.length;
+  }
+  const e=header(22),count=Object.keys(files).length;e.u32(0,0x06054b50);e.u16(8,count);e.u16(10,count);e.u32(12,centralSize);e.u32(16,offset);
+  return new Blob([...local,...central,e.b],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+ }
+ function col(n){let s="";for(n++;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s}
+ const prolog='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const rel='http://schemas.openxmlformats.org/package/2006/relationships';
+ const office='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ function xlsx(title,period,headers,rows,rtl=false){
+  const all=[[title],[period],[],headers,...rows];
+  const cells=all.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{
+   const ref=col(j)+(i+1),style=i===0?2:i===3?1:0;
+   if(typeof v==="number"&&Number.isFinite(v))return '<c r="'+ref+'" s="'+style+'"><v>'+v+'</v></c>';
+   // Inline strings preserve phone numbers, account codes and formula-like text.
+   return '<c r="'+ref+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
+  }).join("")+'</row>').join("");
+  const last=col(Math.max(1,headers.length)-1),end=Math.max(4,all.length);
+  return zip({
+   "[Content_Types].xml":prolog+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+   "_rels/.rels":prolog+'<Relationships xmlns="'+rel+'"><Relationship Id="rId1" Type="'+office+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+   "xl/workbook.xml":prolog+'<workbook xmlns="'+ns+'" xmlns:r="'+office+'"><sheets><sheet name="BYS Report" sheetId="1" r:id="rId1"/></sheets></workbook>',
+   "xl/_rels/workbook.xml.rels":prolog+'<Relationships xmlns="'+rel+'"><Relationship Id="rId1" Type="'+office+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+office+'/styles" Target="styles.xml"/></Relationships>',
+   "xl/styles.xml":prolog+'<styleSheet xmlns="'+ns+'"><fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Arial"/></font><font><b/><sz val="15"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF792141"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+   "xl/worksheets/sheet1.xml":prolog+'<worksheet xmlns="'+ns+'"><dimension ref="A1:'+last+end+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="'+(rtl?1:0)+'"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="'+Math.max(1,headers.length)+'" width="22" customWidth="1"/></cols><sheetData>'+cells+'</sheetData><autoFilter ref="A4:'+last+end+'"/></worksheet>'
+  });
+ }
+ // Printable copies are built from the already authorized, rendered report only.
+ function printable(target){
+  const copy=target.cloneNode(true);
+  copy.removeAttribute("id");
+  copy.querySelectorAll(".actions,.no-print,form,button,input,select,textarea,script,dialog").forEach(e=>e.remove());
+  copy.querySelectorAll("img").forEach(e=>{e.src=e.src;e.loading="eager"});
+  return copy;
+ }
+ const css='html{background:#fff;color:#211820;font:14px Arial,sans-serif}body{margin:16px}*{box-sizing:border-box}h2{font-size:19px}p{line-height:1.5}.report-title{margin-bottom:14px}.report-title img{width:50px;height:50px;object-fit:contain}.grid{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px}.metric{border:1px solid #ddd;padding:9px}.metric strong{display:block}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}thead{display:table-header-group}th,td{padding:6px;text-align:start;border:1px solid #bbb;overflow-wrap:anywhere;white-space:normal}th{background:#f4e8ed}tr{break-inside:avoid}button{padding:10px 14px;font:inherit;cursor:pointer}#printControls{margin-bottom:14px}.actions,form{display:none!important}@page{size:A4 landscape;margin:10mm}@media print{body{margin:0}#printControls{display:none!important}.table-wrap{overflow:visible}table{table-layout:fixed;font-size:9pt}}';
+ function print(target,lang,title,labels){
+  let page;try{page=window.open("","_blank")}catch{return false}
+  if(!page)return false;
+  try{
+   page.opener=null;
+   const d=page.document;
+   d.open();d.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>');d.close();
+   d.title=title;d.documentElement.lang=lang;d.documentElement.dir=lang==="ar"?"rtl":"ltr";
+   const style=d.createElement("style");style.textContent=css;d.head.append(style);
+   const controls=d.createElement("div");controls.id="printControls";
+   const b=d.createElement("button");b.textContent=labels.print;b.onclick=()=>page.print();
+   const help=d.createElement("p");help.textContent=labels.help;controls.append(b,help);
+   d.body.append(controls,d.importNode(printable(target),true));
+   page.focus();
+   // The manual button remains available if the browser blocks automatic print.
+   page.setTimeout(()=>{try{page.print()}catch{}},350);
+   return true;
+  }catch{try{page.close()}catch{}return false;}
+ }
+ return {xlsx,print,printable};
+})();

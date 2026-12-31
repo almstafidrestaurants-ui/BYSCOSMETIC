@@ -99,3 +99,16 @@ main{min-width:0}main>header{display:flex;align-items:center;gap:14px;position:s
 .bys-date-disabled .bys-date-surface{background:#f8f1f5;color:#8f7a86;opacity:.75}
 .bys-admin .bys-date-control{margin-bottom:0}
 @media(max-width:380px){.bys-date-surface{padding-inline:8px;gap:6px}.bys-date-value{font-size:.84rem}.bys-date-empty .bys-date-value{font-size:.75rem}}
+
+/* Independent fallback print copy when the browser blocks a new report window. */
+#bysPrintReport{display:none}
+@page{size:A4 landscape;margin:10mm}
+@media print{
+ body.bys-report-printing>:not(#bysPrintReport){display:none!important}
+ body> #bysPrintReport{display:block!important;position:static;width:100%;color:#211820;background:white}
+ body> #bysPrintReport .table-wrap{overflow:visible!important;max-height:none!important}
+ body> #bysPrintReport table{width:100%!important;min-width:0!important;table-layout:fixed;font-size:9pt;white-space:normal}
+ body> #bysPrintReport thead{display:table-header-group}
+ body> #bysPrintReport th,body> #bysPrintReport td{position:static;white-space:normal;overflow-wrap:anywhere;border:1px solid #bbb}
+ body> #bysPrintReport tr{break-inside:avoid}
+}

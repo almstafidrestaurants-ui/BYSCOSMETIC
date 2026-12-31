@@ -41,8 +41,10 @@ function show(c,role,m,config,global,scoped,products,all,specific){
   const local=BYS_MARKET_PRICES.merge(global[p.id],scoped[p.id]);
   if(enabled("prices")&&m.enabled){
    const price=BYS_MARKET_PRICES.value(p,"price",c,config,global[p.id],scoped[p.id]),old=BYS_MARKET_PRICES.value(p,"oldPrice",c,config,global[p.id],scoped[p.id]);
-   if(enabled("oldPrices")&&typeof price==="number"&&typeof old==="number"&&old>price)card.append(node("del",major(old,currency)));
-   card.append(node("strong",major(price,currency)));
+   const pending=BYS_MARKET_PRICES.isTemporaryZero(price,c,config),purchase=BYS_MARKET_PRICES.purchasePrice(price,c);
+   if(enabled("oldPrices")&&purchase!==null&&typeof old==="number"&&old>purchase)card.append(node("del",major(old,currency)));
+   card.append(node("strong",major(pending?0:purchase,currency)));
+   if(pending)card.append(node("small",({ar:"السعر قيد التحديد",en:"Price pending",de:"Preis folgt"})[lang]));
    if(enabled("points")&&enabled("earnPoints")&&Number.isSafeInteger(local.points))card.append(node("small","+"+local.points+" BP"));
   }else card.append(node("small",t("hidden")));
   if(m.enabled&&enabled("gifts")&&["offer","black-friday"].includes(local.campaign)&&Number.isSafeInteger(local.giftCost)&&local.giftCost>0)card.append(node("small",t("giftCost")+": "+local.giftCost+" BP · "+t("stock")+": "+(local.stock||0)));
