@@ -1108,17 +1108,27 @@ function nativeSocialAvailable() {
 function nativeSocialRequest(provider) {
     return new Promise((resolve, reject) => {
         const request = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
-        const timer = setTimeout(() => { delete window.bysNativeAuthResult; reject(new Error("Sign-in timed out")); }, 180000);
-        window.bysNativeAuthResult = payload => {
-            if (payload?.request !== request || payload.provider !== provider) return;
+        let timer;
+        const finish=(code,payload)=>{
             clearTimeout(timer);
-            delete window.bysNativeAuthResult;
-            if (payload.error) { const err = new Error(payload.error); err.code = payload.error; reject(err); }
+            if(window.bysNativeAuthResult===reply)delete window.bysNativeAuthResult;
+            if(code){const err=new Error(code);err.code=code;reject(err);}
             else resolve(payload);
         };
-        if (typeof window.BysSocialAuth?.postMessage === "function")
-            window.BysSocialAuth.postMessage(JSON.stringify({provider,request}));
-        else window.location.href = "bys-native-auth://" + provider + "?request=" + request;
+        const reply=payload=>{
+            if(payload?.request!==request || payload.provider!==provider)return;
+            finish(payload.error || (!payload.idToken && !payload.accessToken ? "auth/native-missing-credential":null),payload);
+        };
+        timer=setTimeout(()=>finish("auth/native-login-timeout"),135000);
+        window.bysNativeAuthResult=reply;
+        try {
+            if(typeof window.BysSocialAuth?.postMessage==="function")
+                window.BysSocialAuth.postMessage(JSON.stringify({provider,request}));
+            else if(/BYSNativeAuthPrompt\/1/.test(navigator.userAgent)){
+                const ack=window.prompt("bysauth:google",JSON.stringify({provider,request}));
+                if(ack!=="OK")finish(ack==="BUSY"?"auth/native-login-busy":"auth/native-bridge-unavailable");
+            }else window.location.href="bys-native-auth://"+provider+"?request="+request;
+        }catch(_){finish("auth/native-bridge-unavailable");}
     });
 }
 function isEmbeddedAuthBrowser() {
@@ -1127,6 +1137,7 @@ function isEmbeddedAuthBrowser() {
       (/iPhone|iPad|iPod/i.test(navigator.userAgent) && /AppleWebKit/i.test(navigator.userAgent) && !/Safari|CriOS|FxiOS/i.test(navigator.userAgent));
 }
 function refreshRegistrationStep(user) {
+    document.body.classList.toggle("bys-ios-registration", !$("#accountEntry").hidden && entryStage !== "menu" || !$("#emailVerification").hidden);
     const details=entryStage==="details", methods=entryStage==="methods";
     $("#registrationSteps").hidden=!(details||methods);
     $("#registrationStepOne").classList.toggle("current",details);
@@ -1208,6 +1219,13 @@ $("#sendSignInCode").addEventListener("click", async () => {
 
 function socialError(error) {
     const messages = {
+        "auth/native-login-timeout": "Google sign-in did not respond. Try again or use email.",
+        "auth/native-login-busy": "Google sign-in is already open. Close it and try again.",
+        "auth/native-bridge-unavailable": "Could not connect to Google sign-in in this app. Update the app and try again.",
+        "auth/native-missing-credential": "Google did not return a sign-in credential.",
+        "auth/no-google-account": "No Google account is available. Add an account or use email.",
+        "auth/native-provider-configuration": "Google sign-in configuration could not be verified.",
+        "auth/invalid-credential": "Google sign-in could not be verified by Firebase.",
         "auth/operation-not-allowed": "This sign-in method is not enabled yet.",
         "auth/account-exists-with-different-credential": "This email already has an account. Sign in using your original method.",
         "auth/popup-blocked": "Allow pop-ups or open the website in your browser.",
@@ -1215,10 +1233,43 @@ function socialError(error) {
         "auth/unauthorized-domain": "This website is not authorised for sign-in.",
         "auth/network-request-failed": "Check your internet connection and try again."
     };
-    return messages[error?.code] || (nativeSocialAvailable() ? "Could not sign in. Try again or use email." : "Could not sign in. Try again in your browser.");
+    const ar={
+        "auth/native-login-timeout":"لم يستجب تسجيل Google. حاول مرة أخرى أو استخدم البريد الإلكتروني.",
+        "auth/native-login-busy":"نافذة Google مفتوحة بالفعل. أغلقها ثم أعد المحاولة.",
+        "auth/native-bridge-unavailable":"تعذّر الاتصال بتسجيل Google داخل التطبيق. حدّث التطبيق وأعد المحاولة.",
+        "auth/native-missing-credential":"لم يرسل Google بيانات تسجيل الدخول المطلوبة.",
+        "auth/native-login-failed":"تعذّر تسجيل الدخول عبر Google. حاول مرة أخرى أو استخدم البريد.",
+        "auth/no-google-account":"لا يوجد حساب Google متاح. أضف حسابًا أو استخدم البريد.",
+        "auth/native-provider-configuration":"تعذّر التحقق من إعدادات تسجيل Google.",
+        "auth/invalid-credential":"تعذّر التحقق من بيانات Google في Firebase.",
+        "auth/operation-not-allowed":"طريقة تسجيل الدخول غير مفعّلة.",
+        "auth/account-exists-with-different-credential":"هذا البريد مرتبط بحساب آخر. استخدم طريقة الدخول الأصلية.",
+        "auth/popup-blocked":"اسمح بالنوافذ المنبثقة أو افتح المتجر في المتصفح.",
+        "auth/popup-closed-by-user":"تم إلغاء تسجيل الدخول.",
+        "auth/unauthorized-domain":"نطاق الموقع غير مصرح له بتسجيل الدخول.",
+        "auth/network-request-failed":"تحقق من اتصال الإنترنت وأعد المحاولة."
+    };
+    const de={
+        "auth/native-login-timeout":"Google antwortet nicht. Erneut versuchen oder E-Mail verwenden.",
+        "auth/native-login-busy":"Google-Anmeldung ist bereits geöffnet.",
+        "auth/native-bridge-unavailable":"Google-Anmeldung nicht erreichbar. App aktualisieren.",
+        "auth/native-missing-credential":"Google hat keine Anmeldedaten zurückgegeben.",
+        "auth/no-google-account":"Kein Google-Konto verfügbar.",
+        "auth/native-provider-configuration":"Google-Anmeldekonfiguration konnte nicht bestätigt werden.",
+        "auth/native-login-failed":"Google-Anmeldung fehlgeschlagen. Erneut versuchen.",
+        "auth/invalid-credential":"Firebase konnte die Google-Anmeldedaten nicht bestätigen.",
+        "auth/popup-closed-by-user":"Anmeldung abgebrochen.",
+        "auth/operation-not-allowed":"Diese Anmeldemethode ist nicht aktiviert.",
+        "auth/network-request-failed":"Internetverbindung prüfen und erneut versuchen."
+    };
+    const lang=document.documentElement.lang;
+    return (lang==="ar"?ar[error?.code]:lang==="de"?de[error?.code]:null) || messages[error?.code] || (lang==="ar"?"تعذّر تسجيل الدخول. حاول مجددًا.":lang==="de"?"Anmeldung fehlgeschlagen. Erneut versuchen.":nativeSocialAvailable() ? "Could not sign in. Try again or use email." : "Could not sign in. Try again in your browser.");
 }
 function selectedRegistrationDraft(){
-    if(!BYS_MARKET.requireTransaction())return null;
+    if(!BYS_MARKET.requireTransaction()){
+        accountStatus.textContent="Confirm your country and wait for the market to load before continuing.";
+        return null;
+    }
     if(!registrationDraft || registrationDraft.country!==countryCode || !BYS_MARKET.locationVerified() || !profileIsComplete(registrationDraft)){
         setEntryStage("details");
         $("#profileError").textContent="Check your account details and country before continuing.";
@@ -1267,20 +1318,28 @@ async function finishQuickRegistration(user,draft){
     }finally{quickSaveBusy=false}
 }
 const socialButtons = [...document.querySelectorAll("[data-social-provider]")];
+function socialStatus(message){
+    accountStatus.textContent=message;
+    const live=$("#socialAuthStatus");
+    if(live){live.textContent=message;live.hidden=!message;}
+}
 for (const button of socialButtons) button.addEventListener("click", async () => {
-    if (!accountReady || firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending) return;
+    if (!accountReady) { socialStatus("Connecting to Firebase… Please try again."); return; }
+    if (firebaseAccount?.user || pendingRegistration || socialSignInPending || passwordSignInPending) {
+        socialStatus("Finish the current sign-in before trying Google again."); return;
+    }
     if (isEmbeddedAuthBrowser()) {
         accountStatus.textContent = "For Google, open this store in Chrome or Safari. Sign in there or use email in this app.";
         $("#externalBrowserNotice").hidden = $("#openStoreBrowser").hidden = false;
         return;
     }
     const details = entryStage === "methods" ? selectedRegistrationDraft() : null;
-    if(entryStage === "methods" && !details) return;
+    if(entryStage === "methods" && !details) {socialStatus(accountStatus.textContent || "Check your account details and country before continuing.");return;}
     const draft=details?{role:details.role,country:details.country,consultantType:details.consultantType,profile:{...details},expires:Date.now()+15*60*1000}:null;
     storeSocialIntent(draft);
     socialSignInPending = true;
     socialButtons.forEach(btn => btn.disabled = true);
-    accountStatus.textContent = "Signing in…";
+    socialStatus(({ar:"جارٍ تسجيل الدخول عبر Google…",de:"Google-Anmeldung läuft…"})[document.documentElement.lang]||"Signing in…");
     try {
         const provider = button.dataset.socialProvider;
         const result = nativeSocialAvailable()
@@ -1299,9 +1358,10 @@ for (const button of socialButtons) button.addEventListener("click", async () =>
             accountStatus.textContent = "Verify your email address before completing your profile.";
         } else if (draft) await finishQuickRegistration(user,draft);
         else { const profile = await firebaseAccount.read(user); if (!profile.role) setEntryStage("choose"); showToast("Signed in."); }
+        if($("#socialAuthStatus"))$("#socialAuthStatus").hidden=true;
     } catch (error) {
         storeSocialIntent(null);
-        accountStatus.textContent = socialError(error) + (error?.code ? " ("+error.code+")" : "");
+        socialStatus(socialError(error) + (error?.code ? " ("+error.code+")" : ""));
         $("#openStoreBrowser").hidden = nativeSocialAvailable();
     } finally {
         socialSignInPending = false;

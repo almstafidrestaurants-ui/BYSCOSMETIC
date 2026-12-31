@@ -1,0 +1,76 @@
+/* Native iPhone/iPad account flow only. Never changes Android or Safari. */
+html.bys-ios-native:has(body.bys-account-open.bys-ios-registration),
+html.bys-ios-native:has(body.bys-email-verification-open) {
+  overscroll-behavior-y: none;
+  scroll-behavior: auto;
+}
+html.bys-ios-native body.bys-account-open.bys-ios-registration {
+  overflow-x: clip;
+  overscroll-behavior-y: none;
+  background: #fff8fb;
+}
+html.bys-ios-native body.bys-account-open.bys-ios-registration #app {
+  width:100%; max-width:100%; min-height:100dvh;
+  padding-bottom:24px;
+}
+html.bys-ios-native body.bys-account-open.bys-ios-registration #app > .header,
+html.bys-ios-native body.bys-account-open.bys-ios-registration #app > .bottom-nav,
+html.bys-ios-native body.bys-account-open.bys-ios-registration .bys-external-bottom {
+  display:none !important;
+}
+html.bys-ios-native body.bys-account-open.bys-ios-registration main {
+  padding: 12px 12px 24px;
+}
+html.bys-ios-native #accountView .page-heading {
+  min-width:0;
+}
+html.bys-ios-native body.bys-account-open.bys-ios-registration .profile-panel {
+  width:100%; min-width:0; max-width:620px; padding:18px 15px;
+  border-radius:22px;
+}
+html.bys-ios-native body.bys-account-open.bys-ios-registration .registration-brand {
+  flex-direction:column; text-align:center; gap:12px; margin:4px 0 18px;
+}
+html.bys-ios-native body.bys-account-open.bys-ios-registration .registration-brand h2 {
+  font-size:23px; line-height:1.25;
+}
+html.bys-ios-native body.bys-account-open.bys-ios-registration #accountView :is(input:not([type=hidden]), select, textarea) {
+  box-sizing:border-box; min-width:0; max-width:100%;
+  font-size:16px !important; line-height:1.4;
+  min-height:48px; scroll-margin:16px;
+}
+html.bys-ios-native body.bys-account-open.bys-ios-registration #accountView :is(.profile-form,fieldset,label) {
+  min-width:0; max-width:100%;
+}
+html.bys-ios-native #accountView .profile-form :is(.profile-save,.profile-country,.social-auth),
+html.bys-ios-native #accountView #accountBack,
+html.bys-ios-native #accountView #socialSignIn button {
+  min-height:48px; touch-action:manipulation;
+}
+html.bys-ios-native body.bys-email-verification-open #emailVerification:not([hidden]) {
+  position:fixed; inset: auto 0 auto 0;
+  top:var(--bys-ios-viewport-top,0px);
+  height:var(--bys-ios-viewport-height,100dvh);
+  max-height:var(--bys-ios-viewport-height,100dvh);
+  display:flex; flex-direction:column; align-items:center;
+  justify-content:flex-start;
+  padding:14px 12px 20px;
+  overflow-x:hidden; overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+html.bys-ios-native #emailVerification .verification-card {
+  flex:none; margin:auto; width:min(100%,520px); max-height:none;
+  overflow:visible; padding:22px 16px; border-radius:22px;
+}
+html.bys-ios-native.bys-ios-keyboard #emailVerification .verification-card {
+  margin-block:0; padding-top:14px;
+}
+html.bys-ios-native.bys-ios-keyboard #emailVerification .verification-icon {
+  display:none;
+}
+html.bys-ios-native #emailVerification #verificationCode {
+  font-size:22px!important; line-height:1.3; min-height:54px;
+}
+html.bys-ios-native #emailVerification button { min-height:48px; }
+#socialAuthStatus { overflow-wrap:anywhere; margin-top:10px; }

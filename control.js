@@ -55,7 +55,7 @@ document.addEventListener("click",async e=>{
 const fmt=x=>x==null?"—":new Intl.NumberFormat(lang).format(x);
 const dateOf=x=> x?.toDate?.() || (x instanceof Date?x:x?.seconds!=null?new Date(x.seconds*1000):typeof x==="string"||typeof x==="number"?new Date(x):null);
 const date=x=>{const d=dateOf(x);return d&&!isNaN(d)?new Intl.DateTimeFormat(lang,{dateStyle:"medium",timeZone:"Asia/Beirut"}).format(d):"—"};
-const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Beirut",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const today=()=>BYS_REPORT_EXPORT.dateStamp();
 const firstMonth=()=>today().slice(0,8)+"01";
 function boundary(day,plus=0){let nominal=Date.parse(day+"T00:00:00Z")+plus*86400000, time=nominal;const f=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Beirut",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});for(let i=0;i<3;i++){const p=Object.fromEntries(f.formatToParts(new Date(time)).map(x=>[x.type,x.value]));time+=nominal-Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);}return new Date(time)}
 const money=(number,c)=>{if(number==null||!c)return "—";try{const f=new Intl.NumberFormat(lang,{style:"currency",currency:c});return f.format(number/10**f.resolvedOptions().maximumFractionDigits)}catch{return String(number)+" "+c}};
@@ -165,16 +165,18 @@ function report(target,headers,rows,extra="",period="",allowPrint=true){
  const title="BYS Cosmetics · "+t(section);
  target.innerHTML='<div class="report-title"><img src="images/bys-logo.jpeg" width="50" alt="BYS"><h2>'+h(title)+'</h2><p>'+h(period)+'</p></div>'+extra+table(headers,rows)+actions(...(allowPrint?[btn("printReport","print"),btn("csvReport","csv")]:[]));
  if(!allowPrint)return;
- const requiresAppUpdate=()=>setNotice(tr("حدّث تطبيق BYS إلى Android 28 أو iOS 1.2.3 (41) أو أحدث. مؤقتاً افتح مركز الإدارة في Chrome أو Safari.","Update BYS to Android 28 or iOS 1.2.3 (41) or later. Temporarily open Control Center in Chrome or Safari.","BYS auf Android 28 oder iOS 1.2.3 (41) oder neuer aktualisieren. Vorübergehend in Chrome oder Safari öffnen."),true);
+ const requiresAppUpdate=()=>setNotice(tr("حدّث تطبيق BYS إلى Android 31 أو iOS 1.2.4 (42) أو أحدث. مؤقتاً افتح مركز الإدارة في Chrome أو Safari.","Update BYS to Android 31 or iOS 1.2.4 (42) or later. Temporarily open Control Center in Chrome or Safari.","BYS auf Android 31 oder iOS 1.2.4 (42) oder neuer aktualisieren. Vorübergehend in Chrome oder Safari öffnen."),true);
  const nativeFailed=e=>setNotice(e?.message||tr("تعذّر إعداد التقرير. حاول مجدداً.","Report could not be prepared. Try again.","Bericht konnte nicht vorbereitet werden."),true);
+ const reportButtons=[$("printReport"),$("csvReport")];
+ const lockReports=value=>reportButtons.forEach(b=>b.disabled=value);
  $("printReport").onclick=async()=>{
   if(BYS_REPORT_EXPORT.native()){
-   const b=$("printReport");b.disabled=true;
+   lockReports(true);
    try{
     const doc=BYS_REPORT_EXPORT.nativeHtml(target,lang,title);
     await BYS_REPORT_EXPORT.nativeSend("print","BYS-"+section+"-"+today()+".html",new Blob([doc],{type:"text/html;charset=utf-8"}),lang);
     setNotice(tr("ستظهر نافذة الطباعة في الهاتف. اختر الطابعة أو حفظ PDF.","The phone print dialog will open. Choose a printer or Save as PDF.","Der Druckdialog wird geöffnet. Drucker oder Als PDF speichern wählen."));
-   }catch(e){nativeFailed(e)}finally{b.disabled=false}
+   }catch(e){nativeFailed(e)}finally{lockReports(false)}
    return;
   }
   if(BYS_REPORT_EXPORT.oldApp()){requiresAppUpdate();return;}
@@ -189,7 +191,7 @@ function report(target,headers,rows,extra="",period="",allowPrint=true){
  };
  $("csvReport").onclick=async()=>{
   if(BYS_REPORT_EXPORT.oldApp()){requiresAppUpdate();return;}
-  const b=$("csvReport");b.disabled=true;
+  lockReports(true);
   try{
    const blob=BYS_REPORT_EXPORT.xlsx(title,period,headers.map(t),rows,lang==="ar");
    const filename="BYS-"+section+"-"+today()+".xlsx";
@@ -200,7 +202,7 @@ function report(target,headers,rows,extra="",period="",allowPrint=true){
    }
    download(filename,blob,blob.type);
    setNotice(tr("إذا لم يبدأ التنزيل، افتح مركز الإدارة مباشرة في Chrome أو Safari أو Edge.","If the download does not start, open Control Center directly in Chrome, Safari or Edge.","Falls der Download nicht beginnt, die Verwaltung direkt in Chrome, Safari oder Edge öffnen."));
-  }catch(e){nativeFailed(e)}finally{b.disabled=false}
+  }catch(e){nativeFailed(e)}finally{lockReports(false)}
  };
 }
 function clearReportPrint(){document.getElementById("bysPrintReport")?.remove();document.body.classList.remove("bys-report-printing")}

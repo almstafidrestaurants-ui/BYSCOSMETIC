@@ -71,7 +71,12 @@ const BYS_REPORT_EXPORT=(()=>{
  }
  // Native reporting is separate from normal browser PDF/Excel handling.
  const androidNative=()=>/\bBYSNativeReport\/1\b/.test(navigator.userAgent||"");
- const iosNative=()=>typeof window.BysReports?.postMessage==="function"&&/^[a-f0-9]{32}$/.test(window.bysNativeReportSession||"");
+ const iosNative=()=>typeof window.BysReports?.postMessage==="function";
+ const iosReady=()=>iosNative()&&/^[a-f0-9]{32}$/.test(window.bysNativeReportSession||"");
+ const dateStamp=(date=new Date())=>{
+  const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA-u-nu-latn",{timeZone:"Asia/Beirut",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date).map(x=>[x.type,x.value]));
+  return p.year+"-"+p.month+"-"+p.day;
+ };
  const native=()=>androidNative()||iosNative();
  const oldApp=()=>!native()&&(/\bBYSNativeAuth\/1\b/.test(navigator.userAgent||"")||typeof window.BysSocialAuth?.postMessage==="function");
  let nextId=0,waiting=new Map();
@@ -101,6 +106,10 @@ const BYS_REPORT_EXPORT=(()=>{
  }
  async function nativeSend(action,name,blob,lang){
   if(!native())throw Error("Native report bridge unavailable");
+  if(iosNative()&&!androidNative()&&!iosReady()){
+   for(let attempt=0;attempt<40&&!iosReady();attempt++)await new Promise(resolve=>setTimeout(resolve,100));
+   if(!iosReady())throw Error(({ar:"تعذّر الاتصال بالطباعة. أعد فتح مركز الإدارة.",de:"Druckverbindung fehlgeschlagen. Verwaltung erneut öffnen."})[lang]||"Report connection not ready. Reopen Control Center.");
+  }
   if(blob.size<=0||blob.size>8*1024*1024)throw Error(({ar:"حجم التقرير كبير. حدّد فترة أقصر.",de:"Bericht zu groß. Kürzeren Zeitraum wählen."})[lang]||"Report too large. Choose a shorter date range.");
   if(transferring)throw Error("Report transfer already in progress");
   transferring=true;
@@ -111,8 +120,8 @@ const BYS_REPORT_EXPORT=(()=>{
    const data=new Uint8Array(await blob.arrayBuffer());
    started=true;
    if(!await send("begin",JSON.stringify({action,name,lang,size:data.length})))throw Error("Native report unavailable or already busy");
-   for(let offset=0;offset<data.length;offset+=49152){
-    const part=data.subarray(offset,offset+49152);let binary="";
+   for(let offset=0;offset<data.length;offset+=12288){
+    const part=data.subarray(offset,offset+12288);let binary="";
     for(let i=0;i<part.length;i+=8192)binary+=String.fromCharCode(...part.subarray(i,i+8192));
     if(!await send("chunk",btoa(binary)))throw Error("Native report transfer failed");
    }
@@ -120,5 +129,5 @@ const BYS_REPORT_EXPORT=(()=>{
    started=false;
   }finally{if(started)try{await send("abort","")}catch{} transferring=false}
  }
- return {xlsx,print,printable,native,oldApp,nativeHtml,nativeSend};
+ return {xlsx,print,printable,native,oldApp,nativeHtml,nativeSend,dateStamp};
 })();
