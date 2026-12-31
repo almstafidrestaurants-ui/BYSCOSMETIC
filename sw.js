@@ -1,7 +1,7 @@
 // Cache static files and images to make repeat visits faster.
-const CACHE_NAME = "bys-control-rose42";
-const STATIC_FILES = ["./admin.js?v=rose41","./control.html", "./control.css?v=rose42", "./control.js?v=rose42", "./control-countries.js", "./presentation.js?v=control2", "./firebase-account.js?v=control2", "./catalog-products.js?v=control2", "./catalog.js?v=control2", "./script.js?v=rose41", "./style.css?v=rose4", "./market.js?v=rose41","./", "./index.html", "./edit-products.html", "./edit-products.js?v=tracking4", "./edit-products-language.js?v=native-auth1", "./admin.js?v=rose41", "./style.css?v=rose4", "./script.js?v=rose41", "./interface-language.js?v=rose4", "./firebase-account.js?v=control2", "./catalog-products.js?v=control2", "./images/ui/all-categories.svg", "./catalog.js?v=control2", "./sale-pricing.js?v=3", "./admin.css?v=rose4", "./manifest.webmanifest",
-  "./opening.js?v=3", "./market.js?v=rose41", "./market.css?v=tracking4", "./market-admin.js?v=rose41", "./admin-tracking.js?v=control2", "./tracking.js?v=rose41",
+const CACHE_NAME = "bys-control-live-SE2-phone1";
+const STATIC_FILES = ["./bys-environment.js?v=live-SE2","./market-price.js?v=stability-SE1","./stability-admin.html","./stability-admin.css?v=1","./stability-admin.js?v=1","./admin.js?v=stability-SE1","./control.html", "./control.css?v=rose42", "./control.js?v=stability-SE1", "./control-countries.js", "./presentation.js?v=stability-SE1", "./firebase-account.js?v=stability-SE1", "./catalog-products.js?v=control2", "./catalog.js?v=control2", "./script.js?v=stability-SE2-phone1", "./style.css?v=stability-SE2", "./market.js?v=stability-SE1","./", "./index.html", "./edit-products.html", "./edit-products.js?v=tracking4", "./edit-products-language.js?v=native-auth1", "./admin.js?v=stability-SE1", "./style.css?v=stability-SE2", "./script.js?v=stability-SE2-phone1", "./interface-language.js?v=stability-SE2-phone1", "./firebase-account.js?v=stability-SE1", "./catalog-products.js?v=control2", "./images/ui/all-categories.svg", "./catalog.js?v=control2", "./sale-pricing.js?v=3", "./admin.css?v=rose4", "./manifest.webmanifest",
+  "./opening.js?v=3", "./market.js?v=stability-SE1", "./market.css?v=tracking4", "./market-admin.js?v=stability-SE1", "./admin-tracking.js?v=control2", "./tracking.js?v=rose41",
   "./images/banners/bys-home.webp",
   "./images/bys-logo.jpeg",
   "./images/opening/opening-01.webp",
@@ -31,7 +31,7 @@ self.addEventListener("install", event => {
 });
 self.addEventListener("activate", event => {
   event.waitUntil(Promise.all([
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))),
+    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME && key.startsWith("bys-")).map(key => caches.delete(key)))),
     self.clients.claim()
   ]));
 });

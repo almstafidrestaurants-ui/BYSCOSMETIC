@@ -1,4 +1,4 @@
-import { mountMarketAdmin } from "./market-admin.js?v=rose41";
+import { mountMarketAdmin } from "./market-admin.js?v=stability-SE1";
 import { mountTrackingAdmin } from "./admin-tracking.js?v=control2";
 const roleNames = { customer: "زبائن", consultant: "مستشارات", merchant: "جملة" };
 const statusNames = { "awaiting-transfer":"بانتظار التحويل", pending: "قيد المراجعة", partial: "عربون مؤكد", confirmed: "مؤكّد", cancelled: "ملغى" };
@@ -203,7 +203,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid, embed
             <p id="adminPeopleStatus" role="status"></p>
             <p id="adminPersonInfo"></p>
             <form id="adminCodeForm" class="admin-fields" hidden>
-                <label>كود المستشارة<input name="code" maxlength="60"></label>
+                <label>كود الحساب (اتركه فارغاً لتخصيص الرقم التالي)<input name="code" maxlength="60"></label>
                 <button type="submit" class="admin-primary">حفظ الكود</button>
             </form>
             <form id="adminManualForm" hidden>
@@ -409,7 +409,7 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid, embed
     function showPerson() {
         const person = personSelected();
         $("#adminPersonInfo").textContent = person ? [person.email, person.phone, person.country, roleNames[person.role]].filter(Boolean).join(" · ") : "";
-        codeForm.hidden = person?.role !== "consultant" || !!person.consultantCode;
+        codeForm.hidden = !person || !["customer","merchant","consultant"].includes(person.role);
         codeForm.elements.code.value = person?.code || "";
         manualForm.hidden = !person;
         manualMarket=null;updateManualQuote();
@@ -436,14 +436,14 @@ function buildPanel({ storeData, products, originalProducts, pricing, uid, embed
     codeForm.addEventListener("submit", event => {
         event.preventDefault();
         const person = personSelected();
-        if (person?.role !== "consultant") return;
+        if (!person || !["customer","merchant","consultant"].includes(person.role)) return;
         const code = codeForm.elements.code.value.trim();
         withSave(codeForm, peopleStatus, async () => {
-            await storeData.saveCode(person.id, code);
-            person.code = code;
+            const result=await storeData.saveCode(person.id, code);
+            person.code = person.consultantCode = result.code;
             renderPeople();
             if (reportLoaded) renderSales();
-        }, "تم حفظ كود المستشارة.");
+        }, "تم حفظ كود الحساب.");
     });
     manualForm.addEventListener("submit", event => {
         event.preventDefault();

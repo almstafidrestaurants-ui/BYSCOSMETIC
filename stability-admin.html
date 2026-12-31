@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BYS — معاينة الأسواق والأكواد</title>
+<link rel="stylesheet" href="stability-admin.css?v=1">
+</head>
+<body>
+<header><a href="control.html" id="back">‹ مركز الإدارة</a><img src="images/bys-logo.jpeg" alt="BYS Cosmetics"><strong>BYS Cosmetics</strong><select id="language" aria-label="Language"><option value="ar">العربية</option><option value="en">English</option><option value="de">Deutsch</option></select></header>
+<main>
+<p id="status" role="status">جارٍ التحقق من صلاحية الإدارة…</p>
+<section id="workspace" hidden>
+<div class="panel" id="registrationSection">
+<h2 data-i18n="sequence">تهيئة الأكواد</h2>
+<p data-i18n="sequenceNote">تشغيلها مرة واحدة فقط بعد النسخ الاحتياطي ونشر القواعد الجديدة على بيئة الاختبار. تفحص الحجوزات القديمة ولا تغيّر أكواد الحسابات.</p>
+<button class="secondary" id="init" data-i18n="initialize">تهيئة العدادات</button>
+<div id="sequenceResult" role="status"></div>
+</div>
+<div class="panel">
+<h2 data-i18n="preview">معاينة السوق حسب البلد</h2>
+<p data-i18n="readOnly">معاينة للقراءة فقط بإعدادات السوق المحفوظة. لا تُنشئ طلبات ولا تغيّر بلد الزبون.</p>
+<form id="filters">
+<label><span data-i18n="country">الدولة</span><select name="country" required></select></label>
+<label><span data-i18n="role">نوع الحساب</span><select name="role"><option value="guest" data-i18n="guest">زائر</option><option value="customer" data-i18n="customer">زبون</option><option value="consultant" data-i18n="consultant">مستشار</option><option value="merchant" data-i18n="merchant">تاجر جملة</option></select></label>
+<button type="submit" data-i18n="refresh">تحميل المعاينة</button>
+</form>
+</div>
+<section id="preview" hidden>
+<div class="preview-head"><div><img src="images/bys-logo.jpeg" alt="BYS"><strong>BYS Cosmetics</strong></div><span id="marketLabel" dir="auto"></span></div>
+<div id="settings" class="settings"></div>
+<div id="warnings" role="status"></div>
+<div id="cards" class="cards"></div>
+</section>
+</section>
+</main>
+<script src="control-countries.js"></script>
+<script src="catalog.js?v=control2"></script>
+<script src="catalog-products.js?v=control2"></script>
+<script src="sale-pricing.js?v=3"></script>
+<script src="market-price.js?v=stability-SE1"></script>
+<script type="module" src="stability-admin.js?v=1"></script>
+</body></html>

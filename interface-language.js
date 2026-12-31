@@ -41,6 +41,14 @@ Shopping Bag|سلة التسوق|Warenkorb
 Shopping cart|سلة التسوق|Warenkorb
 My Account|حسابي|Mein Konto
 Account registration|تسجيل حساب|Konto registrieren
+1. Account details|١. تفاصيل الحساب|1. Kontodaten
+2. Complete registration|٢. إكمال التسجيل|2. Registrierung abschließen
+Personal account code|الكود الشخصي للحساب|Persönlicher Kontocode
+Automatic|تلقائي|Automatisch
+Continue to registration|متابعة إلى التسجيل|Weiter zur Registrierung
+Account details are ready. Choose how to register.|تم إدخال تفاصيل الحساب. اختر طريقة التسجيل.|Kontodaten erfasst. Wählen Sie die Registrierungsmethode.
+Check your account details and country before continuing.|تحقق من تفاصيل الحساب والبلد قبل المتابعة.|Kontodaten und Land vor dem Fortfahren prüfen.
+Please complete all required fields and enter a valid phone number.|أكمل جميع الحقول المطلوبة وأدخل رقم هاتف صحيحاً.|Bitte alle Pflichtfelder ausfüllen und eine gültige Telefonnummer eingeben.
 Choose your account type|اختر نوع حسابك|Kontotyp wählen
 Shop for yourself|تسوّق لاستخدامك الشخصي|Für dich selbst einkaufen
 Register as a beauty professional|سجّل كمستشار تجميل|Als Beautyberater registrieren
@@ -77,6 +85,12 @@ Responsible Person Code *|رمز الشخص المسؤول *|Code der zuständig
 Type *|النوع *|Typ *
 Select your type|اختر النوع|Typ auswählen
 Team Leader|قائد فريق|Teamleiter
+Executive Manager|المدير التنفيذي|Geschäftsführender Manager
+Consultant personal code|الكود الشخصي للمستشار|Persönlicher Beratercode
+Country prices unavailable|أسعار البلد غير متاحة|Landespreise nicht verfügbar
+Checkout requires your registered country.|الشراء متاح في بلد تسجيل حسابك فقط.|Kauf nur im Registrierungsland möglich.
+Code assigned automatically after verification|يتم توليد الكود تلقائياً بعد التحقق|Code wird nach Bestätigung automatisch vergeben
+Complete all required fields to create your account|أكمل جميع الحقول المطلوبة لإنشاء حسابك|Bitte fülle alle Pflichtfelder aus
 Zone Manager|مدير منطقة|Gebietsleiter
 Sales Coordinator|منسقة المبيعات|Vertriebskoordination
 Sales Manager|مدير المبيعات|Vertriebsleitung
@@ -399,6 +413,7 @@ Verify your email before checkout|أكّد بريدك الإلكتروني قب�
     try { language = localStorage.getItem("bys-interface-language") || "en"; } catch {}
 
     function translated(value) {
+        if (typeof value !== "string") return "";
         const key = value.trim();
         if (!key || productNames.has(key)) return value;
         const digits = text => language === "ar" ? text.replace(/[0-9]/g, digit => "٠١٢٣٤٥٦٧٨٩"[digit]) : text;

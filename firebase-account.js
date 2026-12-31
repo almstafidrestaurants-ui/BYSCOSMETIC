@@ -2,17 +2,21 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/fireba
 import {
     getAuth, GoogleAuthProvider, FacebookAuthProvider, OAuthProvider, signInWithCredential, signInWithPopup, signInWithRedirect, getRedirectResult, sendPasswordResetEmail, createUserWithEmailAndPassword, reload, signInWithEmailAndPassword, signInWithCustomToken, signOut, sendEmailVerification
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, limit, serverTimestamp, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocFromServer, setDoc, collection, getDocsFromServer, onSnapshot, query, where, orderBy, limit, serverTimestamp, updateDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 
-const app = initializeApp({
-    apiKey: "AIzaSyD3yckhrfXDbJGzzimy7ri0iZCsGYAEdWU",
-    authDomain: "bys-cosmetic.firebaseapp.com",
-    projectId: "bys-cosmetic",
-    storageBucket: "bys-cosmetic.firebasestorage.app",
-    messagingSenderId: "255569844331",
-    appId: "1:255569844331:web:9f14b8df3876b391d0792e"
-});
+import { BYS_ENV } from "./bys-environment.js?v=live-SE2";
+const isTest=BYS_ENV.mode==="test", host=BYS_ENV.firebase?.projectId;
+if(!["test","production"].includes(BYS_ENV.mode)||!host||!BYS_ENV.firebase?.apiKey||!BYS_ENV.firebase?.appId||!BYS_ENV.firebase?.authDomain||!BYS_ENV.apiBase)
+    throw new Error("Configure the separate BYS test environment first");
+const apiUrl=new URL(BYS_ENV.apiBase);
+if(apiUrl.username||apiUrl.password||apiUrl.search||apiUrl.hash)throw new Error("Invalid BYS API address");
+if(apiUrl.protocol!=="https:"&&!(apiUrl.protocol==="http:"&&["localhost","127.0.0.1"].includes(apiUrl.hostname)))throw new Error("Invalid BYS API address");
+if(isTest&&(host==="bys-cosmetic"||apiUrl.origin==="https://almstafid.com"&&apiUrl.pathname.toLowerCase().replace(/\/+$/,"")==="/bysauthapi"))
+    throw new Error("Test configuration must not use production Firebase or API");
+if(!isTest&&(host!=="bys-cosmetic"||apiUrl.href.replace(/\/$/,"")!=="https://almstafid.com/bysauthapi"))throw new Error("Invalid production selection");
+const apiBase=apiUrl.href.replace(/\/$/,"");
+const app=initializeApp(BYS_ENV.firebase);
 const auth = getAuth(app);
 const db = getFirestore(app);
 // All secure rewards and payment actions now use the existing ASP.NET API.
@@ -24,7 +28,7 @@ const marketRequest = async (action, data = {}) => {
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
         const token = await user.getIdToken();
-        const res = await fetch("https://almstafid.com/bysauthapi/market", {
+        const res = await fetch(apiBase+"/market", {
             method: "POST",
             headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
             signal: controller.signal,
@@ -43,7 +47,7 @@ const marketRequest = async (action, data = {}) => {
 const profileDoc = user => doc(db, "profiles", user.uid);
 
 async function verificationRequest(path, body, user) {
-    const response = await fetch("https://almstafid.com/bysauthapi/" + path, {
+    const response = await fetch(apiBase+"/" + path, {
         method: "POST",
         signal: AbortSignal.timeout(25000),
         headers: {
@@ -116,21 +120,22 @@ export const account = {
         return (await getDoc(profileDoc(user))).data() || {};
     },
     async write(user, profile) {
-        const first = !(await getDoc(profileDoc(user))).exists();
-        const stamp = async () => { if(first) {try {await setDoc(doc(db,"bysRegistrationDates",user.uid),{createdAt:serverTimestamp()});} catch(e){console.warn("Registration timestamp unavailable",e.code);}} };
-        if (profile.role !== "consultant" || !profile.consultantCode) {await setDoc(profileDoc(user), profile);await stamp();return;}
-        const codeRef = doc(db, "consultantCodes", user.uid);
-        const claim = doc(db, "consultantCodeClaims", profile.consultantCode);
-        await runTransaction(db, async tx => {
-            const [reservation, current] = await Promise.all([tx.get(claim), tx.get(codeRef)]);
-            if ((reservation.exists() && reservation.data().uid !== user.uid) || (current.exists() && current.data().code !== profile.consultantCode)) {
-                throw new Error("Consultant code already in use");
-            }
-            if (!reservation.exists()) tx.set(claim, { uid: user.uid });
-            if (!current.exists()) tx.set(codeRef, { code: profile.consultantCode });
-            tx.set(profileDoc(user), profile);
-        });
-        await stamp();
+        const existing = await getDocFromServer(profileDoc(user));
+        if (!existing.exists()) {
+            if (!user.emailVerified) throw new Error("Verified email required");
+            const result = await marketRequest("registerProfile", {profile});
+            if (!result?.profile?.role || !result.profile.consultantCode && !result.existing) throw new Error("Registration response incomplete");
+            return result.profile;
+        }
+        const prior=existing.data();
+        // Existing profiles retain their original role, type, country and code.
+        if (profile.country!==prior.country || profile.role!==prior.role) throw new Error("Account country or role cannot be changed");
+        const next={...prior,...profile};
+        for (const k of ["consultantCode","consultantType","registrationMode"]) {
+            if (Object.hasOwn(prior,k)) next[k]=prior[k]; else delete next[k];
+        }
+        await setDoc(profileDoc(user),next);
+        return next;
     }
 };
 
@@ -150,6 +155,8 @@ export const controlData = {
     get: async (bucket,id) => (await getDoc(opsRef(bucket,id))).data()||null,
     list: opsList,
     watch: (bucket,id,next,error) => onSnapshot(opsRef(bucket,id),s=>next(s.data()||null),error),
+    watchServer: (bucket,id,next,error) => onSnapshot(opsRef(bucket,id),{includeMetadataChanges:true},s=>{if(!s.metadata.fromCache)next(s.data()||null)},error),
+    getServer: async (bucket,id) => (await getDocFromServer(opsRef(bucket,id))).data()||null,
     save: async (bucket,id,data) => {
         if (!auth.currentUser) throw new Error("Sign in");
         const uid=auth.currentUser.uid;
@@ -188,7 +195,7 @@ export const storeData = {
         if (!item.metadata.fromCache) next(item.data()?.active === true);
     }, error),
     readProducts: async () => documents(await getDocsFromServer(overrides)),
-    watchProducts: (next, error) => onSnapshot(overrides, snapshot => next(documents(snapshot)), error),
+    watchProducts: (next, error) => onSnapshot(overrides,{includeMetadataChanges:true},snapshot=>{if(!snapshot.metadata.fromCache)next(documents(snapshot))},error),
     watchAnnouncement: (next, error) => onSnapshot(announcement, item => { if (item.exists()) next(item.data().text || ""); }, error),
     saveAnnouncement: text => setDoc(announcement, { text }),
     saveProduct: (id, values, create = false) => setDoc(doc(overrides, id), {
@@ -215,5 +222,5 @@ export const storeData = {
         const codeById = new Map(documents(codes).map(item => [item.id, item.code]));
         return documents(profiles).map(item => ({ ...item, code: item.consultantCode || codeById.get(item.id) || "" }));
     },
-    saveCode: (uid, code) => setDoc(doc(db, "consultantCodes", uid), { code })
+    saveCode: (uid, code) => marketRequest("adminRegistrationCode",{uid,code})
 };

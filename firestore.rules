@@ -66,7 +66,7 @@ service cloud.firestore {
     }
 
     function consultantPrefix(type) {
-      return type == 'consultant' ? 'S' : type == 'team-leader' ? 'ST' : type == 'zone-manager' ? 'STZ' : type == 'sales-coordinator' ? 'SC' : type == 'sales-manager' ? 'SM' : 'INVALID';
+      return type == 'consultant' ? 'S' : type == 'team-leader' ? 'ST' : type == 'zone-manager' ? 'STZ' : type == 'sales-coordinator' ? 'SC' : type == 'sales-manager' ? 'SM' : type == 'executive-manager' ? 'SE' : 'INVALID';
     }
 
     function validConsultantCode(profile) {
@@ -76,29 +76,18 @@ service cloud.firestore {
         && !profile.consultantCode.matches('^' + consultantPrefix(profile.consultantType) + '000000' + profile.country + '$');
     }
 
+    // Registration codes and counters are written only by the authenticated server.
     match /consultantCodeClaims/{code} {
-      allow get: if verified();
-      allow create: if verified()
-        && request.resource.data.keys().hasOnly(['uid'])
-        && request.resource.data.uid == request.auth.uid
-        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'consultant'
-        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.consultantCode == code
-        && validConsultantCode(getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data);
+      allow get: if admin();
+      allow write: if false;
     }
-
     match /consultantCodes/{uid} {
       allow read: if admin() || (verified() && request.auth.uid == uid);
-      allow create: if verified() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['code'])
-        && getAfter(/databases/$(database)/documents/profiles/$(uid)).data.role == 'consultant'
-        && validConsultantCode(getAfter(/databases/$(database)/documents/profiles/$(uid)).data)
-        && request.resource.data.code == getAfter(/databases/$(database)/documents/profiles/$(uid)).data.consultantCode
-        && getAfter(/databases/$(database)/documents/consultantCodeClaims/$(request.resource.data.code)).data.uid == uid;
-      allow create, update: if admin()
-        && get(/databases/$(database)/documents/profiles/$(uid)).data.role == 'consultant'
-        && !('consultantCode' in get(/databases/$(database)/documents/profiles/$(uid)).data)
-        && request.resource.data.keys().hasOnly(['code'])
-        && request.resource.data.code is string && request.resource.data.code.size() <= 60;
+      allow write: if false;
+    }
+    match /registrationSequences/{kind} {
+      allow read: if admin();
+      allow write: if false;
     }
 
     match /orders/{orderId} {
@@ -201,7 +190,7 @@ service cloud.firestore {
 
       function validRoleFields(profile, common) {
         let customer = ['address', 'occupation', 'location'];
-        let consultant = ['specialization', 'experienceYears', 'previousCompany', 'responsiblePersonCode', 'consultantType', 'consultantCode'];
+        let consultant = ['specialization', 'experienceYears', 'previousCompany', 'responsiblePersonCode', 'consultantType', 'address'];
         let wholesale = ['businessName', 'businessAddress', 'businessType'];
         return (profile.role == 'customer'
             && profile.keys().hasOnly(common.concat(customer))
@@ -210,13 +199,14 @@ service cloud.firestore {
             && bounded(profile.location, 0, 250))
           || (profile.role == 'consultant'
             && profile.keys().hasOnly(common.concat(consultant))
+            && (!('address' in profile) || bounded(profile.address, 8, 300))
             && bounded(profile.specialization, 1, 100)
             && bounded(profile.previousCompany, 1, 100)
             && bounded(profile.responsiblePersonCode, 1, 60)
             && (('consultantCode' in profile) ? (validConsultantCode(profile) && getAfter(/databases/$(database)/documents/consultantCodeClaims/$(profile.consultantCode)).data.uid == uid && getAfter(/databases/$(database)/documents/consultantCodes/$(uid)).data.code == profile.consultantCode) : (resource != null && !('consultantCode' in resource.data)))
             && profile.experienceYears is string
             && profile.experienceYears.matches('^([0-9]{1,2}|100)$')
-            && profile.consultantType in ['consultant', 'team-leader', 'zone-manager', 'sales-coordinator', 'sales-manager'])
+            && profile.consultantType in ['consultant', 'team-leader', 'zone-manager', 'sales-coordinator', 'sales-manager', 'executive-manager'])
           || (profile.role == 'merchant'
             && profile.keys().hasOnly(common.concat(wholesale))
             && bounded(profile.businessName, 1, 100)
@@ -236,7 +226,7 @@ service cloud.firestore {
             && bounded(profile.address, 0, 300) && bounded(profile.specialization, 0, 100)
             && bounded(profile.experienceYears, 0, 3) && bounded(profile.previousCompany, 0, 100)
             && bounded(profile.responsiblePersonCode, 0, 60)
-            && profile.consultantType in ['consultant', 'team-leader', 'zone-manager', 'sales-coordinator', 'sales-manager']
+            && profile.consultantType in ['consultant', 'team-leader', 'zone-manager', 'sales-coordinator', 'sales-manager', 'executive-manager']
             && validConsultantCode(profile)
             && getAfter(/databases/$(database)/documents/consultantCodeClaims/$(profile.consultantCode)).data.uid == uid
             && getAfter(/databases/$(database)/documents/consultantCodes/$(uid)).data.code == profile.consultantCode)
@@ -257,18 +247,20 @@ service cloud.firestore {
           && profile.phone is string && ((quick && profile.phone == '') || profile.phone.matches('^[+]?[0-9]{4,20}$'))
           && profile.country is string && profile.country.matches('^[A-Z]{2}$')
           && bounded(profile.governorate, quick ? 0 : 1, 100)
-          && (quick ? (verified() && validQuickRole(profile, common.concat(['registrationMode']))) : validRoleFields(profile, common));
+          && (quick ? (verified() && validQuickRole(profile, common.concat(['registrationMode','consultantCode']))) : validRoleFields(profile, common.concat(['consultantCode'])));
       }
 
       allow get: if isOwner() || admin();
       allow list: if admin();
       allow delete: if isOwner() && (!exists(/databases/$(database)/documents/bysAccountStates/$(uid)) || get(/databases/$(database)/documents/bysAccountStates/$(uid)).data.disabled != true);
-      allow create: if isOwner() && (!exists(/databases/$(database)/documents/bysAccountStates/$(uid)) || get(/databases/$(database)/documents/bysAccountStates/$(uid)).data.disabled != true) && validProfile()
-        && (request.resource.data.role != "consultant" || ("consultantCode" in request.resource.data));
+      // New accounts are allocated atomically by the server after verified email.
+      allow create: if false;
       allow update: if isOwner() && (!exists(/databases/$(database)/documents/bysAccountStates/$(uid)) || get(/databases/$(database)/documents/bysAccountStates/$(uid)).data.disabled != true) && validProfile()
         && request.resource.data.role == resource.data.role
         && request.resource.data.get('registrationMode', '') == resource.data.get('registrationMode', '')
-        && (!('consultantCode' in resource.data) || request.resource.data.consultantCode == resource.data.consultantCode);
+        && request.resource.data.country == resource.data.country
+        && request.resource.data.get('consultantType','') == resource.data.get('consultantType','')
+        && request.resource.data.get('consultantCode','') == resource.data.get('consultantCode','');
     }
   }
 }

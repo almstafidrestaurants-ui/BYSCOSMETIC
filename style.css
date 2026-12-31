@@ -2306,3 +2306,15 @@ body:has(#cartFeedback.visible) #openSupport {
 .country-screen .welcome-logo{width:clamp(88px,24vw,126px);height:auto;aspect-ratio:1;margin:0 auto 14px;align-self:center}
 .country-screen .welcome-form{width:100%;max-width:460px}
 @media(max-height:600px){.country-screen .welcome-form-area{padding:12px 0}.country-screen .welcome-logo{width:66px}.country-screen .welcome-product-tile{width:58px;height:58px}}
+
+.bys-profile-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px 12px;font-size:.88rem;margin:14px 0}.bys-profile-details dt{font-weight:650;color:#617275}.bys-profile-details dd{margin:0;overflow-wrap:anywhere}
+
+.location-line #changeCountry{font-size:13px;font-weight:650;color:inherit;cursor:default} #marketLocationStatus button{border:0;border-radius:8px;padding:5px 10px;background:#45676c;color:white;margin-inline-start:6px}
+
+/* Stability SE2: two-step registration, same account form and rose theme. */
+.registration-steps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.registration-steps span{border:1px solid #eed0dd;border-radius:12px;padding:11px 8px;text-align:center;color:#7b5265;background:#fff9fc;font-size:12px;font-weight:750}
+.registration-steps span.current{color:#fff;background:#c92c72;border-color:#c92c72}
+.registration-summary{margin:0;padding:12px;border-radius:12px;background:#f8e7ee;color:#70284a;font-size:13px;font-weight:650}
+#registrationDetails[hidden],#registrationCredentials[hidden],#registrationSteps[hidden],#registrationSummary[hidden]{display:none!important}
+#registrationCredentials{min-width:0}

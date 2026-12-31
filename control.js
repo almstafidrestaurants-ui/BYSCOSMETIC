@@ -47,7 +47,7 @@ document.addEventListener("click",async e=>{
  b.closest(".card").insertAdjacentHTML("afterend",'<section class="card integrated-admin" id="inlineAdmin" data-tab="'+h(tab)+'"></section>');root=$("inlineAdmin");root.textContent=t("loading");
  try{
   await loadCatalog();if(!assertPage(n)||!root.isConnected||!access.full)return;
-  const m=await import("./admin.js?v=rose41");if(!assertPage(n)||!root.isConnected||!access.full)return;
+  const m=await import("./admin.js?v=stability-SE1");if(!assertPage(n)||!root.isConnected||!access.full)return;
   disposeEditor=m.mountEmbeddedAdmin({root,tab,storeData:store,products:catalog,originalProducts:original,pricing:BYS_SALES,uid:user.uid});
   root.scrollIntoView({behavior:"smooth",block:"start"});
  }catch(error){if(root.isConnected){root.textContent=error.message;err(error)}}
@@ -65,7 +65,15 @@ const table=(headers,rows)=>'<div class="table-wrap"><table><thead><tr>'+headers
 let api,store,auth,user,access={full:false},section="overview",epoch=0, catalog=PRODUCTS, cachedProfiles=null;
 const original=new Map(PRODUCTS.map(p=>[p.id,{...p}]));
 const setNotice=(msg="",err=false)=>{$("notice").textContent=msg;$("notice").classList.toggle("error",err)};
-const content=html=>{$("content").innerHTML=html;syncPickers()};
+const content=html=>{
+ $("content").innerHTML=html;
+ if(access.full&&["accounts","prices"].includes(section)){
+  const link=document.createElement("a");link.className="action";link.href="stability-admin.html"+(section==="prices"?"#preview":"");
+  link.textContent=section==="prices"?tr("معاينة المتجر حسب البلد","Preview store by country","Ländervorschau"):tr("تهيئة أكواد التسجيل","Initialize registration codes","Registrierungscodes initialisieren");
+  const row=document.createElement("div");row.className="card";row.append(link);$("content").prepend(row);
+ }
+ syncPickers();
+};
 const err=e=>setNotice(e?.message||String(e),true);
 function languages(){return '<div class="languages">'+["ar","en","de"].map(l=>'<button type="button" data-lang="'+l+'" class="'+(lang===l?"active":"")+'">'+({ar:"العربية",en:"English",de:"Deutsch"})[l]+'</button>').join("")+'</div>'}
 function setLanguage(l){lang=l;localStorage.setItem("bys-interface-language",l);document.documentElement.lang=l;document.documentElement.dir=l==="ar"?"rtl":"ltr";$("language").innerHTML=languages();$("authLanguage").innerHTML=languages();$("authStore").textContent=t("store");$("emailLabel").firstChild.nodeValue=t("email");$("passwordLabel").firstChild.nodeValue=t("password");$("loginButton").textContent=t("signin");$("brandLabel").textContent=t("control");$("storeLink").innerHTML=iconLabel("home",t("store"));$("logout").innerHTML=iconLabel("logout",t("logout"));$("refresh").innerHTML=iconLabel("refresh",t("refresh"));$("refresh").setAttribute("aria-label",t("refresh"));$("authTitle").textContent=t("control");$("searchIcon").innerHTML=icon("search");$("menu").innerHTML=icon("menu");$("menu").setAttribute("aria-label",t("menu"));$("closeMenu").innerHTML=icon("close");$("closeMenu").setAttribute("aria-label",tr("إغلاق القائمة","Close menu","Menü schließen"));$("drawerBackdrop").setAttribute("aria-label",tr("إغلاق القائمة","Close menu","Menü schließen"));$("homeMenu").innerHTML=icon("overview");$("homeMenu").setAttribute("aria-label",t("overview"));$("pickerClose").innerHTML=icon("close");$("pickerClose").setAttribute("aria-label",tr("إغلاق","Close","Schließen"));$("pickerSearchIcon").innerHTML=icon("search");$("navSearch").placeholder=t("search");if(!$("workspace").hidden){renderNav();open(section)}}
@@ -229,7 +237,7 @@ async function productList(n){
  content(card('<div class="fields">'+input("q","search","","search")+select("cat",'<option value="">'+h(tr("كل الأصناف","All categories","Alle Kategorien"))+'</option>'+CATEGORIES.map(c=>'<option value="'+h(c.name)+'">'+h(categoryLabel(c.name))+'</option>').join(""),"category")+'</div>'+actions('<button type="button" class="primary" id="addCatalogProduct">＋ '+h(tr("إضافة منتج","Add product","Produkt hinzufügen"))+'</button>'))+'<div id="productEditor"></div><div class="catalog-grid" id="productList"></div>');
  const q=document.querySelector('[name=q]'),cat=document.querySelector('[name=cat]'); 
  function render(){const found=catalog.filter(p=>(!cat.value||p.category===cat.value)&&[p.name,p.code,p.brand,p.id].some(x=>textMatch(x,q.value)));$("productList").innerHTML=found.map(p=>'<article class="card product-card"><img loading="lazy" alt="" src="'+h(p.image||"images/bys-logo.jpeg")+'"><div><strong>'+h(p.name)+'</strong><p>'+h(p.brand||"")+' · '+h(categoryLabel(p.category))+'</p><small>'+h(t("code"))+': '+h(p.code||"0")+'</small><div class="product-actions"><button class="primary" data-edit-product="'+h(p.id)+'">'+icon("products")+h(t("edit"))+'</button><button class="action" data-product-price="'+h(p.name)+'">'+h(t("prices"))+'</button></div></div></article>').join("")||card(note(t("empty")))}
- async function edit(id){try{const m=await import("./admin.js?v=rose41");if(!assertPage(n)||!access.full)return;const root=$("productEditor");root.className="card integrated-admin bys-admin direct-product-editor";m.mountDirectProductEditor({root,productId:id,category:cat.value,storeData:store,products:catalog,originalProducts:original,pricing:BYS_SALES,onClose:async saved=>{if(!assertPage(n))return;root.innerHTML="";root.className="";if(saved){await loadCatalog();if(assertPage(n)){render();setNotice(t("saved"))}}}});root.scrollIntoView({behavior:"smooth",block:"start"})}catch(e){err(e)}}
+ async function edit(id){try{const m=await import("./admin.js?v=stability-SE1");if(!assertPage(n)||!access.full)return;const root=$("productEditor");root.className="card integrated-admin bys-admin direct-product-editor";m.mountDirectProductEditor({root,productId:id,category:cat.value,storeData:store,products:catalog,originalProducts:original,pricing:BYS_SALES,onClose:async saved=>{if(!assertPage(n))return;root.innerHTML="";root.className="";if(saved){await loadCatalog();if(assertPage(n)){render();setNotice(t("saved"))}}}});root.scrollIntoView({behavior:"smooth",block:"start"})}catch(e){err(e)}}
  $("addCatalogProduct").onclick=()=>edit();$("productList").onclick=e=>{const b=e.target.closest("[data-edit-product],[data-product-price]");if(!b)return;if(b.hasAttribute("data-edit-product"))edit(b.dataset.editProduct);else{priceSearch=b.dataset.productPrice;open("prices")}};q.oninput=cat.onchange=render;render()
 }
 let priceSearch="";
@@ -396,7 +404,7 @@ setLanguage(lang);
 initDateControls();
 $("authMessage").textContent=t("waiting");
 try{
- const module=await import("./firebase-account.js?v=control2");auth=module.account;api=module.controlData;store=module.storeData;
+ const module=await import("./firebase-account.js?v=stability-SE1");auth=module.account;api=module.controlData;store=module.storeData;
  $("authForm").onsubmit=async e=>{e.preventDefault();$("loginButton").disabled=true;try{await auth.signInWithPassword(e.target.elements.email.value.trim(),e.target.elements.password.value)}catch(e){$("authMessage").textContent=String(e.message||e)}finally{$("loginButton").disabled=false}};
  let generation=0,unsubs=[];
  auth.observe(async u=>{const g=++generation;unsubs.forEach(f=>f());unsubs=[];user=u;cachedProfiles=null;clearEditor();$("content").replaceChildren();epoch++;closePicker();setDrawer(false,false);$("workspace").hidden=true;$("auth").hidden=false;$("authForm").hidden=!!u;$("authMessage").textContent=u?t("waiting"):t("signinNote");if(!u)return;
